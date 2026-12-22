@@ -4784,10 +4784,10 @@
   footerBtn.type = "button";
   footerBtn.id = "admin-pw-open-btn";
   footerBtn.textContent = "🔑 관리자 비번 변경";
-  footerBtn.style.cssText = "display:none;margin:10px auto 0;padding:8px 14px;border-radius:999px;border:1px solid rgba(90,130,210,0.45);background:rgba(255,255,255,0.85);color:#1d3b72;font-size:12px;font-weight:800;cursor:pointer;";
+  footerBtn.style.cssText = "display:none;margin:8px 0 0 6px;padding:5px 12px;border-radius:999px;border:1px solid rgba(63,107,216,0.35);background:rgba(255,255,255,0.92);color:#1d3b72;font-size:11px;font-weight:700;cursor:pointer;vertical-align:middle;";
 
-  const footerAnchor = document.getElementById("admin-login-btn") || document.querySelector("footer") || document.body;
-  if (footerAnchor.parentNode && footerAnchor.id === "admin-login-btn") {
+  const footerAnchor = document.getElementById("admin-auth-btn") || document.querySelector(".footer-note") || document.body;
+  if (footerAnchor.id === "admin-auth-btn") {
     footerAnchor.insertAdjacentElement("afterend", footerBtn);
   } else {
     footerAnchor.appendChild(footerBtn);
@@ -4858,7 +4858,7 @@
     } catch {}
   }
   syncAdminPwBtn();
-  setInterval(syncAdminPwBtn, 4000);
+  setInterval(syncAdminPwBtn, 1500);
 })();
 </script>
 
