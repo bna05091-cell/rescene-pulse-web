@@ -4862,5 +4862,63 @@
 })();
 </script>
 
+
+<script>
+(() => {
+  const galPanel = document.getElementById("panel-gallery");
+  if (!galPanel) return;
+  const bar = document.createElement("div");
+  bar.id = "admin-dedupe-bar";
+  bar.style.cssText = "display:none;margin:0 0 12px;justify-content:flex-end;";
+  const btn = document.createElement("button");
+  btn.type = "button";
+  btn.textContent = "🧹 중복 사진 자동 정리";
+  btn.style.cssText = "padding:8px 14px;border-radius:999px;border:1px solid rgba(63,107,216,0.38);background:rgba(255,255,255,0.92);color:#1d3b72;font-size:12px;font-weight:800;cursor:pointer;box-shadow:0 4px 12px rgba(40,70,130,0.12);";
+  bar.appendChild(btn);
+  galPanel.insertBefore(bar, galPanel.firstChild);
+
+  const msg = document.createElement("div");
+  msg.style.cssText = "display:none;margin:0 0 10px;padding:8px 12px;border-radius:12px;background:rgba(235,244,255,0.92);color:#1d3b72;font-size:12px;font-weight:700;text-align:center;";
+  bar.insertAdjacentElement("afterend", msg);
+
+  btn.addEventListener("click", async () => {
+    btn.disabled = true;
+    btn.textContent = "정리 중...";
+    try {
+      const r = await fetch("/api/photos/dedupe", { method: "POST" });
+      const d = await r.json();
+      if (r.ok && d.ok) {
+        msg.style.display = "block";
+        msg.textContent = d.removed > 0
+          ? `✅ 중복 사진 ${d.removed}장을 한 번에 정리했어요! 잠시 후 새로고침돼요.`
+          : "✨ 중복된 사진이 없어요!";
+        if (d.removed > 0) setTimeout(() => location.reload(), 900);
+      } else {
+        msg.style.display = "block";
+        msg.textContent = d.error || "정리에 실패했어요.";
+      }
+    } catch {
+      msg.style.display = "block";
+      msg.textContent = "서버와 연결하지 못했어요.";
+    } finally {
+      btn.disabled = false;
+      btn.textContent = "🧹 중복 사진 자동 정리";
+    }
+  });
+
+  async function syncDedupeBtn() {
+    try {
+      const r = await fetch("/api/me");
+      if (r.ok) {
+        const d = await r.json();
+        bar.style.display = d.is_owner ? "flex" : "none";
+      }
+    } catch {}
+  }
+  syncDedupeBtn();
+  setInterval(syncDedupeBtn, 2000);
+})();
+</script>
+
 </body>
 </html>

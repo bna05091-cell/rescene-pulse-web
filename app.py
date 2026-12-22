@@ -743,6 +743,29 @@ def get_photo(pid):
     return Response(row["data"], mimetype=row["mime"])
 
 
+
+
+@app.post("/api/photos/dedupe")
+def dedupe_photos():
+    if not is_owner():
+        return jsonify(ok=False, error="관리자만 정리할 수 있어요."), 403
+    import hashlib
+    with get_db() as conn:
+        rows = conn.execute("SELECT id, data FROM photos ORDER BY rowid ASC").fetchall()
+        seen = set()
+        to_delete = []
+        for r in rows:
+            h = hashlib.sha256(r["data"] or b"").hexdigest()
+            if h in seen:
+                to_delete.append(r["id"])
+            else:
+                seen.add(h)
+        for pid in to_delete:
+            conn.execute("DELETE FROM photos WHERE id = ?", (pid,))
+        conn.commit()
+        return jsonify(ok=True, removed=len(to_delete), photos=get_photo_meta(conn))
+
+
 @app.delete("/api/photos/<pid>")
 def delete_photo(pid):
     if not is_owner():
