@@ -2020,7 +2020,7 @@
     justify-content: center;
     background: radial-gradient(circle at 50% 42%, #294c94 0%, #101e3f 62%, #091124 100%);
     color: #fff;
-    transition: opacity 0.45s ease, visibility 0.45s ease;
+    transition: opacity 0.65s ease, visibility 0.65s ease;
     cursor: pointer;
   }
   .rp-splash.hide { opacity: 0; visibility: hidden; pointer-events: none; }
@@ -2057,6 +2057,8 @@
     color: #e6eeff;
     border-color: rgba(168,198,255,0.28);
   }
+  .rp-today-strip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 0.3s ease; }
+  .rp-today-strip-text.fade { opacity: 0; }
   .rp-today-strip {
     margin: 10px 0 14px;
     padding: 10px 14px;
@@ -2072,7 +2074,9 @@
     gap: 8px;
     box-shadow: 0 8px 20px rgba(38,66,128,0.08);
   }
-  body.dark-mode .rp-today-strip {
+  body.dark-mode .rp-today-strip-text { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; transition: opacity 0.3s ease; }
+  .rp-today-strip-text.fade { opacity: 0; }
+  .rp-today-strip {
     background: linear-gradient(135deg, rgba(24,36,64,0.88), rgba(18,26,48,0.82));
     border-color: rgba(168,198,255,0.24);
     color: #dce8ff;
@@ -5064,56 +5068,185 @@
 
 <script>
 (() => {
+  // 1. Opening Splash: 2.2s + smooth fade out (tap to skip anytime)
   const splash = document.createElement("div");
   splash.className = "rp-splash";
   splash.innerHTML = `<div class="rp-splash-logo">RESCENE</div><div class="rp-splash-sub">PULSE · REMINE ARCHIVE</div>`;
   document.body.appendChild(splash);
   const dismissSplash = () => splash.classList.add("hide");
   splash.addEventListener("click", dismissSplash);
-  setTimeout(dismissSplash, 900);
+  setTimeout(dismissSplash, 2200);
 
+  // 2. Auto-rotating news/schedule ticker every 3 seconds + Fun row (Music Intro Game & Mini Quiz)
   const hero = document.querySelector(".hero");
+  const tickerItems = [
+    { icon: "📺", text: "오늘 18:00 미나미 〈리무진서비스〉 연말 특집", tab: "calendar" },
+    { icon: "💿", text: "미니 4집 《PULSE》 · 타이틀곡 'With' 전곡 수록", tab: "tracks" },
+    { icon: "🎤", text: "2027.02.19~21 첫 단독 콘서트 〈NOTES : BLOOMING〉", tab: "calendar" },
+    { icon: "📖", text: "리센느 나무위키 · 공식 채널 · 오픈톡 한눈에 보기", tab: "channels" },
+  ];
+  // Also pull live news titles from DOM if present
+  document.querySelectorAll(".news-title, .news-item strong").forEach((el) => {
+    const t = (el.textContent || "").trim();
+    if (t && t.length >= 6 && t.length <= 44 && !tickerItems.some((x) => x.text === t)) {
+      tickerItems.push({ icon: "✨", text: t, tab: "calendar" });
+    }
+  });
+  let tickerIdx = 0;
+
   if (hero) {
     const strip = document.createElement("div");
     strip.className = "rp-today-strip";
-    const d = new Date();
-    const mm = d.getMonth() + 1, dd = d.getDate();
-    strip.innerHTML = `<span>✨ <strong>${mm}월 ${dd}일</strong> · 리센느 일정 & 최신 공지 확인</span><span style="opacity:.75;font-size:11px;">달력 ›</span>`;
+    strip.innerHTML = `<span class="rp-today-strip-text" id="rp-ticker-txt"></span><span style="opacity:.72;font-size:11px;flex-shrink:0;" id="rp-ticker-go">보기 ›</span>`;
     strip.style.cursor = "pointer";
-    strip.addEventListener("click", () => document.querySelector('[data-tab="calendar"]')?.click());
+    const renderTicker = (fade) => {
+      const txtEl = strip.querySelector("#rp-ticker-txt");
+      const item = tickerItems[tickerIdx % tickerItems.length];
+      if (fade) {
+        txtEl.classList.add("fade");
+        setTimeout(() => {
+          txtEl.textContent = `${item.icon} ${item.text}`;
+          txtEl.classList.remove("fade");
+        }, 280);
+      } else {
+        txtEl.textContent = `${item.icon} ${item.text}`;
+      }
+    };
+    renderTicker(false);
+    strip.addEventListener("click", () => {
+      const item = tickerItems[tickerIdx % tickerItems.length];
+      document.querySelector(`[data-tab="${item.tab}"]`)?.click();
+    });
+    setInterval(() => {
+      tickerIdx = (tickerIdx + 1) % tickerItems.length;
+      renderTicker(true);
+    }, 3000);
 
     const funRow = document.createElement("div");
     funRow.className = "rp-fun-row";
-    funRow.innerHTML = `<button type="button" class="rp-fun-btn" id="rp-open-stick">💡 콘서트 응원봉 모드</button><button type="button" class="rp-fun-btn" id="rp-open-quiz">🎯 리센느 미니 퀴즈</button>`;
+    funRow.innerHTML = `<button type="button" class="rp-fun-btn" id="rp-open-game">🎧 전주 3초 듣기 게임</button><button type="button" class="rp-fun-btn" id="rp-open-quiz">🎯 리센느 미니 퀴즈</button>`;
     hero.insertAdjacentElement("afterend", funRow);
     hero.insertAdjacentElement("afterend", strip);
   }
 
-  const stickColors = [
-    { name: "PULSE 블루", bg: "radial-gradient(circle, #8ec5ff 0%, #2a5cc4 55%, #0c1f4f 100%)" },
-    { name: "펄 화이트", bg: "radial-gradient(circle, #ffffff 0%, #dbe8ff 58%, #8aa7e0 100%)" },
-    { name: "라벤더", bg: "radial-gradient(circle, #e8d5ff 0%, #7f57d8 58%, #24144f 100%)" },
-    { name: "로즈 핑크", bg: "radial-gradient(circle, #ffd0e4 0%, #d94b8c 58%, #4d1230 100%)" },
-    { name: "골드", bg: "radial-gradient(circle, #fff3b8 0%, #d49b24 58%, #4a3106 100%)" },
-  ];
-  let stickIdx = 0, stickPulse = true;
-  const stick = document.createElement("div");
-  stick.className = "rp-stick pulse";
-  stick.innerHTML = `<div style="font-family:'Bodoni Moda',serif;font-size:42px;letter-spacing:.2em;text-shadow:0 0 28px rgba(255,255,255,.9);">RESCENE</div><div style="font-size:12px;opacity:.82;margin-top:8px;">화면을 탭하면 닫혀요</div><div class="rp-stick-bar"><button type="button" class="rp-stick-chip" id="rp-stick-color">색상 변경</button><button type="button" class="rp-stick-chip" id="rp-stick-mode">💓 PULSE ON</button><button type="button" class="rp-stick-chip" id="rp-stick-close">닫기</button></div>`;
-  document.body.appendChild(stick);
-  const applyStick = () => {
-    stick.style.background = stickColors[stickIdx].bg;
-    stick.classList.toggle("pulse", stickPulse);
-    stick.querySelector("#rp-stick-color").textContent = stickColors[stickIdx].name;
-    stick.querySelector("#rp-stick-mode").textContent = stickPulse ? "💓 PULSE ON" : "💡 고정 점등";
-  };
-  applyStick();
-  document.getElementById("rp-open-stick")?.addEventListener("click", () => stick.classList.add("open"));
-  stick.addEventListener("click", (e) => { if (e.target === stick) stick.classList.remove("open"); });
-  stick.querySelector("#rp-stick-close").addEventListener("click", (e) => { e.stopPropagation(); stick.classList.remove("open"); });
-  stick.querySelector("#rp-stick-color").addEventListener("click", (e) => { e.stopPropagation(); stickIdx = (stickIdx + 1) % stickColors.length; applyStick(); });
-  stick.querySelector("#rp-stick-mode").addEventListener("click", (e) => { e.stopPropagation(); stickPulse = !stickPulse; applyStick(); });
+  // 3. Game: Guess the RESCENE song in 3 seconds!
+  const gbd = document.createElement("div");
+  gbd.className = "np-picker-backdrop";
+  gbd.innerHTML = `<div class="np-picker-sheet"><div class="np-picker-title"><span>🎧 전주 3초 듣기 게임</span><button type="button" class="np-picker-close" id="rp-gx">×</button></div><div id="rp-gb" style="display:flex;flex-direction:column;gap:8px;"></div></div>`;
+  document.body.appendChild(gbd);
+  const gAudio = new Audio();
+  let gTimer = null;
+  let gPool = [], gRound = 0, gScore = 0, gCombo = 0, gAnswer = null;
 
+  const stopGameAudio = () => {
+    clearTimeout(gTimer);
+    gAudio.pause();
+    gAudio.currentTime = 0;
+  };
+  gbd.querySelector("#rp-gx").addEventListener("click", () => { stopGameAudio(); gbd.classList.remove("open"); });
+  gbd.addEventListener("click", (e) => { if (e.target === gbd) { stopGameAudio(); gbd.classList.remove("open"); } });
+
+  function getTrackPool() {
+    const out = [];
+    document.querySelectorAll("#panel-tracks .track-card").forEach((card) => {
+      const title = (card.querySelector(".song-title")?.textContent || "").trim();
+      const src = card.querySelector("audio")?.getAttribute("src") || "";
+      if (title && src.startsWith("https://audio-ssl.itunes.apple.com/")) {
+        out.push({ title, src });
+      }
+    });
+    return out;
+  }
+
+  function playClip(src, sec = 3) {
+    stopGameAudio();
+    // Pause main player if playing so sounds don't overlap
+    document.querySelectorAll("#panel-tracks audio").forEach((a) => { if (!a.paused) a.pause(); });
+    gAudio.src = src;
+    gAudio.currentTime = 0;
+    gAudio.play().catch(() => {});
+    gTimer = setTimeout(() => { gAudio.pause(); }, sec * 1000);
+  }
+
+  function shuffle(arr) {
+    const a = arr.slice();
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(Math.random() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  }
+
+  function renderGame() {
+    const body = gbd.querySelector("#rp-gb");
+    body.innerHTML = "";
+    const TOTAL = 5;
+    if (gPool.length < 4) {
+      body.innerHTML = `<div style="text-align:center;padding:12px;">불러올 노래가 부족해요.</div>`;
+      return;
+    }
+    if (gRound >= TOTAL) {
+      stopGameAudio();
+      const rank = gScore === 5 ? "🏆 귀가 리센느 레이더급!!" : gScore >= 3 ? "🎧 찐 리마인 청력 인증!" : "🌱 한 번 더 들으면 다 맞출 거예요!";
+      body.innerHTML = `<div style="text-align:center;padding:12px 0;"><div style="font-size:28px;font-weight:800;">${gScore} / ${TOTAL}</div><div style="margin:6px 0 14px;font-size:14px;opacity:.92;">${rank}</div><button type="button" class="rp-quiz-opt" id="rp-g-retry" style="text-align:center;">🔄 새 5곡으로 다시 도전</button></div>`;
+      body.querySelector("#rp-g-retry").addEventListener("click", startGame);
+      return;
+    }
+    const answer = gPool[gRound % gPool.length];
+    gAnswer = answer;
+    const wrong = shuffle(gPool.filter((x) => x.title !== answer.title)).slice(0, 3);
+    const opts = shuffle([answer, ...wrong]);
+
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;align-items:center;font-size:13px;font-weight:800;margin-bottom:2px;";
+    head.innerHTML = `<span>ROUND ${gRound + 1} / ${TOTAL}</span><span>점수 ${gScore} · ${gCombo}연속 🔥</span>`;
+    body.appendChild(head);
+
+    const playBtn = document.createElement("button");
+    playBtn.type = "button";
+    playBtn.className = "rp-quiz-opt";
+    playBtn.style.cssText = "text-align:center;background:linear-gradient(135deg,#3d7bff,#8f62ff);border-color:rgba(255,255,255,.5);";
+    playBtn.textContent = "▶ 3초 힌트 다시 듣기";
+    playBtn.addEventListener("click", () => playClip(answer.src, 3));
+    body.appendChild(playBtn);
+
+    opts.forEach((opt) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "rp-quiz-opt";
+      b.textContent = opt.title;
+      b.addEventListener("click", () => {
+        if (b.dataset.locked) return;
+        stopGameAudio();
+        body.querySelectorAll("button").forEach((x) => { x.dataset.locked = "1"; });
+        if (opt.title === answer.title) {
+          gScore++; gCombo++;
+          b.classList.add("right");
+        } else {
+          gCombo = 0;
+          b.classList.add("wrong");
+          body.querySelectorAll("button").forEach((x) => {
+            if (x.textContent === answer.title) x.classList.add("right");
+          });
+        }
+        setTimeout(() => { gRound++; renderGame(); }, 800);
+      });
+      body.appendChild(b);
+    });
+
+    // Auto-play 3s snippet for this round
+    playClip(answer.src, 3);
+  }
+
+  function startGame() {
+    gPool = shuffle(getTrackPool());
+    gRound = 0; gScore = 0; gCombo = 0;
+    renderGame();
+    gbd.classList.add("open");
+  }
+  document.getElementById("rp-open-game")?.addEventListener("click", startGame);
+
+  // 4. RESCENE Mini Quiz (5 questions)
   const qs = [
     { q: "리센느(RESCENE)의 공식 팬덤 이름은?", opts: ["REMINE (리마인)", "RESCENT", "PULSE", "RE:STAR"], ans: 0 },
     { q: "리센느의 데뷔 싱글 1집 이름은?", opts: ["SCENEDROME", "Re:Scene", "Glow Up", "lip bomb"], ans: 1 },
