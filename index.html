@@ -1728,24 +1728,24 @@
   }
 
 
-  .np-q-wrap { display: flex; align-items: center; gap: 4px; }
+  .np-q-wrap { display: flex; align-items: center; gap: 4px; position: relative; border-radius: 14px; transition: background 0.15s ease, transform 0.12s ease; }
+  .np-q-wrap.dragging { background: rgba(255, 255, 255, 0.18); box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35); z-index: 10; }
   .np-q-wrap .np-q-row { flex: 1; min-width: 0; }
-  .np-q-move { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
-  .np-q-mv-btn {
-    border: 0;
-    background: rgba(255, 255, 255, 0.14);
-    color: #fff;
-    width: 28px;
-    height: 22px;
-    border-radius: 6px;
-    font-size: 10px;
-    line-height: 1;
-    cursor: pointer;
+  .np-q-handle {
+    touch-action: none;
+    user-select: none;
+    -webkit-user-select: none;
+    width: 40px;
+    height: 44px;
     display: inline-flex;
     align-items: center;
     justify-content: center;
+    color: rgba(255, 255, 255, 0.58);
+    font-size: 20px;
+    cursor: grab;
+    flex-shrink: 0;
   }
-  .np-q-mv-btn:active { background: rgba(255, 255, 255, 0.34); transform: scale(0.92); }
+  .np-q-handle:active { color: #fff; cursor: grabbing; }
 
 </style>
 </head>
@@ -3961,45 +3961,72 @@
     lblNext.className = "np-queue-label";
     lblNext.textContent = "Next up";
     npQueueScroll.appendChild(lblNext);
+    const nextRows = [];
     for (let k = 1; k < items.length; k++) {
       const idx = (curIdx + k) % items.length;
       const wrap = document.createElement("div");
       wrap.className = "np-q-wrap";
+      wrap.dataset.qidx = String(idx);
       wrap.appendChild(makeRow(items[idx], idx, false));
-      const mv = document.createElement("div");
-      mv.className = "np-q-move";
-      const up = document.createElement("button");
-      up.type = "button";
-      up.className = "np-q-mv-btn";
-      up.textContent = "▲";
-      up.setAttribute("aria-label", "위로 이동");
-      up.disabled = k === 1;
-      up.style.opacity = k === 1 ? "0.3" : "1";
-      up.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const prevIdx = (curIdx + k - 1) % items.length;
-        const tmp = items[idx]; items[idx] = items[prevIdx]; items[prevIdx] = tmp;
-        try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
-        renderQueue();
-      });
-      const dn = document.createElement("button");
-      dn.type = "button";
-      dn.className = "np-q-mv-btn";
-      dn.textContent = "▼";
-      dn.setAttribute("aria-label", "아래로 이동");
-      dn.disabled = k === items.length - 1;
-      dn.style.opacity = k === items.length - 1 ? "0.3" : "1";
-      dn.addEventListener("click", (ev) => {
-        ev.stopPropagation();
-        const nextIdx = (curIdx + k + 1) % items.length;
-        const tmp = items[idx]; items[idx] = items[nextIdx]; items[nextIdx] = tmp;
-        try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
-        renderQueue();
-      });
-      mv.appendChild(up);
-      mv.appendChild(dn);
-      wrap.appendChild(mv);
+      const handle = document.createElement("div");
+      handle.className = "np-q-handle";
+      handle.textContent = "≡";
+      handle.setAttribute("aria-label", "길게 끌어 순서 변경");
+      wrap.appendChild(handle);
       npQueueScroll.appendChild(wrap);
+      nextRows.push(wrap);
+
+      handle.addEventListener("pointerdown", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        try { handle.setPointerCapture(ev.pointerId); } catch {}
+        wrap.classList.add("dragging");
+        let startY = ev.clientY;
+        let currentEl = wrap;
+
+        const onMove = (me) => {
+          const dy = me.clientY - startY;
+          currentEl.style.transform = `translateY(${dy}px)`;
+          const siblings = Array.from(npQueueScroll.querySelectorAll(".np-q-wrap"));
+          const myRect = currentEl.getBoundingClientRect();
+          const myMid = myRect.top + myRect.height / 2;
+          for (const sib of siblings) {
+            if (sib === currentEl) continue;
+            const r = sib.getBoundingClientRect();
+            const mid = r.top + r.height / 2;
+            if (dy < 0 && myMid < mid) {
+              npQueueScroll.insertBefore(currentEl, sib);
+              startY = me.clientY;
+              currentEl.style.transform = "";
+              break;
+            } else if (dy > 0 && myMid > mid) {
+              npQueueScroll.insertBefore(currentEl, sib.nextSibling);
+              startY = me.clientY;
+              currentEl.style.transform = "";
+              break;
+            }
+          }
+        };
+
+        const onUp = () => {
+          handle.removeEventListener("pointermove", onMove);
+          handle.removeEventListener("pointerup", onUp);
+          handle.removeEventListener("pointercancel", onUp);
+          currentEl.classList.remove("dragging");
+          currentEl.style.transform = "";
+          const orderedIdxs = Array.from(npQueueScroll.querySelectorAll(".np-q-wrap")).map((el) => Number(el.dataset.qidx));
+          const nowItem = items[curIdx];
+          const reordered = [nowItem, ...orderedIdxs.map((i) => items[i])];
+          items.splice(0, items.length, ...reordered);
+          curIdx = 0;
+          try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
+          renderQueue();
+        };
+
+        handle.addEventListener("pointermove", onMove);
+        handle.addEventListener("pointerup", onUp);
+        handle.addEventListener("pointercancel", onUp);
+      });
     }
   }
 
