@@ -2087,6 +2087,7 @@
       <div class="official-sns">
         <a href="https://www.instagram.com/rescene_official/">📷 공식 인스타 @rescene_official</a>
         <a class="yt" href="https://www.youtube.com/channel/UCtKtCiaWRz-d3EZn2xd1mdA">▶ 공식 유튜브 · 151만</a>
+<a href="https://namu.wiki/w/RESCENE">📖 나무위키 · RESCENE</a>
       </div>
 
       <p class="pulse-quote">“Color the scene with scent.”</p>
@@ -4858,7 +4859,8 @@
     } catch {}
   }
   syncAdminPwBtn();
-  setInterval(syncAdminPwBtn, 1500);
+  document.getElementById('admin-auth-btn')?.addEventListener('click', () => setTimeout(syncAdminPwBtn, 900));
+  document.getElementById('admin-login-form')?.addEventListener('submit', () => setTimeout(syncAdminPwBtn, 900));
 })();
 </script>
 
@@ -4916,7 +4918,8 @@
     } catch {}
   }
   syncDedupeBtn();
-  setInterval(syncDedupeBtn, 2000);
+  document.getElementById('admin-auth-btn')?.addEventListener('click', () => setTimeout(syncDedupeBtn, 900));
+  document.getElementById('admin-login-form')?.addEventListener('submit', () => setTimeout(syncDedupeBtn, 900));
 })();
 </script>
 
