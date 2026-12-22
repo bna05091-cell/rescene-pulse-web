@@ -2365,6 +2365,73 @@
     color: #eef4ff !important;
   }
 
+
+  /* ===== Micro-Motion Polish (60fps GPU-only: transform & opacity) ===== */
+  @keyframes rpPanelIn {
+    from { opacity: 0; transform: translateY(10px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+  .panel.active {
+    animation: rpPanelIn 0.28s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  @keyframes rpSplashLogoIn {
+    0% { opacity: 0; transform: scale(0.9) translateY(8px); letter-spacing: 0.36em; }
+    100% { opacity: 1; transform: scale(1) translateY(0); letter-spacing: 0.24em; }
+  }
+  .rp-splash-logo {
+    animation: rpSplashLogoIn 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  }
+  @keyframes rpSplashSubIn {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 0.75; transform: translateY(0); }
+  }
+  .rp-splash-sub {
+    opacity: 0;
+    animation: rpSplashSubIn 0.6s 0.22s ease forwards;
+  }
+  /* Tactile spring press feedback on interactive controls */
+  .tab, .rp-fun-btn, .rp-today-strip, .cal-day, .official-sns a, .sns-btn,
+  .mv-btn, .apple-link, .lg-ctrl-btn, .lg-nav-btn, .lg-search-orb,
+  .np-round-btn, .rp-quiz-opt, .theme-toggle {
+    transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.16s ease, background-color 0.22s ease, border-color 0.22s ease;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .tab:active, .rp-fun-btn:active, .rp-today-strip:active, .cal-day:active,
+  .official-sns a:active, .sns-btn:active, .mv-btn:active, .apple-link:active,
+  .lg-ctrl-btn:active, .lg-nav-btn:active, .lg-search-orb:active,
+  .np-round-btn:active, .rp-quiz-opt:active, .theme-toggle:active {
+    transform: scale(0.95);
+  }
+  /* Quiz & Game right/wrong micro-feedback */
+  @keyframes rpRightPop {
+    0% { transform: scale(1); }
+    45% { transform: scale(1.03); }
+    100% { transform: scale(1); }
+  }
+  @keyframes rpWrongShake {
+    0%, 100% { transform: translateX(0); }
+    25% { transform: translateX(-5px); }
+    75% { transform: translateX(5px); }
+  }
+  .rp-quiz-opt.right { animation: rpRightPop 0.28s cubic-bezier(0.22, 1, 0.36, 1); }
+  .rp-quiz-opt.wrong { animation: rpWrongShake 0.26s ease; }
+  /* Smooth picker/modal sheet entrance */
+  .np-picker-backdrop .np-picker-sheet {
+    transform: translateY(18px) scale(0.97);
+    opacity: 0;
+    transition: transform 0.28s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.22s ease;
+  }
+  .np-picker-backdrop.open .np-picker-sheet {
+    transform: translateY(0) scale(1);
+    opacity: 1;
+  }
+  /* Theme toggle subtle icon spin on hover/press */
+  .theme-toggle:active { transform: scale(0.9) rotate(18deg); }
+  /* Respect user accessibility preference */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+
 </style>
 </head>
 <body>
