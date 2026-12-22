@@ -4776,5 +4776,91 @@
 })();
 </script>
 
+
+<script>
+(() => {
+  // Show "🔑 비번 변경" button only while logged in as admin
+  const footerBtn = document.createElement("button");
+  footerBtn.type = "button";
+  footerBtn.id = "admin-pw-open-btn";
+  footerBtn.textContent = "🔑 관리자 비번 변경";
+  footerBtn.style.cssText = "display:none;margin:10px auto 0;padding:8px 14px;border-radius:999px;border:1px solid rgba(90,130,210,0.45);background:rgba(255,255,255,0.85);color:#1d3b72;font-size:12px;font-weight:800;cursor:pointer;";
+
+  const footerAnchor = document.getElementById("admin-login-btn") || document.querySelector("footer") || document.body;
+  if (footerAnchor.parentNode && footerAnchor.id === "admin-login-btn") {
+    footerAnchor.insertAdjacentElement("afterend", footerBtn);
+  } else {
+    footerAnchor.appendChild(footerBtn);
+  }
+
+  const bd = document.createElement("div");
+  bd.className = "np-picker-backdrop";
+  bd.id = "admin-pw-modal";
+  bd.innerHTML = `<div class="np-picker-sheet">
+    <div class="np-picker-title"><span>🔑 관리자 비밀번호 변경</span><button type="button" class="np-picker-close" id="admin-pw-x">×</button></div>
+    <div style="display:flex;flex-direction:column;gap:8px;">
+      <input id="admin-pw-cur" type="password" placeholder="현재 비밀번호" style="width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,0.26);background:rgba(255,255,255,0.12);color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;" />
+      <input id="admin-pw-new" type="password" placeholder="새 비밀번호 (6자 이상)" style="width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,0.26);background:rgba(255,255,255,0.12);color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;" />
+      <input id="admin-pw-chk" type="password" placeholder="새 비밀번호 확인" style="width:100%;box-sizing:border-box;border:1px solid rgba(255,255,255,0.26);background:rgba(255,255,255,0.12);color:#fff;border-radius:12px;padding:10px 12px;font-size:13px;" />
+      <div id="admin-pw-msg" style="font-size:12px;min-height:16px;color:#ffd2d2;"></div>
+      <button id="admin-pw-submit" type="button" style="border:0;background:#fff;color:#102a5c;border-radius:12px;padding:11px;font-size:13.5px;font-weight:800;cursor:pointer;">비밀번호 변경하기</button>
+    </div>
+  </div>`;
+  document.body.appendChild(bd);
+
+  const close = () => { bd.classList.remove("open"); };
+  footerBtn.addEventListener("click", () => {
+    bd.querySelector("#admin-pw-cur").value = "";
+    bd.querySelector("#admin-pw-new").value = "";
+    bd.querySelector("#admin-pw-chk").value = "";
+    bd.querySelector("#admin-pw-msg").textContent = "";
+    bd.classList.add("open");
+  });
+  bd.querySelector("#admin-pw-x").addEventListener("click", close);
+  bd.addEventListener("click", (e) => { if (e.target === bd) close(); });
+
+  bd.querySelector("#admin-pw-submit").addEventListener("click", async () => {
+    const cur = bd.querySelector("#admin-pw-cur").value;
+    const nw = bd.querySelector("#admin-pw-new").value;
+    const chk = bd.querySelector("#admin-pw-chk").value;
+    const msg = bd.querySelector("#admin-pw-msg");
+    if (nw.length < 6) { msg.style.color = "#ffd2d2"; msg.textContent = "새 비밀번호는 6자 이상으로 입력해 주세요."; return; }
+    if (nw !== chk) { msg.style.color = "#ffd2d2"; msg.textContent = "새 비밀번호 확인이 서로 달라요."; return; }
+    try {
+      const res = await fetch("/api/admin/password", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ current_password: cur, new_password: nw }),
+      });
+      const data = await res.json();
+      if (res.ok && data.ok) {
+        msg.style.color = "#b8ffcf";
+        msg.textContent = "✅ 변경 완료! 다음부터 새 비밀번호로 로그인하세요.";
+        setTimeout(close, 1200);
+      } else {
+        msg.style.color = "#ffd2d2";
+        msg.textContent = data.error || "변경에 실패했어요.";
+      }
+    } catch {
+      msg.style.color = "#ffd2d2";
+      msg.textContent = "서버와 연결하지 못했어요.";
+    }
+  });
+
+  // Check admin state cleanly and keep button synced
+  async function syncAdminPwBtn() {
+    try {
+      const r = await fetch("/api/me");
+      if (r.ok) {
+        const d = await r.json();
+        footerBtn.style.display = d.is_owner ? "inline-flex" : "none";
+      }
+    } catch {}
+  }
+  syncAdminPwBtn();
+  setInterval(syncAdminPwBtn, 4000);
+})();
+</script>
+
 </body>
 </html>

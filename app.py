@@ -8,6 +8,7 @@ import sqlite3
 import time
 import unicodedata
 from flask import Flask, Response, g, jsonify, request, send_from_directory, session
+from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
@@ -308,6 +309,10 @@ def get_db():
         conn.execute("ALTER TABLE bug_reports ADD COLUMN acked INTEGER NOT NULL DEFAULT 0")
     conn.execute(
         """
+        CREATE TABLE IF NOT EXISTS settings (
+            key TEXT PRIMARY KEY,
+            value TEXT NOT NULL
+        );
         CREATE TABLE IF NOT EXISTS login_attempts (
             key TEXT PRIMARY KEY,
             fail_count INTEGER NOT NULL DEFAULT 0,
@@ -324,6 +329,15 @@ def _client_key() -> str:
     ip = fwd or (request.remote_addr or "unknown")
     return ip
 
+
+
+def _verify_admin_password(conn, pw: str) -> bool:
+    if not pw:
+        return False
+    srow = conn.execute("SELECT value FROM settings WHERE key = 'admin_password_hash'").fetchone()
+    if srow and srow["value"]:
+        return check_password_hash(srow["value"], pw)
+    return hmac.compare_digest(pw, ADMIN_PASSWORD)
 
 def is_owner() -> bool:
     return bool(session.get("is_admin"))
@@ -343,7 +357,7 @@ def admin_login():
         if row and row["locked_until"] > now:
             remain = max(1, row["locked_until"] - now)
             return jsonify(ok=False, error=f"비밀번호를 여러 번 틀려 {remain}초 뒤 다시 시도해 주세요."), 429
-        if pw and hmac.compare_digest(pw, ADMIN_PASSWORD):
+        if _verify_admin_password(conn, pw):
             conn.execute("DELETE FROM login_attempts WHERE key = ?", (key,))
             session["is_admin"] = True
             return jsonify(ok=True, is_owner=True, role="owner")
@@ -363,6 +377,34 @@ def admin_login():
         if locked_until:
             return jsonify(ok=False, error="비밀번호를 5번 틀려 10분간 로그인이 잠겼어요."), 429
     return jsonify(ok=False, error=f"비밀번호가 맞지 않아요. ({fails}/5)"), 401
+
+
+
+
+@app.post("/api/admin/password")
+def admin_change_password():
+    if not is_owner():
+        return jsonify(ok=False, error="관리자만 비밀번호를 바꿀 수 있어요."), 403
+    body = request.get_json(silent=True) or {}
+    cur_pw = str(body.get("current_password") or "")
+    new_pw = str(body.get("new_password") or "")
+    if len(new_pw) < 6:
+        return jsonify(ok=False, error="새 비밀번호는 6자 이상으로 입력해 주세요."), 400
+    if len(new_pw) > 128:
+        return jsonify(ok=False, error="비밀번호가 너무 길어요."), 400
+    with get_db() as conn:
+        if not _verify_admin_password(conn, cur_pw):
+            return jsonify(ok=False, error="현재 비밀번호가 맞지 않아요."), 403
+        pw_hash = generate_password_hash(new_pw)
+        conn.execute(
+            """
+            INSERT INTO settings (key, value) VALUES ('admin_password_hash', ?)
+            ON CONFLICT(key) DO UPDATE SET value = excluded.value
+            """,
+            (pw_hash,),
+        )
+        conn.execute("DELETE FROM login_attempts")
+    return jsonify(ok=True, message="비밀번호가 안전하게 변경됐어요!")
 
 
 @app.post("/api/admin/logout")
