@@ -312,7 +312,11 @@ def get_db():
         CREATE TABLE IF NOT EXISTS settings (
             key TEXT PRIMARY KEY,
             value TEXT NOT NULL
-        );
+        )
+        """
+    )
+    conn.execute(
+        """
         CREATE TABLE IF NOT EXISTS login_attempts (
             key TEXT PRIMARY KEY,
             fail_count INTEGER NOT NULL DEFAULT 0,
