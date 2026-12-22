@@ -6475,5 +6475,62 @@
   };
 })();
 </script>
+<script>
+(() => {
+  // Smooth audio fade-in (0.9s) and fade-out (last 2.2s) for every <audio> on the site
+  const FADE_IN_MS = 900;
+  const FADE_OUT_SEC = 2.2;
+  const attached = new WeakSet();
+  function getUserVol() {
+    const sl = document.getElementById("np-vol");
+    if (sl) {
+      const v = parseFloat(sl.value);
+      if (!Number.isNaN(v)) return Math.max(0, Math.min(1, v));
+    }
+    return 1;
+  }
+  function attachFade(el) {
+    if (!el || attached.has(el)) return;
+    attached.add(el);
+    let fadingIn = false;
+    let rafId = 0;
+    const cancelRaf = () => { if (rafId) { cancelAnimationFrame(rafId); rafId = 0; } };
+    el.addEventListener("play", () => {
+      cancelRaf();
+      const target = getUserVol();
+      el.volume = 0;
+      fadingIn = true;
+      const t0 = performance.now();
+      const step = (now) => {
+        if (el.paused) { fadingIn = false; return; }
+        const p = Math.min(1, (now - t0) / FADE_IN_MS);
+        const curTarget = getUserVol();
+        el.volume = Math.max(0, Math.min(1, curTarget * p));
+        if (p < 1) rafId = requestAnimationFrame(step);
+        else fadingIn = false;
+      };
+      rafId = requestAnimationFrame(step);
+    });
+    el.addEventListener("timeupdate", () => {
+      if (fadingIn || el.paused) return;
+      const dur = el.duration;
+      if (!dur || !Number.isFinite(dur) || dur <= FADE_OUT_SEC + 1) return;
+      const rem = dur - el.currentTime;
+      const target = getUserVol();
+      if (rem <= FADE_OUT_SEC && rem >= 0) {
+        const p = Math.max(0, rem / FADE_OUT_SEC);
+        el.volume = Math.max(0, Math.min(1, target * p));
+      } else if (Math.abs(el.volume - target) > 0.03) {
+        el.volume = target;
+      }
+    });
+    el.addEventListener("ended", () => { cancelRaf(); fadingIn = false; el.volume = getUserVol(); });
+    el.addEventListener("pause", () => { cancelRaf(); fadingIn = false; });
+  }
+  const scan = () => document.querySelectorAll("audio").forEach(attachFade);
+  scan();
+  new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
