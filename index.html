@@ -1367,7 +1367,7 @@
   .np-view { display: none; flex: 1; min-height: 0; flex-direction: column; }
   .np-overlay.mode-cover .np-view-cover { display: flex; justify-content: center; }
   .np-overlay.mode-queue .np-view-queue { display: flex; }
-  .np-overlay.mode-info .np-view-info { display: flex; justify-content: center; }
+  .np-overlay.mode-info .np-view-info { display: flex; justify-content: flex-start; overflow-y: auto; padding-bottom: 12px; }
 
   .np-cover-wrap {
     width: min(320px, 78vw);
@@ -1746,6 +1746,85 @@
     flex-shrink: 0;
   }
   .np-q-handle:active { color: #fff; cursor: grabbing; }
+
+
+  /* ===== Power Player Features (Timer, Speed, Playlists, History, Queue Actions) ===== */
+  .np-quick-row {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    margin-bottom: 12px;
+    flex-wrap: wrap;
+  }
+  .np-pill-chip {
+    border: 1px solid rgba(255, 255, 255, 0.24);
+    background: rgba(255, 255, 255, 0.12);
+    color: rgba(255, 255, 255, 0.9);
+    padding: 5px 11px;
+    border-radius: 999px;
+    font-size: 11.5px;
+    font-weight: 700;
+    cursor: pointer;
+    transition: background 0.18s ease, transform 0.14s ease;
+  }
+  .np-pill-chip:active { transform: scale(0.93); }
+  .np-pill-chip.active { background: rgba(255, 255, 255, 0.92); color: #102a5c; border-color: #fff; }
+  .np-extra-box {
+    margin-top: 12px;
+    padding-top: 12px;
+    border-top: 1px solid rgba(255, 255, 255, 0.16);
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+  }
+  .np-extra-box h4 { margin: 0; font-size: 13px; color: rgba(255, 255, 255, 0.86); }
+  .np-pl-row { display: flex; gap: 6px; }
+  .np-pl-row input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    background: rgba(255, 255, 255, 0.12);
+    color: #fff;
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 12.5px;
+  }
+  .np-pl-row input::placeholder { color: rgba(255, 255, 255, 0.55); }
+  .np-pl-item {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+    background: rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    padding: 7px 10px;
+    font-size: 12px;
+  }
+  .np-pl-btns { display: flex; gap: 4px; flex-shrink: 0; }
+  .np-pl-mini {
+    border: 0;
+    background: rgba(255, 255, 255, 0.18);
+    color: #fff;
+    border-radius: 8px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .np-hist-line { font-size: 12px; color: rgba(255, 255, 255, 0.8); display: flex; justify-content: space-between; gap: 8px; }
+  .song-q-actions { display: inline-flex; gap: 5px; margin-left: 6px; vertical-align: middle; }
+  .song-q-btn {
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink);
+    border-radius: 999px;
+    padding: 3px 8px;
+    font-size: 10.5px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+  .song-q-btn:active { transform: scale(0.92); }
 
 </style>
 </head>
@@ -3796,6 +3875,18 @@
           <p id="np-info-sub">RESCENE</p>
           <p style="font-size:12.5px;color:rgba(255,255,255,0.66);">※ 저작권 보호를 위해 가사 원문 대신 공식 곡 정보와 끝까지 듣기 링크를 제공해요. 미리듣기(30초)가 끝나면 다음 곡으로 자동 넘어가요.</p>
           <div class="np-info-links" id="np-info-links"></div>
+          <div class="np-extra-box">
+            <h4>📂 나만의 플레이리스트</h4>
+            <div class="np-pl-row">
+              <input id="np-pl-name" type="text" placeholder="예: 등교길, 최애곡" maxlength="20" />
+              <button class="np-pl-mini" id="np-pl-add" type="button">만들기</button>
+            </div>
+            <div id="np-pl-list" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+          <div class="np-extra-box">
+            <h4>🔥 최애 TOP 5 · 최근 재생</h4>
+            <div id="np-top-list" style="display:flex;flex-direction:column;gap:4px;"></div>
+          </div>
         </div>
       </div>
     </div>
@@ -3810,6 +3901,10 @@
         <button class="np-t-btn" id="np-prev-btn" type="button" aria-label="이전 곡">⏮</button>
         <button class="np-t-btn play" id="np-play-btn" type="button" aria-label="재생 또는 일시정지">▶</button>
         <button class="np-t-btn" id="np-next-btn" type="button" aria-label="다음 곡">⏭</button>
+      </div>
+      <div class="np-quick-row">
+        <button class="np-pill-chip" id="np-speed-btn" type="button">1x</button>
+        <button class="np-pill-chip" id="np-timer-btn" type="button">⏱ 타이머</button>
       </div>
       <div class="np-vol-row">
         <span>🔈</span>
@@ -4158,6 +4253,228 @@
       dock.classList.remove("compact");
     }
   }, true);
+})();
+</script>
+
+
+<script>
+(() => {
+  // Collect track items matching the existing Now Playing player
+  const trackEls = Array.from(document.querySelectorAll("#panel-tracks .song-item")).filter((el) => el.querySelector("audio"));
+  const getAudioInfo = (el) => ({
+    title: (el.querySelector(".song-title")?.textContent || "").trim(),
+    sub: (el.querySelector(".song-sub")?.textContent || "RESCENE").trim(),
+    audio: el.querySelector("audio"),
+  });
+  const allTracks = trackEls.map(getAudioInfo);
+  if (!allTracks.length) return;
+
+  // ===== 6. Media Session API (Lock Screen & Notification Bar Controls) =====
+  function updateMediaSession(track) {
+    if (!("mediaSession" in navigator) || !track) return;
+    try {
+      navigator.mediaSession.metadata = new MediaMetadata({
+        title: track.title,
+        artist: "RESCENE",
+        album: track.sub || "RESCENE · PULSE",
+        artwork: [{ src: new URL("hero-bg.jpg", location.href).href, sizes: "512x512", type: "image/jpeg" }],
+      });
+      navigator.mediaSession.setActionHandler("play", () => track.audio.play().catch(() => {}));
+      navigator.mediaSession.setActionHandler("pause", () => track.audio.pause());
+      navigator.mediaSession.setActionHandler("previoustrack", () => document.getElementById("np-prev-btn")?.click());
+      navigator.mediaSession.setActionHandler("nexttrack", () => document.getElementById("np-next-btn")?.click());
+    } catch {}
+  }
+
+  // ===== 5. Play Count (TOP 5) & Recent History =====
+  const countsKey = "np_play_counts";
+  const recentKey = "np_recent_list";
+  function loadCounts() { try { return JSON.parse(localStorage.getItem(countsKey) || "{}"); } catch { return {}; } }
+  function loadRecent() { try { return JSON.parse(localStorage.getItem(recentKey) || "[]"); } catch { return []; } }
+  function recordPlay(track) {
+    const counts = loadCounts();
+    counts[track.title] = (counts[track.title] || 0) + 1;
+    try { localStorage.setItem(countsKey, JSON.stringify(counts)); } catch {}
+    const recent = loadRecent().filter((t) => t !== track.title);
+    recent.unshift(track.title);
+    try { localStorage.setItem(recentKey, JSON.stringify(recent.slice(0, 8))); } catch {}
+    renderTopStats();
+  }
+  function renderTopStats() {
+    const box = document.getElementById("np-top-list");
+    if (!box) return;
+    const counts = loadCounts();
+    const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 5);
+    box.innerHTML = "";
+    if (!top.length) {
+      box.innerHTML = `<div class="np-hist-line"><span>곡을 재생하면 TOP 5가 자동 집계돼요</span></div>`;
+      return;
+    }
+    top.forEach(([title, n], i) => {
+      const row = document.createElement("div");
+      row.className = "np-hist-line";
+      const left = document.createElement("span"); left.textContent = `${i + 1}. ${title}`;
+      const right = document.createElement("strong"); right.textContent = `${n}회`;
+      row.appendChild(left); row.appendChild(right);
+      box.appendChild(row);
+    });
+  }
+
+  // ===== 4. Playback Speed (0.8x / 1x / 1.25x) =====
+  const speeds = [1, 1.25, 0.8];
+  let speedIdx = 0;
+  const speedBtn = document.getElementById("np-speed-btn");
+  function applySpeed() {
+    const r = speeds[speedIdx];
+    document.querySelectorAll("audio").forEach((a) => { try { a.playbackRate = r; } catch {} });
+    if (speedBtn) {
+      speedBtn.textContent = `${r}x`;
+      speedBtn.classList.toggle("active", r !== 1);
+    }
+  }
+  speedBtn?.addEventListener("click", () => {
+    speedIdx = (speedIdx + 1) % speeds.length;
+    applySpeed();
+  });
+
+  // ===== 1. Sleep Timer (Off / Track End / 5m / 15m / 30m) =====
+  const timerModes = [
+    { label: "⏱ 타이머", mins: 0, onEnd: false },
+    { label: "⏱ 곡 끝", mins: 0, onEnd: true },
+    { label: "⏱ 5분", mins: 5, onEnd: false },
+    { label: "⏱ 15분", mins: 15, onEnd: false },
+    { label: "⏱ 30분", mins: 30, onEnd: false },
+  ];
+  let timerIdx = 0;
+  let timerHandle = null;
+  let stopAfterEnd = false;
+  const timerBtn = document.getElementById("np-timer-btn");
+  timerBtn?.addEventListener("click", () => {
+    if (timerHandle) { clearTimeout(timerHandle); timerHandle = null; }
+    timerIdx = (timerIdx + 1) % timerModes.length;
+    const m = timerModes[timerIdx];
+    stopAfterEnd = m.onEnd;
+    timerBtn.textContent = m.label;
+    timerBtn.classList.toggle("active", timerIdx !== 0);
+    if (m.mins > 0) {
+      timerHandle = setTimeout(() => {
+        document.querySelectorAll("audio").forEach((a) => a.pause());
+        timerIdx = 0; stopAfterEnd = false;
+        timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active");
+      }, m.mins * 60 * 1000);
+    }
+  });
+
+  // Track current playing title for playlist add
+  let currentTitle = allTracks[0].title;
+  allTracks.forEach((tr) => {
+    tr.audio.addEventListener("play", () => {
+      currentTitle = tr.title;
+      applySpeed();
+      updateMediaSession(tr);
+      recordPlay(tr);
+    });
+    tr.audio.addEventListener("ended", () => {
+      if (stopAfterEnd) {
+        stopAfterEnd = false;
+        timerIdx = 0;
+        if (timerBtn) { timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active"); }
+        setTimeout(() => document.querySelectorAll("audio").forEach((a) => a.pause()), 40);
+      }
+    });
+  });
+
+  // ===== 2. Custom Playlists =====
+  const plKey = "np_custom_playlists";
+  function loadPls() { try { return JSON.parse(localStorage.getItem(plKey) || "[]"); } catch { return []; } }
+  function savePls(list) { try { localStorage.setItem(plKey, JSON.stringify(list)); } catch {} }
+  function renderPls() {
+    const listEl = document.getElementById("np-pl-list");
+    if (!listEl) return;
+    const pls = loadPls();
+    listEl.innerHTML = "";
+    pls.forEach((pl, pi) => {
+      const row = document.createElement("div");
+      row.className = "np-pl-item";
+      const label = document.createElement("span");
+      label.textContent = `${pl.name} (${pl.tracks.length}곡)`;
+      const btns = document.createElement("div");
+      btns.className = "np-pl-btns";
+
+      const addCur = document.createElement("button");
+      addCur.type = "button"; addCur.className = "np-pl-mini"; addCur.textContent = "+ 현재곡";
+      addCur.addEventListener("click", () => {
+        if (!pl.tracks.includes(currentTitle)) pl.tracks.push(currentTitle);
+        savePls(pls); renderPls();
+      });
+
+      const playBtn = document.createElement("button");
+      playBtn.type = "button"; playBtn.className = "np-pl-mini"; playBtn.textContent = "▶";
+      playBtn.addEventListener("click", () => {
+        const first = allTracks.find((t) => t.title === pl.tracks[0]);
+        if (!first) return;
+        const order = [...pl.tracks, ...allTracks.map((t) => t.title).filter((t) => !pl.tracks.includes(t))];
+        try { localStorage.setItem("np_queue_order", JSON.stringify(order)); } catch {}
+        document.querySelectorAll("audio").forEach((a) => { if (a !== first.audio) a.pause(); });
+        first.audio.play().catch(() => {});
+      });
+
+      const delBtn = document.createElement("button");
+      delBtn.type = "button"; delBtn.className = "np-pl-mini"; delBtn.textContent = "×";
+      delBtn.addEventListener("click", () => {
+        pls.splice(pi, 1); savePls(pls); renderPls();
+      });
+
+      btns.appendChild(addCur); btns.appendChild(playBtn); btns.appendChild(delBtn);
+      row.appendChild(label); row.appendChild(btns);
+      listEl.appendChild(row);
+    });
+  }
+  document.getElementById("np-pl-add")?.addEventListener("click", () => {
+    const inp = document.getElementById("np-pl-name");
+    const name = (inp?.value || "").trim();
+    if (!name) return;
+    const pls = loadPls();
+    pls.push({ name, tracks: [currentTitle] });
+    savePls(pls);
+    inp.value = "";
+    renderPls();
+  });
+
+  // ===== 3. Per-track "다음에 재생" / "맨 뒤에 추가" buttons =====
+  trackEls.forEach((el) => {
+    const head = el.querySelector(".song-title") || el;
+    const info = getAudioInfo(el);
+    if (!info.title || el.querySelector(".song-q-actions")) return;
+    const box = document.createElement("span");
+    box.className = "song-q-actions";
+    const nextBtn = document.createElement("button");
+    nextBtn.type = "button"; nextBtn.className = "song-q-btn"; nextBtn.textContent = "↗ 다음";
+    nextBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const order = (() => { try { return JSON.parse(localStorage.getItem("np_queue_order") || "[]"); } catch { return []; } })();
+      const base = order.length ? order.filter((t) => t !== info.title) : allTracks.map((t) => t.title).filter((t) => t !== info.title);
+      const curPos = base.indexOf(currentTitle);
+      base.splice(curPos >= 0 ? curPos + 1 : 0, 0, info.title);
+      try { localStorage.setItem("np_queue_order", JSON.stringify(base)); } catch {}
+      nextBtn.textContent = "✓"; setTimeout(() => { nextBtn.textContent = "↗ 다음"; }, 900);
+    });
+    const endBtn = document.createElement("button");
+    endBtn.type = "button"; endBtn.className = "song-q-btn"; endBtn.textContent = "+ 끝";
+    endBtn.addEventListener("click", (e) => {
+      e.stopPropagation();
+      const order = (() => { try { return JSON.parse(localStorage.getItem("np_queue_order") || "[]"); } catch { return []; } })();
+      const base = order.length ? order.filter((t) => t !== info.title) : allTracks.map((t) => t.title).filter((t) => t !== info.title);
+      base.push(info.title);
+      try { localStorage.setItem("np_queue_order", JSON.stringify(base)); } catch {}
+      endBtn.textContent = "✓"; setTimeout(() => { endBtn.textContent = "+ 끝"; }, 900);
+    });
+    box.appendChild(nextBtn); box.appendChild(endBtn);
+    head.appendChild(box);
+  });
+
+  renderPls();
+  renderTopStats();
 })();
 </script>
 
