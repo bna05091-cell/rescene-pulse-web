@@ -1727,6 +1727,26 @@
     color: #fff !important;
   }
 
+
+  .np-q-wrap { display: flex; align-items: center; gap: 4px; }
+  .np-q-wrap .np-q-row { flex: 1; min-width: 0; }
+  .np-q-move { display: flex; flex-direction: column; gap: 2px; flex-shrink: 0; }
+  .np-q-mv-btn {
+    border: 0;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    width: 28px;
+    height: 22px;
+    border-radius: 6px;
+    font-size: 10px;
+    line-height: 1;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+  .np-q-mv-btn:active { background: rgba(255, 255, 255, 0.34); transform: scale(0.92); }
+
 </style>
 </head>
 <body>
@@ -3853,6 +3873,13 @@
     items.push({ title: "Angelic Pulse BGM", sub: "RESCENE · PULSE 테마음악", audio: bgmEl, art: "minami.jpg", links: [] });
   }
 
+  try {
+    const savedOrder = JSON.parse(localStorage.getItem("np_queue_order") || "[]");
+    if (Array.isArray(savedOrder) && savedOrder.length) {
+      const rank = new Map(savedOrder.map((t, i) => [t, i]));
+      items.sort((a, b) => (rank.has(a.title) ? rank.get(a.title) : 999) - (rank.has(b.title) ? rank.get(b.title) : 999));
+    }
+  } catch {}
   let curIdx = 0;
   let shuffleOn = false;
   let repeatOne = false;
@@ -3936,7 +3963,43 @@
     npQueueScroll.appendChild(lblNext);
     for (let k = 1; k < items.length; k++) {
       const idx = (curIdx + k) % items.length;
-      npQueueScroll.appendChild(makeRow(items[idx], idx, false));
+      const wrap = document.createElement("div");
+      wrap.className = "np-q-wrap";
+      wrap.appendChild(makeRow(items[idx], idx, false));
+      const mv = document.createElement("div");
+      mv.className = "np-q-move";
+      const up = document.createElement("button");
+      up.type = "button";
+      up.className = "np-q-mv-btn";
+      up.textContent = "▲";
+      up.setAttribute("aria-label", "위로 이동");
+      up.disabled = k === 1;
+      up.style.opacity = k === 1 ? "0.3" : "1";
+      up.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const prevIdx = (curIdx + k - 1) % items.length;
+        const tmp = items[idx]; items[idx] = items[prevIdx]; items[prevIdx] = tmp;
+        try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
+        renderQueue();
+      });
+      const dn = document.createElement("button");
+      dn.type = "button";
+      dn.className = "np-q-mv-btn";
+      dn.textContent = "▼";
+      dn.setAttribute("aria-label", "아래로 이동");
+      dn.disabled = k === items.length - 1;
+      dn.style.opacity = k === items.length - 1 ? "0.3" : "1";
+      dn.addEventListener("click", (ev) => {
+        ev.stopPropagation();
+        const nextIdx = (curIdx + k + 1) % items.length;
+        const tmp = items[idx]; items[idx] = items[nextIdx]; items[nextIdx] = tmp;
+        try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
+        renderQueue();
+      });
+      mv.appendChild(up);
+      mv.appendChild(dn);
+      wrap.appendChild(mv);
+      npQueueScroll.appendChild(wrap);
     }
   }
 
