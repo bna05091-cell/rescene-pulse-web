@@ -4263,7 +4263,7 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "np-q-row" + (isNow ? " now" : "");
-      b.innerHTML = `<img src="${item.art}" alt="" /><div class="np-q-row-txt"><strong></strong><small></small></div><span>${isNow ? "🔊" : "≡"}</span>`;
+      b.innerHTML = `<img src="${item.art}" alt="" /><div class="np-q-row-txt"><strong></strong><small></small></div>${isNow ? "<span>🔊</span>" : ""}`;
       b.querySelector("strong").textContent = item.title;
       b.querySelector("small").textContent = item.sub;
       b.addEventListener("click", () => playIdx(idx));
