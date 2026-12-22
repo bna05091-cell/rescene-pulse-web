@@ -5217,15 +5217,17 @@
   function renderGame() {
     const body = gbd.querySelector("#rp-gb");
     body.innerHTML = "";
-    const TOTAL = 5;
+    const TOTAL = window.__gTotal || 5;
     if (gPool.length < 4) {
       body.innerHTML = `<div style="text-align:center;padding:12px;">불러올 노래가 부족해요.</div>`;
       return;
     }
     if (gRound >= TOTAL) {
       stopGameAudio();
-      const rank = gScore === 5 ? "🏆 귀가 리센느 레이더급!!" : gScore >= 3 ? "🎧 찐 리마인 청력 인증!" : "🌱 한 번 더 들으면 다 맞출 거예요!";
-      body.innerHTML = `<div style="text-align:center;padding:12px 0;"><div style="font-size:28px;font-weight:800;">${gScore} / ${TOTAL}</div><div style="margin:6px 0 14px;font-size:14px;opacity:.92;">${rank}</div><button type="button" class="rp-quiz-opt" id="rp-g-retry" style="text-align:center;">🔄 새 5곡으로 다시 도전</button></div>`;
+      const pct = gScore / TOTAL;
+      const rank = pct >= 0.9 ? "🏆 귀가 리센느 레이더급!!" : pct >= 0.6 ? "🎧 찐 리마인 청력 인증!" : "🌱 한 번 더 들으면 다 맞출 거예요!";
+      body.innerHTML = `<div style="text-align:center;padding:12px 0;display:flex;flex-direction:column;gap:8px;"><div style="font-size:28px;font-weight:800;">${gScore} / ${TOTAL}</div><div style="margin:2px 0 6px;font-size:14px;opacity:.92;">${rank}</div><button type="button" class="rp-quiz-opt" id="rp-g-more" style="text-align:center;background:linear-gradient(135deg,#3d7bff,#8f62ff);border-color:rgba(255,255,255,.55);">➕ 5문제 더 하기</button><button type="button" class="rp-quiz-opt" id="rp-g-retry" style="text-align:center;">🔄 처음부터 다시</button></div>`;
+      body.querySelector("#rp-g-more").addEventListener("click", () => { window.__gTotal = TOTAL + 5; renderGame(); });
       body.querySelector("#rp-g-retry").addEventListener("click", startGame);
       return;
     }
@@ -5277,21 +5279,31 @@
 
   function startGame() {
     gPool = shuffle(getTrackPool());
-    gRound = 0; gScore = 0; gCombo = 0;
+    gRound = 0; gScore = 0; gCombo = 0; window.__gTotal = 5;
     renderGame();
     gbd.classList.add("open");
   }
   document.getElementById("rp-open-game")?.addEventListener("click", startGame);
 
-  // 4. RESCENE Mini Quiz (5 questions)
-  const qs = [
+  // 4. RESCENE Mini Quiz (15-question pool + "➕ 5문제 더 하기")
+  const ALL_QS = [
     { q: "리센느(RESCENE)의 공식 팬덤 이름은?", opts: ["REMINE (리마인)", "RESCENT", "PULSE", "RE:STAR"], ans: 0 },
     { q: "리센느의 데뷔 싱글 1집 이름은?", opts: ["SCENEDROME", "Re:Scene", "Glow Up", "lip bomb"], ans: 1 },
     { q: "원이의 개인 유튜브 채널 이름은?", opts: ["원아지", "안원잘부", "리센느도감", "리센느집합소"], ans: 1 },
     { q: "리센느 미니 4집 《PULSE》의 타이틀곡은?", opts: ["LOVE ATTACK", "Runaway", "With", "Pinball"], ans: 2 },
     { q: "2026년 역주행 대박을 터뜨린 미나미의 유행어는?", opts: ["우이!", "거제, 야호~!", "너도? 나도!", "기린각!"], ans: 1 },
+    { q: "리센느의 데뷔 날짜는?", opts: ["2024년 3월 26일", "2024년 5월 1일", "2023년 11월 27일", "2024년 8월 19일"], ans: 0 },
+    { q: "리센느의 소속사 이름은?", opts: ["THE MUZE ENTERTAINMENT", "KQ 엔터테인먼트", "하이브", "WM 엔터테인먼트"], ans: 0 },
+    { q: "리센느 리더 원이의 고향은?", opts: ["경기 수원", "경남 거제", "일본 지바현", "경북 경주"], ans: 1 },
+    { q: "멤버 중 일본 출신 멤버는?", opts: ["리브", "제나", "미나미", "메이"], ans: 2 },
+    { q: "리센느의 2026년 7월 첫 음방 1위 곡은?", opts: ["Pretty Girl", "YoYo", "UhUh", "MVP"], ans: 0 },
+    { q: "멤버 리브의 본명은?", opts: ["진경은", "정원이", "이예빈", "김가영"], ans: 0 },
+    { q: "멤버 메이의 생일은?", opts: ["5월 25일", "8월 19일", "10월 11일", "11월 29일"], ans: 1 },
+    { q: "멤버 제나의 생일은?", opts: ["5월 25일", "8월 19일", "11월 27일", "10월 11일"], ans: 2 },
+    { q: "2027년 2월 열리는 리센느 첫 단독 콘서트 부제는?", opts: ["SCENEDROME", "NOTES : BLOOMING", "RE:MOMENT", "PULSE ON"], ans: 1 },
+    { q: "미니 1집 《SCENEDROME》의 타이틀곡은?", opts: ["LOVE ATTACK", "With", "Runaway", "Glow Up"], ans: 0 },
   ];
-  let qi = 0, score = 0;
+  let qs = [], qi = 0, score = 0, qTotal = 5;
   const qbd = document.createElement("div");
   qbd.className = "np-picker-backdrop";
   qbd.innerHTML = `<div class="np-picker-sheet"><div class="np-picker-title"><span id="rp-qt">🎯 리센느 미니 퀴즈</span><button type="button" class="np-picker-close" id="rp-qx">×</button></div><div id="rp-qb" style="display:flex;flex-direction:column;gap:8px;"></div></div>`;
@@ -5299,19 +5311,33 @@
   qbd.querySelector("#rp-qx").addEventListener("click", () => qbd.classList.remove("open"));
   qbd.addEventListener("click", (e) => { if (e.target === qbd) qbd.classList.remove("open"); });
 
+  function startQuiz() {
+    qs = shuffle(ALL_QS);
+    qi = 0; score = 0; qTotal = 5;
+    renderQuiz();
+    qbd.classList.add("open");
+  }
+
   function renderQuiz() {
     const body = qbd.querySelector("#rp-qb");
     body.innerHTML = "";
-    if (qi >= qs.length) {
-      const rank = score === 5 ? "🏆 찐 리마인 마스터!" : score >= 3 ? "🩵 리센느 덕후 인증!" : "🌱 입덕 환영해요!";
-      body.innerHTML = `<div style="text-align:center;padding:12px 0;"><div style="font-size:28px;font-weight:800;">${score} / ${qs.length}</div><div style="margin:6px 0 14px;font-size:14px;opacity:.9;">${rank}</div><button type="button" class="rp-quiz-opt" id="rp-q-retry" style="text-align:center;">🔄 다시 도전하기</button></div>`;
-      body.querySelector("#rp-q-retry").addEventListener("click", () => { qi = 0; score = 0; renderQuiz(); });
+    if (qi >= qTotal || qi >= qs.length) {
+      const pct = score / Math.max(1, qi);
+      const rank = pct >= 0.9 ? "🏆 찐 리마인 마스터!" : pct >= 0.6 ? "🩵 리센느 덕후 인증!" : "🌱 입덕 환영해요!";
+      const hasMore = qi < qs.length;
+      body.innerHTML = `<div style="text-align:center;padding:12px 0;display:flex;flex-direction:column;gap:8px;"><div style="font-size:28px;font-weight:800;">${score} / ${qi}</div><div style="margin:2px 0 6px;font-size:14px;opacity:.9;">${rank}</div>${hasMore ? '<button type="button" class="rp-quiz-opt" id="rp-q-more" style="text-align:center;background:linear-gradient(135deg,#3d7bff,#8f62ff);border-color:rgba(255,255,255,.55);">➕ 5문제 더 하기</button>' : '<div style="font-size:12px;opacity:.78;">준비된 15문제를 모두 풀었어요! 🎉</div>'}<button type="button" class="rp-quiz-opt" id="rp-q-retry" style="text-align:center;">🔄 처음부터 다시</button></div>`;
+      body.querySelector("#rp-q-more")?.addEventListener("click", () => { qTotal = Math.min(qs.length, qTotal + 5); renderQuiz(); });
+      body.querySelector("#rp-q-retry").addEventListener("click", startQuiz);
       return;
     }
     const item = qs[qi];
+    const head = document.createElement("div");
+    head.style.cssText = "display:flex;justify-content:space-between;font-size:12px;font-weight:700;opacity:.82;";
+    head.innerHTML = `<span>Q${qi + 1} / ${qTotal}</span><span>점수 ${score}</span>`;
+    body.appendChild(head);
     const qEl = document.createElement("div");
     qEl.style.cssText = "font-size:14px;font-weight:800;margin-bottom:4px;";
-    qEl.textContent = `Q${qi + 1}. ${item.q}`;
+    qEl.textContent = item.q;
     body.appendChild(qEl);
     item.opts.forEach((opt, idx) => {
       const b = document.createElement("button");
@@ -5328,7 +5354,7 @@
       body.appendChild(b);
     });
   }
-  document.getElementById("rp-open-quiz")?.addEventListener("click", () => { qi = 0; score = 0; renderQuiz(); qbd.classList.add("open"); });
+  document.getElementById("rp-open-quiz")?.addEventListener("click", startQuiz);
 })();
 </script>
 
