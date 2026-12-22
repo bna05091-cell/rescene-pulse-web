@@ -2852,6 +2852,27 @@
   }
   .rp-who-pop small { display: block; margin-top: 4px; color: #b9c8f0; font-weight: 600; }
 
+
+  /* ===== Dark mode .song-q-btn contrast + header clearance for theme toggle ===== */
+  [data-theme="dark"] .song-q-btn,
+  body.dark-mode .song-q-btn,
+  html.dark .song-q-btn {
+    background: rgba(255, 255, 255, 0.14) !important;
+    color: #eef3ff !important;
+    border: 1px solid rgba(255, 255, 255, 0.24) !important;
+  }
+  [data-theme="dark"] .song-q-btn:active,
+  body.dark-mode .song-q-btn:active,
+  html.dark .song-q-btn:active {
+    background: rgba(140, 170, 255, 0.28) !important;
+  }
+  #panel-tracks .section-head,
+  #panel-tracks .panel-head,
+  #panel-tracks > div:first-child {
+    padding-right: 54px;
+    box-sizing: border-box;
+  }
+
 </style>
 </head>
 <body>
@@ -5124,7 +5145,7 @@
     if (!audio) return;
     const t = (item.querySelector(".song-title")?.textContent || "").trim();
     const s = (item.querySelector(".song-sub")?.textContent || "RESCENE").trim();
-    if (t) playlist.push({ title: t, sub: s, audio, art: "hero-bg.jpg" });
+    if (t) playlist.push({ title: t, sub: s, audio, art: (window.__resceneArtFor ? window.__resceneArtFor(t) : "hero-bg.jpg") });
   });
   const bgmEl = document.getElementById("bgm-audio");
   if (bgmEl) {
@@ -6530,6 +6551,26 @@
   const scan = () => document.querySelectorAll("audio").forEach(attachFade);
   scan();
   new MutationObserver(scan).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
+<script>
+(() => {
+  const applyInitialArt = () => {
+    if (!window.__resceneArtFor) return;
+    const tEl = document.getElementById("lg-title");
+    const title = (tEl && tEl.textContent || "With").trim();
+    const src = window.__resceneArtFor(title);
+    if (!src) return;
+    ["lg-art", "np-mini-art", "np-cover-art"].forEach((id) => {
+      const img = document.getElementById(id);
+      if (img && img.src !== src) img.src = src;
+    });
+  };
+  applyInitialArt();
+  setTimeout(applyInitialArt, 120);
+  // Keep #lg-art synced whenever #lg-title text changes
+  const tEl = document.getElementById("lg-title");
+  if (tEl) new MutationObserver(applyInitialArt).observe(tEl, { childList: true, characterData: true, subtree: true });
 })();
 </script>
 </body>
