@@ -3038,8 +3038,42 @@
     return diff === 0 ? "오늘 생일! 🎉" : `생일 D-${diff}`;
   }
 
-  document.getElementById("debut-dday").textContent =
-    `D+${calcDaysSince("2024-03-26").toLocaleString()}`;
+  const SPECIAL_DAYS = {
+    "03-26": "🎉 오늘 리센느 데뷔 기념일!",
+    "05-25": "🎂 오늘 원이 생일!",
+    "08-19": "🎂 오늘 메이 생일!",
+    "10-11": "🎂 오늘 리브 생일!",
+    "11-27": "🎂 오늘 제나 생일!",
+    "11-29": "🎂 오늘 미나미 생일!"
+  };
+  function updateDebutAndBirthday() {
+    const kst = new Date(Date.now() + 9 * 3600 * 1000);
+    const y = kst.getUTCFullYear();
+    const m = String(kst.getUTCMonth() + 1).padStart(2, "0");
+    const d = String(kst.getUTCDate()).padStart(2, "0");
+    const mmdd = `${m}-${d}`;
+    const ddayEl = document.getElementById("debut-dday");
+    if (ddayEl) {
+      ddayEl.textContent = `D+${calcDaysSince("2024-03-26").toLocaleString()}`;
+      const lbl = ddayEl.nextElementSibling;
+      if (lbl && lbl.classList.contains("stat-lbl")) {
+        if (SPECIAL_DAYS[mmdd]) {
+          lbl.textContent = SPECIAL_DAYS[mmdd];
+          lbl.style.color = "#e04886";
+          lbl.style.fontWeight = "800";
+        } else {
+          lbl.textContent = "데뷔일 (2024.03.26)";
+          lbl.style.color = "";
+          lbl.style.fontWeight = "";
+        }
+      }
+    }
+    // Schedule exact refresh right after next KST midnight (00:00:01)
+    const nextMidnightUtc = Date.UTC(y, kst.getUTCMonth(), kst.getUTCDate() + 1, 0, 0, 1) - 9 * 3600 * 1000;
+    const waitMs = Math.max(1000, nextMidnightUtc - Date.now());
+    setTimeout(updateDebutAndBirthday, Math.min(waitMs, 24 * 3600 * 1000));
+  }
+  updateDebutAndBirthday();
 
   // 탭 전환
   const tabs = document.querySelectorAll(".tab");
