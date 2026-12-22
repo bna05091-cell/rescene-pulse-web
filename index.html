@@ -1,0 +1,2527 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>RESCENE · PULSE</title>
+<style>
+  /*
+   * 리센느(RESCENE) 미니 4집 《PULSE》 천사 테마 리뉴얼:
+   * - 환한 배경 + 로고 뒤 천사 날개 + 날짜 누르면 무슨 날인지 뜨는 일정 달력 + 배경음악(bgm.mp3)
+   * - 컬러: 펄 화이트(#f8fbff) · 페일 스카이(#e5efff) · 실버 블루(#4a73b8) · 라벤더 글리터(#8c7ae6)
+   */
+
+  :root {
+    --ground: #f7fbff;
+    --ground-2: #e3eeff;
+    --ground-3: #efeaff;
+    --surface: rgba(255, 255, 255, 0.84);
+    --surface-solid: #ffffff;
+    --ink: #1b2844;
+    --ink-soft: #53688f;
+    --accent: #3d6cb9;
+    --accent-deep: #244a8c;
+    --accent-soft: #e6f0ff;
+    --lilac: #7b66cc;
+    --lilac-soft: #efeaff;
+    --gold: #a98642;
+    --line: rgba(61, 108, 185, 0.16);
+    --line-strong: rgba(61, 108, 185, 0.34);
+    --shadow: 0 14px 36px rgba(48, 86, 158, 0.12);
+    --glow: 0 0 28px rgba(135, 178, 255, 0.35);
+    --radius: 20px;
+  }
+
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+
+  html, body {
+    margin: 0;
+    padding: 0;
+    min-height: 100vh;
+    overflow-x: hidden;
+    color: var(--ink);
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", sans-serif;
+    background: url("hero-bg.jpg") center 22% / cover no-repeat fixed var(--ground);
+  }
+
+  /* 은은한 화이트-스카이 유리 베일 (배경 사진 + 글씨 가독성 동시 확보) */
+  body::before {
+    content: "";
+    position: fixed;
+    inset: 0;
+    pointer-events: none;
+    background:
+      linear-gradient(180deg, rgba(255, 255, 255, 0.72) 0%, rgba(244, 248, 255, 0.66) 45%, rgba(240, 236, 255, 0.74) 100%);
+    backdrop-filter: blur(1.5px);
+    -webkit-backdrop-filter: blur(1.5px);
+    z-index: 0;
+  }
+
+  .wrap {
+    position: relative;
+    z-index: 1;
+    max-width: 980px;
+    margin: 0 auto;
+    padding: 16px 16px calc(48px + env(safe-area-inset-bottom));
+  }
+
+  /* 상단 BGM 컨트롤 바 */
+  .bgm-bar {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 10px;
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 999px;
+    padding: 6px 8px 6px 14px;
+    margin-bottom: 12px;
+    box-shadow: 0 6px 18px rgba(48, 86, 158, 0.08);
+    backdrop-filter: blur(12px);
+  }
+
+  .bgm-info {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12.5px;
+    font-weight: 600;
+    color: var(--ink-soft);
+    min-width: 0;
+  }
+
+  .bgm-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    background: #a9bfdf;
+    flex-shrink: 0;
+  }
+
+  .bgm-dot.on {
+    background: var(--accent);
+    box-shadow: 0 0 10px rgba(61, 108, 185, 0.7);
+  }
+
+  .bgm-text {
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  .bgm-btn {
+    min-height: 36px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 0;
+    background: linear-gradient(135deg, #5685d6 0%, #8674dc 100%);
+    color: #fff;
+    font-size: 12.5px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+
+  .bgm-btn:active { transform: scale(0.96); }
+
+  /* 히어로 (천사 날개 로고) */
+  .hero {
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 20px;
+    background: linear-gradient(160deg, rgba(255, 255, 255, 0.78), rgba(232, 241, 255, 0.68));
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 30px;
+    padding: 26px 20px 22px;
+    box-shadow: var(--shadow), var(--glow);
+    backdrop-filter: blur(8px);
+    position: relative;
+    overflow: hidden;
+  }
+
+  @media (min-width: 720px) {
+    .hero {
+      grid-template-columns: 1fr;
+      align-items: center;
+      padding: 32px 34px;
+    }
+  }
+
+  /* 날개 달린 로고 래퍼 */
+  .angel-logo {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 18px 0 12px;
+    margin-bottom: 6px;
+  }
+
+  .wings-svg {
+    position: absolute;
+    width: 100%;
+    max-width: 420px;
+    height: auto;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -52%);
+    pointer-events: none;
+    filter: drop-shadow(0 6px 18px rgba(85, 130, 215, 0.28));
+  }
+
+  .wordmark-wrap {
+    position: relative;
+    z-index: 2;
+    text-align: center;
+  }
+
+  .halo-svg {
+    width: 68px;
+    height: 18px;
+    display: block;
+    margin: 0 auto 2px;
+    filter: drop-shadow(0 0 8px rgba(125, 168, 240, 0.65));
+  }
+
+  .wordmark {
+    margin: 0;
+    font-family: "Bodoni Moda", "Hahmlet", serif;
+    font-size: 42px;
+    font-weight: 700;
+    letter-spacing: 0.16em;
+    line-height: 1;
+    background: linear-gradient(180deg, #274880 0%, #4b79c7 55%, #7c68cc 100%);
+    -webkit-background-clip: text;
+    background-clip: text;
+    color: transparent;
+    text-shadow: 0 2px 14px rgba(255, 255, 255, 0.9);
+  }
+
+  .wordmark-sub {
+    margin-top: 6px;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: 0.26em;
+    color: var(--accent);
+    text-transform: uppercase;
+  }
+  .official-sns {
+    display: flex;
+    gap: 8px;
+    justify-content: center;
+    flex-wrap: wrap;
+    margin: 4px 0 8px;
+    position: relative;
+    z-index: 2;
+  }
+  .official-sns a {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 5px;
+    min-height: 36px;
+    padding: 0 12px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.9);
+    color: var(--accent-deep);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+    box-shadow: 0 4px 12px rgba(48, 86, 158, 0.08);
+  }
+  .official-sns a.yt {
+    background: #fff1f3;
+    border-color: rgba(215, 55, 80, 0.28);
+    color: #b82940;
+  }
+
+  .pulse-quote {
+    margin: 6px 0 8px;
+    text-align: center;
+    font-family: "Bodoni Moda", "Hahmlet", serif;
+    font-style: italic;
+    font-size: 15px;
+    color: var(--accent-deep);
+    line-height: 1.45;
+  }
+
+  .hero-desc {
+    margin: 0 0 14px;
+    text-align: center;
+    font-size: 13.5px;
+    line-height: 1.55;
+    color: var(--ink-soft);
+  }
+
+  .stat-strip {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 8px;
+    margin-bottom: 14px;
+  }
+
+  .stat {
+    background: rgba(255, 255, 255, 0.85);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 10px 6px;
+    text-align: center;
+  }
+
+  .stat-num {
+    font-family: "Bodoni Moda", "Jua", serif;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--accent-deep);
+    line-height: 1.15;
+  }
+
+  .stat-lbl { font-size: 11px; color: var(--ink-soft); margin-top: 3px; }
+
+  .hero-actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    justify-content: center;
+  }
+
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line-strong);
+    background: var(--surface-solid);
+    color: var(--accent-deep);
+    font-size: 13.5px;
+    font-weight: 600;
+    text-decoration: none;
+    cursor: pointer;
+  }
+  .btn:active { transform: scale(0.96); }
+
+  .btn-primary {
+    background: linear-gradient(135deg, #4f7fd1 0%, #8270d9 100%);
+    color: #fff;
+    border-color: transparent;
+    font-weight: 700;
+    box-shadow: 0 8px 20px rgba(79, 127, 209, 0.28);
+  }
+
+  /* 포토카드 */
+  .photocard {
+    background: rgba(255, 255, 255, 0.94);
+    border: 1px solid rgba(255, 255, 255, 1);
+    border-radius: 22px;
+    padding: 10px 10px 12px;
+    box-shadow: 0 14px 32px rgba(61, 108, 185, 0.16);
+    max-width: 266px;
+    width: 100%;
+    margin: 0 auto;
+  }
+
+  .photocard img {
+    width: 100%;
+    aspect-ratio: 3 / 4;
+    object-fit: cover;
+    border-radius: 14px;
+    display: block;
+    background: var(--accent-soft);
+  }
+
+  .pc-cap {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-top: 10px;
+    padding: 0 4px;
+  }
+  .pc-cap strong {
+    font-family: "Bodoni Moda", "Hahmlet", serif;
+    font-size: 14.5px;
+    letter-spacing: 0.08em;
+    color: var(--accent-deep);
+  }
+  .pc-actions { display: flex; gap: 6px; margin-top: 8px; }
+  .pc-btn {
+    flex: 1;
+    min-height: 36px;
+    border-radius: 10px;
+    border: 1px solid var(--line);
+    background: var(--accent-soft);
+    color: var(--accent-deep);
+    font-size: 12px;
+    font-weight: 600;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  /* 탭 */
+  .tabs {
+    display: flex;
+    gap: 8px;
+    margin: 18px 0 14px;
+    overflow-x: auto;
+    padding-bottom: 4px;
+    scrollbar-width: none;
+  }
+  .tabs::-webkit-scrollbar { display: none; }
+
+  .tab {
+    flex: 0 0 auto;
+    min-height: 44px;
+    padding: 0 16px;
+    border-radius: 999px;
+    border: 1px solid var(--line);
+    background: var(--surface);
+    color: var(--ink-soft);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+  }
+  .tab[aria-selected="true"] {
+    background: linear-gradient(135deg, #4f7fd1 0%, #8270d9 100%);
+    color: #fff;
+    border-color: transparent;
+    font-weight: 700;
+    box-shadow: 0 6px 16px rgba(79, 127, 209, 0.25);
+  }
+
+  .panel { display: none; }
+  .panel.active { display: block; }
+
+  .section-head {
+    display: flex;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin: 8px 0 12px;
+    padding: 6px 12px;
+    border-radius: 12px;
+    background: rgba(255, 255, 255, 0.78);
+    backdrop-filter: blur(6px);
+    gap: 8px;
+    flex-wrap: wrap;
+  }
+  .section-head h2 {
+    margin: 0;
+    font-family: "Hahmlet", "Pretendard", serif;
+    font-size: 19px;
+    font-weight: 700;
+    color: var(--accent-deep);
+  }
+  .section-head span { font-size: 12px; color: var(--ink-soft); }
+
+  .info-bar {
+    background: rgba(255, 255, 255, 0.78);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 11px 14px;
+    font-size: 12.5px;
+    line-height: 1.5;
+    color: var(--ink-soft);
+    margin-bottom: 12px;
+  }
+  .info-bar strong { color: var(--accent-deep); }
+
+  /* ===== 달력 ===== */
+  .cal-card {
+    background: var(--surface);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    border-radius: 22px;
+    padding: 16px;
+    box-shadow: var(--shadow);
+  }
+
+  .cal-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+  }
+  .cal-title {
+    font-family: "Bodoni Moda", "Hahmlet", serif;
+    font-size: 20px;
+    font-weight: 700;
+    color: var(--accent-deep);
+  }
+  .cal-nav {
+    min-width: 40px;
+    min-height: 40px;
+    border-radius: 12px;
+    border: 1px solid var(--line);
+    background: var(--surface-solid);
+    color: var(--accent-deep);
+    font-size: 15px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  .cal-weekdays, .cal-grid {
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    gap: 4px;
+    text-align: center;
+  }
+  .cal-weekdays {
+    font-size: 11.5px;
+    font-weight: 700;
+    color: var(--ink-soft);
+    margin-bottom: 6px;
+  }
+  .cal-weekdays div:first-child { color: #d05c7a; }
+  .cal-weekdays div:last-child { color: var(--accent); }
+
+  .cal-day {
+    min-height: 46px;
+    border-radius: 12px;
+    border: 1px solid transparent;
+    background: rgba(255, 255, 255, 0.55);
+    color: var(--ink);
+    font-size: 13.5px;
+    font-weight: 600;
+    cursor: pointer;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 3px;
+    padding: 4px 2px;
+  }
+  .cal-day.empty { background: transparent; cursor: default; }
+  .cal-day.sun { color: #c74f70; }
+  .cal-day.sat { color: var(--accent); }
+  .cal-day.has-event {
+    background: var(--accent-soft);
+    border-color: var(--line-strong);
+    font-weight: 700;
+  }
+  .cal-day.today {
+    border-color: var(--lilac);
+    box-shadow: inset 0 0 0 1px var(--lilac);
+  }
+  .cal-day.selected {
+    background: linear-gradient(135deg, #4f7fd1 0%, #8270d9 100%);
+    color: #fff;
+    border-color: transparent;
+  }
+  .cal-dots {
+    display: flex;
+    gap: 3px;
+    height: 6px;
+  }
+  .cal-dot {
+    width: 5px;
+    height: 5px;
+    border-radius: 50%;
+    background: var(--accent);
+  }
+  .cal-dot.mine { background: var(--lilac); }
+  .cal-day.selected .cal-dot { background: #fff; }
+
+  .day-detail {
+    margin-top: 14px;
+    background: var(--surface-solid);
+    border: 1px solid var(--line);
+    border-radius: 18px;
+    padding: 16px;
+    box-shadow: 0 6px 20px rgba(48, 86, 158, 0.08);
+  }
+  .day-detail h3 {
+    margin: 0 0 10px;
+    font-size: 16px;
+    color: var(--accent-deep);
+  }
+  .evt-item {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 10px 12px;
+    border-radius: 12px;
+    background: var(--accent-soft);
+    margin-bottom: 8px;
+    font-size: 13.5px;
+    line-height: 1.45;
+  }
+  .evt-item.mine { background: var(--lilac-soft); }
+  .evt-badge {
+    display: inline-block;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent-deep);
+    margin-right: 4px;
+  }
+  .evt-del {
+    border: 0;
+    background: transparent;
+    color: #c24b6b;
+    font-size: 12px;
+    font-weight: 700;
+    cursor: pointer;
+    flex-shrink: 0;
+    padding: 2px 6px;
+  }
+  .evt-empty { font-size: 13px; color: var(--ink-soft); margin: 4px 0 12px; }
+  .evt-form {
+    display: flex;
+    gap: 8px;
+    margin-top: 8px;
+  }
+  .evt-input {
+    flex: 1;
+    min-height: 42px;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    padding: 0 12px;
+    font-family: "Pretendard", sans-serif;
+    font-size: 13.5px;
+    color: var(--ink);
+    background: var(--ground);
+  }
+  .evt-add {
+    min-height: 42px;
+    padding: 0 14px;
+    border-radius: 12px;
+    border: 0;
+    background: var(--accent);
+    color: #fff;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* MV & 미리듣기 */
+  .media-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 720px) { .media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .media-card {
+    background: var(--surface);
+    border: 1px solid rgba(255,255,255,0.95);
+    border-radius: var(--radius);
+    padding: 16px;
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    box-shadow: var(--shadow);
+  }
+  .media-badge {
+    align-self: flex-start;
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--accent);
+    background: var(--accent-soft);
+    border-radius: 999px;
+    padding: 3px 10px;
+  }
+  .media-title {
+    font-family: "Bodoni Moda", "Hahmlet", serif;
+    font-size: 22px;
+    font-weight: 700;
+    color: var(--accent-deep);
+    margin: 0;
+  }
+  .media-meta { font-size: 12.5px; color: var(--ink-soft); line-height: 1.45; }
+  .media-card audio { width: 100%; height: 36px; border-radius: 10px; }
+  .media-links { display: flex; gap: 8px; flex-wrap: wrap; }
+  .mv-btn {
+    flex: 1 1 auto;
+    min-height: 44px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 12px;
+    border-radius: 12px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    background: linear-gradient(135deg, #4f7fd1 0%, #8270d9 100%);
+    color: #fff;
+  }
+  .apple-link {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 44px;
+    padding: 0 12px;
+    border-radius: 12px;
+    border: 1px solid var(--line-strong);
+    color: var(--accent-deep);
+    font-size: 12.5px;
+    font-weight: 600;
+    text-decoration: none;
+    background: #fff;
+  }
+  .itunes-credit { font-size: 10.5px; color: var(--ink-soft); }
+
+  /* 트랙 · 찜 미리듣기 */
+  .song-list { display: flex; flex-direction: column; gap: 10px; }
+  .song-item {
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: 16px;
+    overflow: hidden;
+    box-shadow: 0 4px 14px rgba(48, 86, 158, 0.06);
+  }
+  .song-item.fav { border-color: var(--accent); background: #fff; }
+  .song-row {
+    width: 100%;
+    text-align: left;
+    min-height: 58px;
+    background: transparent;
+    border: 0;
+    padding: 12px 14px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+    color: var(--ink);
+    cursor: pointer;
+  }
+  .song-title { font-size: 15px; font-weight: 700; color: var(--accent-deep); }
+  .song-album { font-size: 12px; color: var(--ink-soft); margin-top: 2px; }
+  .song-badge { font-size: 12.5px; font-weight: 700; color: var(--accent); white-space: nowrap; }
+  .song-preview {
+    display: none;
+    padding: 10px 14px 12px;
+    border-top: 1px solid var(--line);
+    flex-direction: column;
+    gap: 8px;
+    background: var(--accent-soft);
+  }
+  .song-item.fav .song-preview { display: flex; }
+  .song-preview audio { width: 100%; height: 36px; border-radius: 10px; }
+  .song-preview-foot { display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap; }
+  .song-preview-foot a { color: var(--accent-deep); font-size: 12px; font-weight: 700; text-decoration: none; }
+  .song-preview-foot small { font-size: 10.5px; color: var(--ink-soft); }
+
+  /* 갤러리 */
+  .upload-bar { display: flex; gap: 8px; margin-bottom: 14px; flex-wrap: wrap; }
+  .file-label {
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px;
+    min-height: 44px; padding: 0 18px; border-radius: 999px;
+    background: linear-gradient(135deg, #4f7fd1 0%, #8270d9 100%);
+    color: #fff; font-size: 14px; font-weight: 700; cursor: pointer;
+  }
+  .hidden-input { display: none; }
+  .gallery-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  @media (min-width: 680px) { .gallery-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .gal-card { background: var(--surface-solid); border: 1px solid var(--line); border-radius: 16px; overflow: hidden; box-shadow: 0 6px 18px rgba(48, 86, 158, 0.08); }
+  .gal-card img { width: 100%; aspect-ratio: 3 / 4; object-fit: cover; display: block; }
+  .gal-foot { padding: 8px 10px; display: flex; align-items: center; justify-content: space-between; gap: 6px; font-size: 12px; color: var(--ink-soft); }
+  .gal-btns { display: flex; gap: 4px; }
+  .gal-save { min-height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid var(--line-strong); background: var(--accent-soft); color: var(--accent-deep); font-size: 11.5px; font-weight: 700; text-decoration: none; display: inline-flex; align-items: center; }
+  .gal-del { min-height: 30px; padding: 0 9px; border-radius: 8px; border: 1px solid rgba(199,79,112,0.3); background: #fff0f4; color: #c74f70; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .gal-empty { grid-column: 1 / -1; background: var(--surface); border: 1px dashed var(--line-strong); border-radius: 18px; padding: 28px 16px; text-align: center; color: var(--ink-soft); font-size: 13.5px; line-height: 1.6; }
+
+  /* 멤버 */
+  .member-grid { display: grid; grid-template-columns: 1fr; gap: 10px; }
+  @media (min-width: 620px) { .member-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  .member-card { background: var(--surface); border: 1px solid rgba(255,255,255,0.95); border-radius: var(--radius); padding: 16px; box-shadow: var(--shadow); display: flex; flex-direction: column; gap: 8px; }
+  .member-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+  .member-name { font-family: "Hahmlet", "Pretendard", serif; font-size: 20px; font-weight: 700; color: var(--accent-deep); display: flex; align-items: baseline; gap: 8px; }
+  .member-en { font-family: "Bodoni Moda", serif; font-size: 12px; letter-spacing: 0.14em; color: var(--lilac); }
+  .heart-btn { min-height: 44px; min-width: 72px; padding: 0 12px; border-radius: 999px; border: 1px solid var(--line-strong); background: var(--accent-soft); color: var(--accent-deep); font-size: 14px; font-weight: 700; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 4px; }
+  .member-meta { font-size: 13px; color: var(--ink-soft); line-height: 1.55; }
+  .member-bday { display: inline-block; margin-top: 4px; font-size: 12px; font-weight: 700; color: var(--lilac); }
+  .member-links { display: flex; gap: 6px; flex-wrap: wrap; margin-top: 6px; }
+  .sns-btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-height: 36px;
+    padding: 0 11px;
+    border-radius: 10px;
+    border: 1px solid var(--line-strong);
+    background: #fff;
+    color: var(--accent-deep);
+    font-size: 12px;
+    font-weight: 700;
+    text-decoration: none;
+  }
+  .sns-btn.yt {
+    background: #fff1f3;
+    border-color: rgba(215, 55, 80, 0.28);
+    color: #b82940;
+  }
+
+  /* 소식 & 메모 */
+  .news-list { display: flex; flex-direction: column; gap: 10px; }
+  .news-card { background: var(--surface); border: 1px solid rgba(255,255,255,0.95); border-radius: var(--radius); padding: 16px; box-shadow: 0 6px 18px rgba(48, 86, 158, 0.08); }
+  .news-date { font-size: 12px; font-weight: 700; color: var(--accent); margin-bottom: 4px; }
+  .news-title { font-size: 15.5px; font-weight: 700; margin: 0 0 6px; color: var(--accent-deep); }
+  .news-body { font-size: 13px; line-height: 1.58; color: var(--ink-soft); margin: 0; }
+  .memo-box { width: 100%; min-height: 108px; border-radius: 16px; border: 1px solid var(--line-strong); background: #fff; color: var(--ink); font-family: "Pretendard", sans-serif; font-size: 14px; line-height: 1.55; padding: 12px 14px; resize: vertical; }
+  .memo-status { font-size: 12px; color: var(--ink-soft); margin-top: 6px; text-align: right; }
+  .chat-form { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; overflow: hidden; padding: 12px; border-radius: 16px; background: rgba(255,255,255,0.92); border: 1px solid var(--line-strong); margin-bottom: 12px; }
+  .chat-row { display: flex; gap: 8px; align-items: center; width: 100%; min-width: 0; }
+  .chat-nick { width: 100%; max-width: 100%; min-width: 0; min-height: 42px; border-radius: 12px; border: 1px solid var(--line-strong); padding: 0 12px; font-family: "Pretendard", sans-serif; font-size: 14px; background: #fff; color: var(--ink); }
+  .chat-input { flex: 1; width: 100%; min-width: 0; min-height: 42px; border-radius: 12px; border: 1px solid var(--line-strong); padding: 0 12px; font-family: "Pretendard", sans-serif; font-size: 14px; background: #fff; color: var(--ink); }
+  .chat-send { flex-shrink: 0; min-height: 42px; padding: 0 16px; border-radius: 12px; border: 0; background: #3f6bd8; color: #fff; font-weight: 700; font-size: 14px; cursor: pointer; }
+  .chat-warn { display: none; width: 100%; min-width: 0; word-break: break-word; font-size: 12px; font-weight: 600; color: #c92a2a; background: rgba(255, 227, 227, 0.92); border: 1px solid rgba(224, 49, 49, 0.25); padding: 8px 10px; border-radius: 10px; }
+  .chat-warn.show { display: block; }
+  .chat-warn.ok { color: #1f5c35; background: rgba(235, 251, 238, 0.95); border-color: rgba(47, 158, 68, 0.3); }
+  .chat-list { display: flex; flex-direction: column; gap: 8px; width: 100%; min-width: 0; }
+  .chat-item { width: 100%; min-width: 0; overflow-wrap: anywhere; padding: 11px 12px; border-radius: 14px; background: rgba(255,255,255,0.92); border: 1px solid var(--line-strong); }
+  .chat-item.admin { background: linear-gradient(135deg, rgba(235, 244, 255, 0.96), rgba(245, 240, 255, 0.96)); border: 1.5px solid rgba(63, 107, 216, 0.45); box-shadow: 0 4px 12px rgba(63, 107, 216, 0.12); }
+  .admin-badge { display: inline-flex; align-items: center; gap: 3px; font-size: 10px; font-weight: 800; color: #fff; background: linear-gradient(135deg, #3f6bd8, #7b61ff); padding: 2px 7px; border-radius: 999px; margin-right: 4px; vertical-align: middle; }
+  .chat-head { display: flex; justify-content: space-between; align-items: center; gap: 8px; margin-bottom: 4px; flex-wrap: wrap; }
+  .chat-actions { display: flex; align-items: center; gap: 6px; }
+  .chat-author { font-size: 12px; font-weight: 700; color: #2b4ea2; }
+  .chat-time { font-size: 11px; color: var(--ink-soft); }
+  .chat-text { font-size: 14px; line-height: 1.5; color: var(--ink); word-break: break-word; }
+  .chat-del { border: 0; background: transparent; color: #c92a2a; font-size: 11px; font-weight: 600; cursor: pointer; padding: 3px 6px; }
+  .chat-report { border: 1px solid rgba(201,42,42,0.22); background: rgba(255,245,245,0.9); color: #c92a2a; font-size: 11px; font-weight: 600; border-radius: 999px; cursor: pointer; padding: 3px 8px; }
+  .admin-reports { display: none; margin-bottom: 14px; padding: 12px; border-radius: 16px; background: rgba(255,245,245,0.95); border: 1px solid rgba(224,49,49,0.28); }
+  .admin-reports.show { display: block; }
+  .admin-reports h3 { margin: 0 0 8px; font-size: 13px; color: #c92a2a; }
+  .report-item { padding: 9px 10px; border-radius: 12px; background: #fff; border: 1px solid rgba(224,49,49,0.18); margin-top: 6px; }
+  .report-btns { display: flex; gap: 6px; margin-top: 6px; }
+  .report-btn { border: 1px solid var(--line-strong); background: #fff; color: var(--ink); font-size: 11px; font-weight: 600; border-radius: 999px; padding: 4px 10px; cursor: pointer; }
+  .report-btn.danger { background: #e03131; color: #fff; border-color: #e03131; }
+
+  .footer-note { margin-top: 26px; text-align: center; font-size: 11.5px; color: var(--ink-soft); line-height: 1.6; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <!-- 오리지널 천사풍 배경음악 바 -->
+  <div class="bgm-bar">
+    <div class="bgm-info">
+      <span class="bgm-dot" id="bgm-dot"></span>
+      <span class="bgm-text" id="bgm-label">천사 테마 배경음악 · Angelic Pulse BGM</span>
+    </div>
+    <button class="bgm-btn" id="bgm-toggle" type="button">♪ 재생</button>
+    <audio id="bgm-audio" loop preload="none" src="bgm.mp3"></audio>
+  </div>
+
+  <!-- 히어로 -->
+  <section class="hero">
+    <div>
+      <div class="angel-logo">
+        <!-- 로고 뒤에 쫙 펼쳐지는 천사 날개 SVG -->
+        <svg class="wings-svg" viewBox="0 0 420 150" fill="none" aria-hidden="true">
+          <defs>
+            <linearGradient id="wingL" x1="0" y1="0" x2="1" y2="1">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+              <stop offset="60%" stop-color="#D7E6FF" stop-opacity="0.92" />
+              <stop offset="100%" stop-color="#9EBDF2" stop-opacity="0.65" />
+            </linearGradient>
+            <linearGradient id="wingR" x1="1" y1="0" x2="0" y2="1">
+              <stop offset="0%" stop-color="#FFFFFF" stop-opacity="0.98" />
+              <stop offset="60%" stop-color="#E5E0FF" stop-opacity="0.92" />
+              <stop offset="100%" stop-color="#9EBDF2" stop-opacity="0.65" />
+            </linearGradient>
+          </defs>
+          <!-- 왼쪽 날개 -->
+          <path d="M185 84 C140 50, 72 22, 16 14 C34 40, 56 54, 92 64 C52 58, 28 52, 10 48 C34 72, 62 84, 106 88 C66 90, 42 88, 26 84 C52 104, 86 112, 128 106 C96 116, 76 118, 58 116 C88 130, 134 128, 178 104 Z" fill="url(#wingL)" stroke="#FFFFFF" stroke-width="1.4" />
+          <path d="M174 82 C136 56, 86 34, 42 28 M168 90 C128 76, 84 68, 46 66 M166 98 C130 96, 96 96, 66 96" stroke="#B6CCF5" stroke-width="1" opacity="0.65" />
+          <!-- 오른쪽 날개 -->
+          <path d="M235 84 C280 50, 348 22, 404 14 C386 40, 364 54, 328 64 C368 58, 392 52, 410 48 C386 72, 358 84, 314 88 C354 90, 378 88, 394 84 C368 104, 334 112, 292 106 C324 116, 344 118, 362 116 C332 130, 286 128, 242 104 Z" fill="url(#wingR)" stroke="#FFFFFF" stroke-width="1.4" />
+          <path d="M246 82 C284 56, 334 34, 378 28 M252 90 C292 76, 336 68, 374 66 M254 98 C290 96, 324 96, 354 96" stroke="#C5BDF5" stroke-width="1" opacity="0.65" />
+        </svg>
+
+        <div class="wordmark-wrap">
+          <svg class="halo-svg" viewBox="0 0 80 20" fill="none" aria-hidden="true">
+            <ellipse cx="40" cy="10" rx="28" ry="5.5" stroke="#5A86D4" stroke-width="2" />
+            <ellipse cx="40" cy="10" rx="28" ry="5.5" stroke="#FFFFFF" stroke-width="1" opacity="0.8" />
+          </svg>
+          <h1 class="wordmark">RESCENE</h1>
+          <div class="wordmark-sub">4TH MINI ALBUM · PULSE</div>
+        </div>
+      </div>
+
+      <div class="official-sns">
+        <a href="https://www.instagram.com/rescene_official/">📷 공식 인스타 @rescene_official</a>
+        <a class="yt" href="https://www.youtube.com/channel/UCtKtCiaWRz-d3EZn2xd1mdA">▶ 공식 유튜브 · 151만</a>
+      </div>
+
+      <p class="pulse-quote">“Color the scene with scent.”</p>
+      <p class="hero-desc">
+        이번 미니 4집 《PULSE》의 환한 천사 콘셉트와<br />
+        기념일 달력까지 담은 리마인(REMINE) 전용 아카이브예요.
+      </p>
+
+      <div class="stat-strip">
+        <div class="stat">
+          <div class="stat-num" id="debut-dday">D+1001</div>
+          <div class="stat-lbl">데뷔 기념일</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="total-hearts">0</div>
+          <div class="stat-lbl">응원 하트</div>
+        </div>
+        <div class="stat">
+          <div class="stat-num" id="photo-count">0</div>
+          <div class="stat-lbl">멤버 사진</div>
+        </div>
+      </div>
+
+      <div class="hero-actions">
+        <a class="btn btn-primary" href="prompt:리센느 최신 소식이랑 일정 업데이트해서 PULSE 아카이브 달력에 채워 줘.">최신 일정 업데이트</a>
+        <a class="btn" href="prompt:리센느 2027년 2월 첫 단독 콘서트 예매 공지 떴는지 확인해 줘.">콘서트 공지 체크</a>
+      </div>
+    </div>
+  </section>
+
+  <!-- 탭 -->
+  <nav class="tabs" role="tablist" aria-label="리센느 PULSE 메뉴">
+    <button class="tab" role="tab" aria-selected="true" data-tab="calendar">일정 달력</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="news">소통방</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="tracks">트랙 · 찜 미리듣기</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="media">MV 보기</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="gallery">멤버 사진</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="members">멤버 5명</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="youtube">채널 · SNS</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="bugs" id="tab-bugs-btn" style="font-size:12px; padding:8px 10px; opacity:0.85;">버그신고</button>
+  </nav>
+
+  <!-- 일정 달력 -->
+  <section id="panel-calendar" class="panel active" role="tabpanel">
+    <div class="section-head">
+      <h2>리센느 기념일 · 일정 달력</h2>
+      <span>날짜를 눌러 보세요</span>
+    </div>
+    <div class="cal-card">
+      <div class="cal-head">
+        <button class="cal-nav" id="cal-prev" type="button" aria-label="이전 달">◀</button>
+        <div class="cal-title" id="cal-title">2026.12</div>
+        <button class="cal-nav" id="cal-next" type="button" aria-label="다음 달">▶</button>
+      </div>
+      <div class="cal-weekdays">
+        <div>일</div><div>월</div><div>화</div><div>수</div><div>목</div><div>금</div><div>토</div>
+      </div>
+      <div class="cal-grid" id="cal-grid"></div>
+    </div>
+
+    <div class="day-detail" id="day-detail">
+      <h3 id="detail-date-title">날짜를 선택해 주세요</h3>
+      <div id="detail-events"></div>
+      <div class="info-bar" style="margin:10px 0 8px;">
+        <strong>🔒 나만 보는 일정</strong> · 여기에 추가한 내 일정은 <strong>본인에게만</strong> 보이고 다른 사람에게는 절대 보이지 않아요!
+      </div>
+      <form class="evt-form" id="evt-form">
+        <input class="evt-input" id="evt-input" type="text" placeholder="이 날에 내 일정 추가 (본인만 보임)" maxlength="60" />
+        <button class="evt-add" type="submit">추가</button>
+      </form>
+    </div>
+  </section>
+
+  <!-- 트랙 · 찜 미리듣기 (링크는 정적 HTML로 직접 배치해 앱에서 바로 열림) -->
+  <section id="panel-tracks" class="panel" role="tabpanel">
+    <div class="section-head">
+      <h2>리센느 전곡 트랙 (37곡)</h2>
+      <span id="fav-count-label">0곡 찜함</span>
+    </div>
+    <div class="info-bar">
+      <strong>☆ 찜</strong>을 누르면 그 자리에서 바로 <strong>30초 미리듣기</strong>가 열려요! MV 버튼과 Apple Music 링크는 바로 열립니다.
+    </div>
+    <div class="song-list" id="song-list">
+      <div class="song-item" data-song="with">
+        <button class="song-row" type="button" data-fav-btn="with"><div><div class="song-title">With</div><div class="song-album">《PULSE》 · 타이틀곡 · 1위 5회</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6828335406.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=pey3E47eSc8">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/with/6828335122?i=6828335406&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="finestthing">
+        <button class="song-row" type="button" data-fav-btn="finestthing"><div><div class="song-title">Finest Thing</div><div class="song-album">《PULSE》 트랙 1</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6828335132.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/finest-thing/6828335122?i=6828335132&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="insideout">
+        <button class="song-row" type="button" data-fav-btn="insideout"><div><div class="song-title">백화요란 (Inside Out)</div><div class="song-album">《PULSE》 트랙 3</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6828335411.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/inside-out/6828335122?i=6828335411&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="meme">
+        <button class="song-row" type="button" data-fav-btn="meme"><div><div class="song-title">MEME</div><div class="song-album">《PULSE》 트랙 4</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6828335417.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/meme/6828335122?i=6828335417&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="dragon">
+        <button class="song-row" type="button" data-fav-btn="dragon"><div><div class="song-title">Dragon</div><div class="song-album">《PULSE》 트랙 5</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6828335632.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/dragon/6828335122?i=6828335632&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="magic">
+        <button class="song-row" type="button" data-fav-btn="magic"><div><div class="song-title">Magic (헥스드 OST)</div><div class="song-album">2026.11 디즈니 한국어판 주제가</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6836555476.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/magic-from-hexed-korean-single-version/6836555473?i=6836555476&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="prettygirl">
+        <button class="song-row" type="button" data-fav-btn="prettygirl"><div><div class="song-title">Pretty Girl</div><div class="song-album">2026.07 스페셜 싱글 · 첫 1위 4회</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/6786111946.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=qZlu2j2SiBA">▶ 스페셜 영상 보기</a><a href="https://music.apple.com/us/album/pretty-girl/6786111944?i=6786111946&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="runaway">
+        <button class="song-row" type="button" data-fav-btn="runaway"><div><div class="song-title">Runaway</div><div class="song-album">2026.04 디지털 싱글</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1889474652.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=rsZwrTNklos">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/runaway/1889474645?i=1889474652&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="heartdrop">
+        <button class="song-row" type="button" data-fav-btn="heartdrop"><div><div class="song-title">Heart Drop</div><div class="song-album">2025.11 《lip bomb》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1849051300.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=ByX8EZq8500">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/heart-drop/1849051299?i=1849051300&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="bloom">
+        <button class="song-row" type="button" data-fav-btn="bloom"><div><div class="song-title">Bloom</div><div class="song-album">2025.11 《lip bomb》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1852644695.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=MC6-82GRK5I">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/bloom/1852644693?i=1852644695&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="dejavu">
+        <button class="song-row" type="button" data-fav-btn="dejavu"><div><div class="song-title">Deja Vu</div><div class="song-album">2025.07 《Dearest》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1822439986.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=ZbO9PBdFRdc">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/deja-vu/1822439985?i=1822439986&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="glowup">
+        <button class="song-row" type="button" data-fav-btn="glowup"><div><div class="song-title">Glow Up</div><div class="song-album">2025.02 《Glow Up》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1794040971.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=h0xUtrb_JBc">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/glow-up/1794040636?i=1794040971&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="loveattack">
+        <button class="song-row" type="button" data-fav-btn="loveattack"><div><div class="song-title">LOVE ATTACK</div><div class="song-album">2024.08 《SCENEDROME》 · 역주행 1위 2회</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1764485170.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=9XttLI0oH0I">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/love-attack/1764485168?i=1764485170&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="uhuh">
+        <button class="song-row" type="button" data-fav-btn="uhuh"><div><div class="song-title">UhUh</div><div class="song-album">2024.03 《Re:Scene》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1737172695.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=CeatEH96TQo">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/uhuh/1737172693?i=1737172695&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="yoyo">
+        <button class="song-row" type="button" data-fav-btn="yoyo"><div><div class="song-title">YoYo</div><div class="song-album">2024.02 선공개 싱글</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1732962090.m4a"></audio><div class="song-preview-foot"><a href="https://www.youtube.com/watch?v=uDYy2UyO1X4">▶ 공식 MV 보기</a><a href="https://music.apple.com/us/album/yoyo/1732962089?i=1732962090&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="busyboy">
+        <button class="song-row" type="button" data-fav-btn="busyboy"><div><div class="song-title">Busy Boy</div><div class="song-album">2026.02 [RESCENE X ???]</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1879473479.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/busy-boy/1879473478?i=1879473479&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="busyboyremix">
+        <button class="song-row" type="button" data-fav-btn="busyboyremix"><div><div class="song-title">Busy Boy (Galantis Remix)</div><div class="song-album">2026.03 리믹스 싱글</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1882991105.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/busy-boy-galantis-remix/1882991102?i=1882991105&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="higher">
+        <button class="song-row" type="button" data-fav-btn="higher"><div><div class="song-title">Higher</div><div class="song-album">2026.02 Music from THE SPECIALS</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1879526018.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/higher/1879526015?i=1879526018&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="pinball">
+        <button class="song-row" type="button" data-fav-btn="pinball"><div><div class="song-title">Pinball</div><div class="song-album">2024.08 《SCENEDROME》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1764485172.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/pinball/1764485168?i=1764485172&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="mvp">
+        <button class="song-row" type="button" data-fav-btn="mvp"><div><div class="song-title">MVP</div><div class="song-album">2025.11 《lip bomb》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1852644704.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/mvp/1852644693?i=1852644704&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="helloxo">
+        <button class="song-row" type="button" data-fav-btn="helloxo"><div><div class="song-title">Hello XO</div><div class="song-album">2025.11 《lip bomb》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1852644700.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/hello-xo/1852644693?i=1852644700&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="loveecho">
+        <button class="song-row" type="button" data-fav-btn="loveecho"><div><div class="song-title">Love Echo</div><div class="song-album">2025.11 《lip bomb》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1852644698.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/love-echo/1852644693?i=1852644698&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="lovefrequency">
+        <button class="song-row" type="button" data-fav-btn="lovefrequency"><div><div class="song-title">Love Frequency</div><div class="song-album">2025.09 OST</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1839109523.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/love-frequency/1839109522?i=1839109523&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="mood">
+        <button class="song-row" type="button" data-fav-btn="mood"><div><div class="song-title">Mood</div><div class="song-album">2025.07 《Dearest》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1822440319.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/mood/1822439985?i=1822440319&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="bambambam">
+        <button class="song-row" type="button" data-fav-btn="bambambam"><div><div class="song-title">BamBamBam</div><div class="song-album">2025.06 남주의 첫날밤을 가져버렸다 OST</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1819840502.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/bambambam/1819840260?i=1819840502&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="cottoncandy">
+        <button class="song-row" type="button" data-fav-btn="cottoncandy"><div><div class="song-title">Cotton Candy</div><div class="song-album">2025.02 《Glow Up》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1794040975.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/cotton-candy/1794040636?i=1794040975&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="inmylotion">
+        <button class="song-row" type="button" data-fav-btn="inmylotion"><div><div class="song-title">In my lotion</div><div class="song-album">2025.02 《Glow Up》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1794040973.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/in-my-lotion/1794040636?i=1794040973&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="goingon">
+        <button class="song-row" type="button" data-fav-btn="goingon"><div><div class="song-title">Going on</div><div class="song-album">2025.02 《Glow Up》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1794040972.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/going-on/1794040636?i=1794040972&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="crash">
+        <button class="song-row" type="button" data-fav-btn="crash"><div><div class="song-title">CRASH</div><div class="song-album">2025.02 《Glow Up》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1794040638.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/crash/1794040636?i=1794040638&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="glowupen">
+        <button class="song-row" type="button" data-fav-btn="glowupen"><div><div class="song-title">Glow Up (English Ver.)</div><div class="song-album">2025.02 영어 싱글</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1796323289.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/glow-up-english-version/1796323288?i=1796323289&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="newworld">
+        <button class="song-row" type="button" data-fav-btn="newworld"><div><div class="song-title">New World</div><div class="song-album">2024.08 《SCENEDROME》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1764485171.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/new-world/1764485168?i=1764485171&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="luckyyou">
+        <button class="song-row" type="button" data-fav-btn="luckyyou"><div><div class="song-title">Lucky you</div><div class="song-album">2024.08 《SCENEDROME》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1764485169.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/lucky-you/1764485168?i=1764485169&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="countingstar">
+        <button class="song-row" type="button" data-fav-btn="countingstar"><div><div class="song-title">Counting Star</div><div class="song-album">2024.06 더 매직스타 OST</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1752835269.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/counting-star/1752835268?i=1752835269&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="uhuhjp">
+        <button class="song-row" type="button" data-fav-btn="uhuhjp"><div><div class="song-title">UhUh (Japanese Ver.)</div><div class="song-album">2024.12 일본어 싱글</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1780523710.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/uhuh-japanese-version/1780523703?i=1780523710&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="yoyojp">
+        <button class="song-row" type="button" data-fav-btn="yoyojp"><div><div class="song-title">YoYo (Japanese Ver.)</div><div class="song-album">2024.08 일본어 싱글</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1760327719.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/yoyo-japanese-version/1760327407?i=1760327719&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="dejavusped">
+        <button class="song-row" type="button" data-fav-btn="dejavusped"><div><div class="song-title">Deja Vu (Sped Up Ver.)</div><div class="song-album">2025.07 《Dearest》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1824603239.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/deja-vu-sped-up-version/1824603238?i=1824603239&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+      <div class="song-item" data-song="moodsped">
+        <button class="song-row" type="button" data-fav-btn="moodsped"><div><div class="song-title">Mood (Sped Up Ver.)</div><div class="song-album">2025.07 《Dearest》</div></div><span class="song-badge">☆ 찜</span></button>
+        <div class="song-preview"><audio controls preload="none" src="preview/apple/us/1824603240.m4a"></audio><div class="song-preview-foot"><a href="https://music.apple.com/us/album/mood-sped-up-version/1824603238?i=1824603240&uo=4">Apple Music 끝까지 듣기</a><small>Preview provided courtesy of iTunes</small></div></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- MV 보기 -->
+  <section id="panel-media" class="panel" role="tabpanel">
+    <div class="section-head">
+      <h2>공식 MV &amp; 30초 미리듣기</h2>
+      <span>탭하면 유튜브로 열려요</span>
+    </div>
+    <div class="media-grid">
+      <article class="media-card">
+        <span class="media-badge">PULSE · TITLE · 1위 5회</span>
+        <h3 class="media-title">With</h3>
+        <div class="media-meta">2026.11.03 · 미니 4집 《PULSE》<br />써클 디지털 1위 · 빌보드 글로벌 200</div>
+        <audio controls preload="none" src="preview/apple/us/6828335406.m4a"></audio>
+        <div class="media-links">
+          <a class="mv-btn" href="https://www.youtube.com/watch?v=pey3E47eSc8">▶ MV 끝까지 보기</a>
+          <a class="apple-link" href="https://music.apple.com/us/album/with/6828335122?i=6828335406&uo=4">Apple Music</a>
+        </div>
+        <small class="itunes-credit">Preview provided courtesy of iTunes</small>
+      </article>
+
+      <article class="media-card">
+        <span class="media-badge">역주행 · 1위 2회</span>
+        <h3 class="media-title">LOVE ATTACK</h3>
+        <div class="media-meta">2024.08.27 · 미니 1집 《SCENEDROME》<br />2026.07 인기가요 역주행 1위</div>
+        <audio controls preload="none" src="preview/apple/us/1764485170.m4a"></audio>
+        <div class="media-links">
+          <a class="mv-btn" href="https://www.youtube.com/watch?v=9XttLI0oH0I">▶ MV 끝까지 보기</a>
+          <a class="apple-link" href="https://music.apple.com/us/album/love-attack/1764485168?i=1764485170&uo=4">Apple Music</a>
+        </div>
+        <small class="itunes-credit">Preview provided courtesy of iTunes</small>
+      </article>
+
+      <article class="media-card">
+        <span class="media-badge">첫 1위 · 4회</span>
+        <h3 class="media-title">Pretty Girl</h3>
+        <div class="media-meta">2026.07.08 · 스페셜 싱글<br />2026.07.14 《더 쇼》 데뷔 첫 1위</div>
+        <audio controls preload="none" src="preview/apple/us/6786111946.m4a"></audio>
+        <div class="media-links">
+          <a class="mv-btn" href="https://www.youtube.com/watch?v=qZlu2j2SiBA">▶ 영상 끝까지 보기</a>
+          <a class="apple-link" href="https://music.apple.com/us/album/pretty-girl/6786111944?i=6786111946&uo=4">Apple Music</a>
+        </div>
+        <small class="itunes-credit">Preview provided courtesy of iTunes</small>
+      </article>
+    </div>
+  </section>
+
+  <!-- 멤버 사진 갤러리 -->
+  <section id="panel-gallery" class="panel" role="tabpanel">
+    <div class="section-head">
+      <h2>멤버 사진</h2>
+      <span id="gallery-status">관리자만 사진 올릴 수 있어요.</span>
+    </div>
+    <div class="info-bar">
+      관리자만 사진 올릴 수 있어요.
+    </div>
+    <div class="upload-bar">
+      <label class="file-label" id="gallery-upload-label" for="gallery-input" style="display:none;">+ 앨범에서 사진 올리기</label>
+      <input id="gallery-input" class="hidden-input" type="file" accept="image/*" multiple />
+    </div>
+    <div class="gallery-grid" id="gallery-grid"></div>
+  </section>
+
+  <!-- 멤버 5명 (링크는 정적 HTML로 직접 배치해 앱에서 바로 열림) -->
+  <section id="panel-members" class="panel" role="tabpanel">
+    <div class="section-head">
+      <h2>멤버 5명 응원 보드</h2>
+      <span>하트 누르면 저장돼요</span>
+    </div>
+    <div class="member-grid" id="member-grid">
+      <article class="member-card" data-member="woni">
+        <div class="member-top">
+          <div class="member-name">원이 <span class="member-en">WONI</span></div>
+          <button class="heart-btn" type="button" data-heart="woni">♥ <span>0</span></button>
+        </div>
+        <div class="member-meta">정원이 · 2004.05.25 · 경남 거제<br />리더 · '안원잘부' 메인<div><span class="member-bday" data-bday="2004-05-25"></span></div></div>
+        <div class="member-links">
+          <a class="sns-btn" href="https://www.instagram.com/helloiamwoninicetomeetyou/">📷 인스타 @helloiamwoninicetomeetyou</a>
+          <a class="sns-btn yt" href="https://www.youtube.com/@helloiamwoninicetomeetyou">▶ 안원잘부 유튜브 · 🏅249만</a>
+        </div>
+      </article>
+
+      <article class="member-card" data-member="liv">
+        <div class="member-top">
+          <div class="member-name">리브 <span class="member-en">LIV</span></div>
+          <button class="heart-btn" type="button" data-heart="liv">♥ <span>0</span></button>
+        </div>
+        <div class="member-meta">진경은 · 2006.10.11 · 경기 수원<br />보컬 &amp; 퍼포먼스<div><span class="member-bday" data-bday="2006-10-11"></span></div></div>
+        <div class="member-links">
+          <a class="sns-btn" href="https://www.instagram.com/rescene_official/">📷 공식 인스타 (개인 미공개)</a>
+        </div>
+      </article>
+
+      <article class="member-card" data-member="minami">
+        <div class="member-top">
+          <div class="member-name">미나미 <span class="member-en">MINAMI</span></div>
+          <button class="heart-btn" type="button" data-heart="minami">♥ <span>0</span></button>
+        </div>
+        <div class="member-meta">이토 미나미 · 2006.11.29 · 일본 지바현<br />방과후 설렘 출신 · '거제 야호'<div><span class="member-bday" data-bday="2006-11-29"></span></div></div>
+        <div class="member-links">
+          <a class="sns-btn" href="https://www.instagram.com/namii__nami/">📷 인스타 @namii__nami</a>
+        </div>
+      </article>
+
+      <article class="member-card" data-member="may">
+        <div class="member-top">
+          <div class="member-name">메이 <span class="member-en">MAY</span></div>
+          <button class="heart-btn" type="button" data-heart="may">♥ <span>0</span></button>
+        </div>
+        <div class="member-meta">이예빈 · 2008.08.19 · 경기 고양<br />톡톡 튀는 막내 라인<div><span class="member-bday" data-bday="2008-08-19"></span></div></div>
+        <div class="member-links">
+          <a class="sns-btn" href="https://www.instagram.com/rescene_official/">📷 공식 인스타 (개인 미공개)</a>
+        </div>
+      </article>
+
+      <article class="member-card" data-member="zena">
+        <div class="member-top">
+          <div class="member-name">제나 <span class="member-en">ZENA</span></div>
+          <button class="heart-btn" type="button" data-heart="zena">♥ <span>0</span></button>
+        </div>
+        <div class="member-meta">김가영 · 2008.11.27 · 경북 경주<br />비주얼 · 막내<div><span class="member-bday" data-bday="2008-11-27"></span></div></div>
+        <div class="member-links">
+          <a class="sns-btn" href="https://www.instagram.com/k.im_g.y_/">📷 인스타 @k.im_g.y_</a>
+        </div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 유튜브 채널 & SNS & 오픈채팅방 모음 (정적 HTML 링크로 앱에서 바로 열림) -->
+  <section id="panel-youtube" class="panel" role="tabpanel">
+    <div class="section-head">
+      <h2>오픈채팅방 · 팬덤 공지</h2>
+      <span>2026.12.22 확인</span>
+    </div>
+    <div class="news-list" style="margin-bottom:20px;">
+      <article class="news-card">
+        <div class="news-date">리마인 추천 오픈채팅방 #1</div>
+        <h3 class="news-title">리센느 오픈채팅방 1</h3>
+        <div class="member-links"><a class="sns-btn" href="https://open.kakao.com/o/pIflwQRi">💬 오픈톡 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">리마인 추천 오픈채팅방 #2</div>
+        <h3 class="news-title">리센느 오픈채팅방 2</h3>
+        <div class="member-links"><a class="sns-btn" href="https://open.kakao.com/o/gUKPkCRi">💬 오픈톡 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">리마인 추천 오픈채팅방 #3</div>
+        <h3 class="news-title">리센느 오픈채팅방 3</h3>
+        <div class="member-links"><a class="sns-btn" href="https://open.kakao.com/o/gtgNjubg">💬 오픈톡 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">공지 전용 · 리센느 음원총공팀</div>
+        <h3 class="news-title">리센느 음원총공팀 공지 오픈톡</h3>
+        <p class="news-body">컴백 스밍·투표·라디오 신청 등 리마인 공지가 가장 빠르게 올라오는 오픈채팅방이에요.</p>
+        <div class="member-links">
+          <a class="sns-btn" href="https://open.kakao.com/o/gIR1H4Ki">💬 오픈톡 열기</a>
+          <a class="sns-btn" href="https://pf.kakao.com/_WxcxowX">💛 카톡 채널</a>
+        </div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">가이드 · X @ResceneStream</div>
+        <h3 class="news-title">리센느 음원총공팀 X · 포카사전</h3>
+        <p class="news-body">스밍 가이드·포카사전·라디오 신청 원클릭 안내 확인</p>
+        <div class="member-links">
+          <a class="sns-btn" href="https://x.com/ResceneStream">𝕏 총공팀 X</a>
+        </div>
+      </article>
+    </div>
+
+    <div class="section-head">
+      <h2>공식 유튜브 채널</h2>
+      <span>2026.12.22 확인 기준</span>
+    </div>
+    <div class="info-bar">
+      <strong>🏅 골드버튼</strong> (100만 이상) · <strong>🥈 실버버튼</strong> (10만 이상). 누르면 유튜브 채널이 바로 열려요!
+    </div>
+    <div class="news-list" style="margin-bottom:20px;">
+      <article class="news-card">
+        <div class="news-date">공식 · 웹예능 · 🏅 골드버튼 249만</div>
+        <h3 class="news-title">안녕하세요원이입니다잘부탁드립니다 (안원잘부)</h3>
+        <p class="news-body">리더 원이 진행 채널 · 구독자 249만 명 · 조회수 6.1억 회</p>
+        <div class="member-links"><a class="sns-btn yt" href="https://www.youtube.com/@helloiamwoninicetomeetyou">▶ 채널 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">공식 · 본채널 · 🏅 골드버튼 151만</div>
+        <h3 class="news-title">RESCENE 공식 유튜브</h3>
+        <p class="news-body">공식 MV·비하인드·응원법 · 구독자 151만 명</p>
+        <div class="member-links"><a class="sns-btn yt" href="https://www.youtube.com/channel/UCtKtCiaWRz-d3EZn2xd1mdA">▶ 채널 열기</a></div>
+      </article>
+    </div>
+
+    <div class="section-head">
+      <h2>팬튜브 · 팬 인스타 · 팬사이트</h2>
+      <span>공식 외 팬 채널 모음</span>
+    </div>
+    <div class="news-list">
+      <article class="news-card">
+        <div class="news-date">팬튜브 · 홈마 · 구독자 3.5만</div>
+        <h3 class="news-title">원아지 wonaji</h3>
+        <p class="news-body">원이 직캠·출퇴근·행사 영상 모음 · @wonaji_525</p>
+        <div class="member-links"><a class="sns-btn yt" href="https://www.youtube.com/@wonaji_525">▶ 채널 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">팬튜브 · 구독자 2.8만</div>
+        <h3 class="news-title">(구) 리센느도감</h3>
+        <p class="news-body">리센느 쇼츠·레전드 모먼트 · @rescene_dex</p>
+        <div class="member-links"><a class="sns-btn yt" href="https://www.youtube.com/@rescene_dex">▶ 채널 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">팬튜브 · 구독자 1.0만</div>
+        <h3 class="news-title">리센느집합소</h3>
+        <p class="news-body">무대·예능·웃긴 모먼트 편집 · @리센느zip</p>
+        <div class="member-links"><a class="sns-btn yt" href="https://www.youtube.com/@%EB%A6%AC%EC%84%BC%EB%8A%90zip">▶ 채널 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">화제 채널 · 메이 어린 시절</div>
+        <h3 class="news-title">메이야미안해</h3>
+        <p class="news-body">메이 어린 시절 영상이 올라와 팬들 사이에서 화제가 된 채널</p>
+        <div class="member-links"><a class="sns-btn yt" href="https://www.youtube.com/channel/UCP6UOr02r3BbxeftrWAbnvw">▶ 채널 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">팬사이트 · 포카도감 · 투표</div>
+        <h3 class="news-title">리센느 팬사이트 (rescene-fans.site)</h3>
+        <p class="news-body">포카도감(330/530장)·오늘의 투표·일정·밸런스 게임</p>
+        <div class="member-links"><a class="sns-btn" href="https://www.rescene-fans.site/">🌐 사이트 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">팬사이트 · 아카이브</div>
+        <h3 class="news-title">rescene.love</h3>
+        <p class="news-body">영상 1,900+편 아카이브·앨범 향·역주행 스토리</p>
+        <div class="member-links"><a class="sns-btn" href="https://rescene.love/">🌐 사이트 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">팬사이트 · 뉴스 · SNS 모음</div>
+        <h3 class="news-title">RE:MOMENT</h3>
+        <p class="news-body">리센느 뉴스·멤버 최근 SNS·쇼츠 모아보기</p>
+        <div class="member-links"><a class="sns-btn" href="https://remoment.space/">🌐 사이트 열기</a></div>
+      </article>
+    </div>
+
+    <div class="section-head" style="margin-top:20px;">
+      <h2>공식 인스타 · SNS</h2>
+      <span>2026.12.18 실측 기준</span>
+    </div>
+    <div class="news-list">
+      <article class="news-card">
+        <div class="news-date">공식 · Instagram · 인증 배지 · 134만</div>
+        <h3 class="news-title">RESCENE 공식 인스타그램 (@rescene_official)</h3>
+        <p class="news-body">화보·챌린지·컴백 티저 · 팔로워 약 1,337,239명</p>
+        <div class="member-links"><a class="sns-btn ig" href="https://www.instagram.com/rescene_official/">📷 인스타 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">공식 · TikTok · 90.8만</div>
+        <h3 class="news-title">RESCENE 공식 틱톡 (@rescene_official)</h3>
+        <p class="news-body">댄스 챌린지·숏폼 · 팔로워 약 907,568명</p>
+        <div class="member-links"><a class="sns-btn" href="https://www.tiktok.com/@rescene_official">🎵 틱톡 열기</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">공식 · X (트위터) · 8.7만</div>
+        <h3 class="news-title">RESCENE 공식 X (@RESCENEofficial)</h3>
+        <p class="news-body">스케줄·공지·팝업스토어 안내 · 팔로워 약 87,000명</p>
+        <div class="member-links"><a class="sns-btn" href="https://x.com/RESCENEofficial">𝕏 X 열기</a></div>
+      </article>
+    </div>
+
+    <div class="section-head" style="margin-top:20px;">
+      <h2>멤버 인스타그램</h2>
+      <span>공식 확인 계정만</span>
+    </div>
+    <div class="news-list">
+      <article class="news-card">
+        <div class="news-date">원이 · 안원잘부 연동 공식 계정</div>
+        <h3 class="news-title">@helloiamwoninicetomeetyou</h3>
+        <div class="member-links"><a class="sns-btn ig" href="https://www.instagram.com/helloiamwoninicetomeetyou/">📷 원이 인스타</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">미나미 · 공식 개인 계정</div>
+        <h3 class="news-title">@namii__nami</h3>
+        <div class="member-links"><a class="sns-btn ig" href="https://www.instagram.com/namii__nami/">📷 미나미 인스타</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">제나 · 공식 개인 계정</div>
+        <h3 class="news-title">@k.im_g.y_</h3>
+        <div class="member-links"><a class="sns-btn ig" href="https://www.instagram.com/k.im_g.y_/">📷 제나 인스타</a></div>
+      </article>
+      <article class="news-card">
+        <div class="news-date">리브 · 메이</div>
+        <h3 class="news-title">공식 개인 계정 없음 (공식 계정 이용)</h3>
+        <div class="member-links"><a class="sns-btn ig" href="https://www.instagram.com/rescene_official/">📷 공식 인스타</a></div>
+      </article>
+    </div>
+  </section>
+
+  <!-- 소통방 & 공지 & 소식 -->
+  <section id="panel-news" class="panel" role="tabpanel">
+    <div id="notice-board" class="admin-reports" style="background:linear-gradient(135deg, rgba(235,244,255,0.96), rgba(246,240,255,0.96)); border-color:rgba(63,107,216,0.4);"></div>
+    <form id="notice-form" class="chat-form" style="display:none; border-color:rgba(63,107,216,0.45);">
+      <div style="font-size:12px; font-weight:700; color:#2b4ea2;">📌 공지 등록 (관리자 전용)</div>
+      <div class="chat-row">
+        <input id="notice-input" class="chat-input" type="text" maxlength="300" placeholder="소통방 상단에 고정할 공지를 입력하세요" />
+        <button class="chat-send" type="submit">공지</button>
+      </div>
+    </form>
+    <div class="section-head">
+      <h2>리마인 소통방</h2>
+      <span>욕설·도배·연속 전송 제한</span>
+    </div>
+    <div class="info-bar">
+      서로 존중하는 <strong>리마인</strong> 공간이에요! 비속어·성적·혐오 표현과 <strong>같은 내용 6회 연속·반복 도배(2분 제한)</strong>는 자동 차단됩니다.
+    </div>
+    <div id="admin-reports" class="admin-reports"></div>
+    <form id="chat-form" class="chat-form">
+      <input id="chat-nick" class="chat-nick" type="text" maxlength="16" placeholder="닉네임 (예: 리마인)" />
+      <div class="chat-row">
+        <input id="chat-input" class="chat-input" type="text" maxlength="200" placeholder="리센느 응원이나 이야기 남겨요!" />
+        <button class="chat-send" type="submit">등록</button>
+      </div>
+      <div id="chat-warn" class="chat-warn" role="alert"></div>
+    </form>
+    <div id="chat-list" class="chat-list"></div>
+    <div class="section-head" style="margin-top: 22px;">
+      <h2>최근 소식 · 다가오는 일정</h2>
+      <span>2026.12.22 기준</span>
+    </div>
+    <div class="news-list">
+      <article class="news-card">
+        <div class="news-date">2027년 2월 예정</div>
+        <h3 class="news-title">데뷔 후 첫 단독 콘서트</h3>
+        <p class="news-body">연말 무대에 이어 내년 2월 리센느의 첫 단독 콘서트가 예고돼 있어요. 예매 일정이 뜨면 바로 달력에도 넣어 드릴게요.</p>
+      </article>
+      <article class="news-card">
+        <div class="news-date">2027년 2~3월 예상</div>
+        <h3 class="news-title">유튜브 '안원잘부' 복귀 예정</h3>
+        <p class="news-body">윤성원 PD·소속사 대표·원이가 불화설을 직접 부인하고, 내년 2~3월쯤 복귀를 이야기했어요.</p>
+      </article>
+      <article class="news-card">
+        <div class="news-date">2026.11.03</div>
+        <h3 class="news-title">미니 4집 《PULSE》 53만 장 돌파</h3>
+        <p class="news-body">국내 판매량 53만 5,477장, 〈With〉 써클 디지털 1위·빌보드 글로벌 200 58위·음방 5관왕 달성!</p>
+      </article>
+    </div>
+  </section>
+
+  <section id="panel-bugs" class="panel" role="tabpanel">
+    <div class="section-head">
+      <h2>버그 신고</h2>
+      <span>관리자에게만 전달돼요</span>
+    </div>
+    <div class="info-bar">
+      안 되는 버튼이나 깨지는 화면이 있으면 짧게 적어 주세요! <strong>관리자만</strong> 확인할 수 있어요.
+    </div>
+    <form id="bug-form" class="chat-form">
+      <input id="bug-input" class="chat-input" type="text" maxlength="300" placeholder="예: 소통방 버튼이 잘려요, 어떤 곡 재생이 안 돼요" />
+      <div class="chat-row" style="justify-content:flex-end;">
+        <button class="chat-send" type="submit">신고 보내기</button>
+      </div>
+      <div id="bug-msg" class="chat-warn" role="alert"></div>
+    </form>
+    <div id="my-bugs-box" class="admin-reports" style="background:rgba(235,251,238,0.95); border-color:rgba(47,158,68,0.3);"></div>
+    <div id="admin-bugs" class="admin-reports"></div>
+  </section>
+
+  <p class="footer-note">
+    저작권 THE MUZE ENTERTAINMENT · RESCENE·ji<br />
+    <button id="admin-auth-btn" type="button" style="margin-top:8px; padding:5px 12px; border-radius:999px; border:1px solid rgba(63,107,216,0.3); background:rgba(255,255,255,0.9); color:#4a5878; font-size:11px; font-weight:600; cursor:pointer;">관리자 로그인</button>
+  </p>
+  <div id="admin-modal" style="display:none; position:fixed; inset:0; z-index:999; background:rgba(20,30,60,0.45); align-items:center; justify-content:center; padding:16px;">
+    <form id="admin-login-form" style="width:100%; max-width:300px; background:#fff; border-radius:16px; padding:18px; display:flex; flex-direction:column; gap:10px; box-shadow:0 16px 40px rgba(0,0,0,0.18);">
+      <div style="font-size:15px; font-weight:700; color:#1f2a44;">👑 관리자 로그인</div>
+      <input id="admin-pw-input" type="password" placeholder="관리자 비밀번호" autocomplete="current-password" style="padding:10px 12px; border-radius:10px; border:1px solid rgba(63,107,216,0.35); font-size:14px;" />
+      <div id="admin-login-msg" style="font-size:12px; color:#c8324a; min-height:16px;"></div>
+      <div style="display:flex; gap:8px;">
+        <button id="admin-modal-cancel" type="button" style="flex:1; padding:10px; border-radius:10px; border:1px solid #d5dce8; background:#f5f7fb; font-weight:600; cursor:pointer;">취소</button>
+        <button type="submit" style="flex:1; padding:10px; border-radius:10px; border:none; background:#3f6bd8; color:#fff; font-weight:700; cursor:pointer;">로그인</button>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+  const MEMBERS = [
+    {
+      id: "woni", name: "원이", en: "WONI", real: "정원이", bday: "2004-05-25", birthText: "2004.05.25", place: "경남 거제", note: "리더 · '안원잘부' 메인",
+      ig: "https://www.instagram.com/helloiamwoninicetomeetyou/", igLabel: "인스타 @helloiamwoninicetomeetyou",
+      yt: "https://www.youtube.com/@helloiamwoninicetomeetyou", ytLabel: "안원잘부 유튜브"
+    },
+    {
+      id: "liv", name: "리브", en: "LIV", real: "진경은", bday: "2006-10-11", birthText: "2006.10.11", place: "경기 수원", note: "보컬 & 퍼포먼스",
+      ig: "https://www.instagram.com/rescene_official/", igLabel: "공식 인스타 (개인 미공개)"
+    },
+    {
+      id: "minami", name: "미나미", en: "MINAMI", real: "이토 미나미", bday: "2006-11-29", birthText: "2006.11.29", place: "일본 지바현", note: "방과후 설렘 출신 · '거제 야호'",
+      ig: "https://www.instagram.com/namii__nami/", igLabel: "인스타 @namii__nami"
+    },
+    {
+      id: "may", name: "메이", en: "MAY", real: "이예빈", bday: "2008-08-19", birthText: "2008.08.19", place: "경기 고양", note: "톡톡 튀는 막내 라인",
+      ig: "https://www.instagram.com/rescene_official/", igLabel: "공식 인스타 (개인 미공개)"
+    },
+    {
+      id: "zena", name: "제나", en: "ZENA", real: "김가영", bday: "2008-11-27", birthText: "2008.11.27", place: "경북 경주", note: "비주얼 · 막내",
+      ig: "https://www.instagram.com/k.im_g.y_/", igLabel: "인스타 @k.im_g.y_"
+    }
+  ];
+
+  // 매년 반복되는 기념일 (MM-DD)
+  const RECURRING_EVENTS = {
+    "03-26": ["🎉 리센느 데뷔 기념일 (2024.03.26)"],
+    "05-25": ["🎂 원이 생일 (2004년생)"],
+    "08-19": ["🎂 메이 생일 (2008년생)"],
+    "10-11": ["🎂 리브 생일 (2006년생)"],
+    "11-27": ["🎂 제나 생일 (2008년생)"],
+    "11-29": ["🎂 미나미 생일 (2006년생)"]
+  };
+
+  // 특정 날짜 공식 이벤트 (YYYY-MM-DD) — 공식 캘린더·블립·언론 보도 기준 (2026-12-22 확인)
+  const FIXED_EVENTS = {
+    "2024-02-29": ["💿 선공개 싱글 〈YoYo〉 발매"],
+    "2024-05-09": ["📻 Arirang Radio 출연 (전원)"],
+    "2024-08-12": ["📻 MBC FM4U 라디오 출연"],
+    "2024-08-27": ["💿 미니 1집 《SCENEDROME》 · 〈LOVE ATTACK〉 발매"],
+    "2025-02-05": ["💿 미니 2집 《Glow Up》 발매"],
+    "2025-02-12": ["📻 MBC FM4U 라디오 출연 (전원)"],
+    "2025-04-16": ["📻 KBS CoolFM 라디오 출연"],
+    "2025-07-02": ["💿 싱글 2집 《Dearest》 · 〈Deja Vu〉 발매"],
+    "2025-11-25": ["💿 미니 3집 《lip bomb》 발매"],
+    "2025-11-28": ["📻 MBC FM4U 라디오 출연 (전원)"],
+    "2026-04-01": ["📻 SBS 파워FM 라디오 출연 (원이·메이)"],
+    "2026-04-08": ["💿 디지털 싱글 〈Runaway〉 발매"],
+    "2026-04-20": ["📻 Arirang Radio 출연 (전원)"],
+    "2026-06-01": ["📻 SBS 파워FM 전화 연결 (미나미·리브)"],
+    "2026-06-06": ["📻 경인방송 다독다독콘서트 (전원)"],
+    "2026-07-08": ["💿 스페셜 싱글 〈Pretty Girl〉 발매"],
+    "2026-07-14": ["🏆 데뷔 첫 음악방송 1위! (《더 쇼》 Pretty Girl)", "📻 KBS CoolFM 〈한해의 키스 더 라디오〉 · MBC FM4U"],
+    "2026-07-25": ["📻 SBS 파워FM 라디오 출연"],
+    "2026-07-26": ["🏆 〈LOVE ATTACK〉 역주행 《인기가요》 1위"],
+    "2026-11-03": ["🪽 미니 4집 《PULSE》 · 타이틀 〈With〉 발매"],
+    "2026-11-24": ["✨ 디즈니 《헥스드》 OST 〈Magic〉 발매"],
+    "2026-11-29": ["📺 KBS2 〈1박 2일〉 출연 (전원)"],
+    "2026-12-01": ["🛍 와키윌리 X 원이 팝업 - 윈터 홈파티", "📺 19:00 안원잘부"],
+    "2026-12-03": ["📺 19:00 UP 코노 시즌 2 MC (메이·제나)", "📺 20:00 ‘PULSE’ Showcase Behind"],
+    "2026-12-05": ["🏆 AAA 2026 in Kaohsiung · Iconic Artist 수상", "🎵 미나미 '삐에로는 우릴 보고 웃지' 음원 발매"],
+    "2026-12-06": ["🏆 AAA 2026 in Kaohsiung · Best Artist 수상", "📺 17:00 안원잘부"],
+    "2026-12-08": ["💌 20:00 [PULSE] 영상통화 팬사인회 (위드뮤)"],
+    "2026-12-09": ["📺 20:00 ‘With’, ‘백화요란’ 음방 Behind"],
+    "2026-12-10": ["📺 19:00 UP 코노 시즌 2 MC", "🎫 첫 단독 콘서트 팬클럽 선예매", "💌 20:30 영상통화 팬사인회 (위드뮤)"],
+    "2026-12-11": ["🎫 첫 단독 콘서트 일반 예매 (5분 만에 전석 매진!)", "📺 17:00 대기실꾸미기"],
+    "2026-12-12": ["📺 18:30 MBC 〈놀면 뭐하니? '95 서울가요제〉 1부 (미나미)"],
+    "2026-12-13": ["🎤 2026 뮤직뱅크 글로벌 페스티벌 in JAPAN", "📺 17:00 안원잘부"],
+    "2026-12-14": ["📺 18:00 MY FIRST MAMA 리센느 편", "📢 대전·광주·부산 추가 공연 확정"],
+    "2026-12-17": ["📺 19:00 UP 코노 시즌 2 MC"],
+    "2026-12-18": ["📺 20:30 ENA 〈카우몰〉 (원이)"],
+    "2026-12-19": ["💌 15:00 [PULSE] 대면/영통 팬사인회 (마이스타굿즈)", "📺 18:30 MBC 〈놀면 뭐하니? '95 서울가요제〉 (미나미)"],
+    "2026-12-20": ["🎉 리센느 데뷔 1000일!", "📺 18:00 1000일 기념 라이브 · 안원잘부 휴재 공지"],
+    "2026-12-21": ["📺 TV CHOSUN 〈식객 허영만의 백반기행〉 (원이·메이)"],
+    "2026-12-22": ["📺 18:00 KBS Kpop 〈리무진서비스〉 EP.248 연말 특집 (미나미)", "🩵 리마인(REMINE) 전용 RESCENE · PULSE 아카이브 오픈!"],
+    "2026-12-23": ["🛍 CU 리센느 호빵 3종 순차 출시 (띠부씰 동봉)"],
+    "2026-12-24": ["🎄 16:30 2026 SBS 가요대전 30th DAY 1 (일산 킨텍스)", "📺 19:00 UP 코노 시즌 2 MC (메이·제나)"],
+    "2026-12-26": ["🏆 21:20 2026 KBS 연예대상 40주년 축하 무대 · 원이·미나미 시상자 (KBS2)"],
+    "2026-12-27": ["💌 13:00 2027 시즌그리팅 [PAGES OF YOUTH] 대면 팬사인회 (위드뮤)"],
+    "2026-12-29": ["📺 10:00 MBC 가요대제전 사전녹화", "🏆 20:50 2026 MBC 방송연예대상 (미나미 MC · 원이 시상자)", "🛍 CU 리센느 삼각김밥 6종 출시"],
+    "2026-12-30": ["🏆 2026 SBS 연예대상 (이지혜·태리 합동 무대 예고)", "📺 20:30 KBS2 〈뮤직뱅크 글로벌 페스티벌 in JAPAN〉 방송", "📺 14:00·15:30 MBC 가요대제전 스페셜 무대 사녹"],
+    "2026-12-31": ["📺 19:00 UP 코노 시즌 2 MC (메이·제나)", "🎤 20:50 2026 MBC 가요대제전 : 샤라웃"],
+    "2027-01-10": ["🏆 제41회 골든디스크어워즈 DAY 2 (베트남 하노이)"],
+    "2027-01-16": ["🏆 16:00 디 어워즈 2027 (인천 남동체육관)"],
+    "2027-01-29": ["🏆 34주년 한터뮤직어워즈 2026 (후보 · 출연 여부 추후 확인)"],
+    "2027-01-31": ["💌 18:00 [PULSE] 대면·영통 팬사인회 (뮤직앤드라마)"],
+    "2027-02-19": ["🎤 20:00 첫 단독 콘서트 〈NOTES : BLOOMING〉 서울 (올림픽홀 · DAY 1)"],
+    "2027-02-20": ["🎤 18:00 첫 단독 콘서트 〈NOTES : BLOOMING〉 서울 (올림픽홀 · DAY 2)"],
+    "2027-02-21": ["🎤 17:00 첫 단독 콘서트 〈NOTES : BLOOMING〉 서울 (올림픽홀 · DAY 3)"]
+  };
+
+  const SONGS = [
+    { id: "with", title: "With", album: "《PULSE》 · 타이틀곡 · 1위 5회", trackId: "6828335406", url: "https://music.apple.com/us/album/with/6828335122?i=6828335406&uo=4" },
+    { id: "finestthing", title: "Finest Thing", album: "《PULSE》 트랙 1", trackId: "6828335132", url: "https://music.apple.com/us/album/finest-thing/6828335122?i=6828335132&uo=4" },
+    { id: "insideout", title: "백화요란 (Inside Out)", album: "《PULSE》 트랙 3", trackId: "6828335411", url: "https://music.apple.com/us/album/inside-out/6828335122?i=6828335411&uo=4" },
+    { id: "meme", title: "MEME", album: "《PULSE》 트랙 4", trackId: "6828335417", url: "https://music.apple.com/us/album/meme/6828335122?i=6828335417&uo=4" },
+    { id: "dragon", title: "Dragon", album: "《PULSE》 트랙 5", trackId: "6828335632", url: "https://music.apple.com/us/album/dragon/6828335122?i=6828335632&uo=4" },
+    { id: "magic", title: "Magic (헥스드 OST)", album: "2026.11 디즈니 한국어판 주제가", trackId: "6836555476", url: "https://music.apple.com/us/album/magic-from-hexed-korean-single-version/6836555473?i=6836555476&uo=4" },
+    { id: "prettygirl", title: "Pretty Girl", album: "2026.07 스페셜 싱글 · 첫 1위 4회", trackId: "6786111946", url: "https://music.apple.com/us/album/pretty-girl/6786111944?i=6786111946&uo=4" },
+    { id: "runaway", title: "Runaway", album: "2026.04 디지털 싱글", trackId: "1889474652", url: "https://music.apple.com/us/album/runaway/1889474645?i=1889474652&uo=4" },
+    { id: "heartdrop", title: "Heart Drop", album: "2025.11 《lip bomb》", trackId: "1849051300", url: "https://music.apple.com/us/album/heart-drop/1849051299?i=1849051300&uo=4" },
+    { id: "bloom", title: "Bloom", album: "2025.11 《lip bomb》", trackId: "1852644695", url: "https://music.apple.com/us/album/bloom/1852644693?i=1852644695&uo=4" },
+    { id: "dejavu", title: "Deja Vu", album: "2025.07 《Dearest》", trackId: "1822439986", url: "https://music.apple.com/us/album/deja-vu/1822439985?i=1822439986&uo=4" },
+    { id: "glowup", title: "Glow Up", album: "2025.02 《Glow Up》", trackId: "1794040971", url: "https://music.apple.com/us/album/glow-up/1794040636?i=1794040971&uo=4" },
+    { id: "loveattack", title: "LOVE ATTACK", album: "2024.08 《SCENEDROME》 · 역주행 1위 2회", trackId: "1764485170", url: "https://music.apple.com/us/album/love-attack/1764485168?i=1764485170&uo=4" },
+    { id: "uhuh", title: "UhUh", album: "2024.03 《Re:Scene》", trackId: "1737172695", url: "https://music.apple.com/us/album/uhuh/1737172693?i=1737172695&uo=4" },
+    { id: "yoyo", title: "YoYo", album: "2024.02 선공개 싱글", trackId: "1732962090", url: "https://music.apple.com/us/album/yoyo/1732962089?i=1732962090&uo=4" }
+  ];
+
+  // BGM 컨트롤
+  const bgmAudio = document.getElementById("bgm-audio");
+  const bgmToggle = document.getElementById("bgm-toggle");
+  const bgmDot = document.getElementById("bgm-dot");
+  const bgmLabel = document.getElementById("bgm-label");
+
+  function setBgmUi(playing) {
+    bgmToggle.textContent = playing ? "❚❚ 정지" : "♪ 재생";
+    bgmDot.classList.toggle("on", playing);
+    bgmLabel.textContent = playing ? "재생 중 · Angelic Pulse BGM" : "천사 테마 배경음악 · Angelic Pulse BGM";
+  }
+
+  bgmToggle.addEventListener("click", () => {
+    if (bgmAudio.paused) {
+      document.querySelectorAll("audio").forEach(a => { if (a !== bgmAudio) a.pause(); });
+      bgmAudio.volume = 0.6;
+      bgmAudio.play().then(() => setBgmUi(true)).catch(() => {
+        bgmLabel.textContent = "한 번 더 눌러 주세요";
+      });
+    } else {
+      bgmAudio.pause();
+      setBgmUi(false);
+    }
+  });
+  bgmAudio.addEventListener("pause", () => setBgmUi(false));
+  bgmAudio.addEventListener("play", () => setBgmUi(true));
+
+  function bindExclusiveAudio(audioEl) {
+    audioEl.addEventListener("play", () => {
+      document.querySelectorAll("audio").forEach(other => {
+        if (other !== audioEl) other.pause();
+      });
+    });
+  }
+  document.querySelectorAll("#panel-media audio").forEach(bindExclusiveAudio);
+
+  // 날짜 유틸
+  function pad2(n) { return String(n).padStart(2, "0"); }
+  function todayKst() {
+    const nowKst = new Date(Date.now() + 9 * 3600 * 1000);
+    return {
+      y: nowKst.getUTCFullYear(),
+      m: nowKst.getUTCMonth() + 1,
+      d: nowKst.getUTCDate()
+    };
+  }
+  function calcDaysSince(dateStr) {
+    const start = new Date(dateStr + "T00:00:00+09:00");
+    const t = todayKst();
+    const startDay = Date.UTC(start.getFullYear(), start.getMonth(), start.getDate());
+    const todayUtc = Date.UTC(t.y, t.m - 1, t.d);
+    return Math.floor((todayUtc - startDay) / 86400000) + 1;
+  }
+  function calcNextBday(bdayStr) {
+    const [, m, d] = bdayStr.split("-").map(Number);
+    const t = todayKst();
+    const today = Date.UTC(t.y, t.m - 1, t.d);
+    let next = Date.UTC(t.y, m - 1, d);
+    if (next < today) next = Date.UTC(t.y + 1, m - 1, d);
+    const diff = Math.round((next - today) / 86400000);
+    return diff === 0 ? "오늘 생일! 🎉" : `생일 D-${diff}`;
+  }
+
+  document.getElementById("debut-dday").textContent =
+    `D+${calcDaysSince("2024-03-26").toLocaleString()}`;
+
+  // 탭 전환
+  const tabs = document.querySelectorAll(".tab");
+  const panels = {
+    calendar: document.getElementById("panel-calendar"),
+    tracks: document.getElementById("panel-tracks"),
+    media: document.getElementById("panel-media"),
+    gallery: document.getElementById("panel-gallery"),
+    members: document.getElementById("panel-members"),
+    youtube: document.getElementById("panel-youtube"),
+    news: document.getElementById("panel-news"),
+    bugs: document.getElementById("panel-bugs")
+  };
+  function showTab(name) {
+    tabs.forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"));
+    Object.keys(panels).forEach(k => panels[k].classList.toggle("active", k === name));
+    try { sessionStorage.setItem("rescene_tab", name); } catch (e) {}
+  }
+  tabs.forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
+  try {
+    const savedTab = sessionStorage.getItem("rescene_tab");
+    if (savedTab && panels[savedTab]) showTab(savedTab);
+  } catch (e) {}
+
+  // ===== 달력 =====
+  const tNow = todayKst();
+  let viewYear = tNow.y;
+  let viewMonth = tNow.m;
+  let selectedKey = `${tNow.y}-${pad2(tNow.m)}-${pad2(tNow.d)}`;
+
+  let myEvents = {};
+  function getUserEvent(dateKey) {
+    return myEvents[dateKey] || "";
+  }
+  function getOfficialEvents(dateKey) {
+    const mmdd = dateKey.slice(5);
+    return [...(RECURRING_EVENTS[mmdd] || []), ...(FIXED_EVENTS[dateKey] || [])];
+  }
+
+  function renderDayDetail() {
+    const titleEl = document.getElementById("detail-date-title");
+    const listEl = document.getElementById("detail-events");
+    const [yy, mm, dd] = selectedKey.split("-");
+    titleEl.textContent = `${yy}년 ${Number(mm)}월 ${Number(dd)}일`;
+    listEl.innerHTML = "";
+
+    const off = getOfficialEvents(selectedKey);
+    const mine = getUserEvent(selectedKey);
+
+    if (off.length === 0 && !mine) {
+      listEl.innerHTML = `<div class="evt-empty">등록된 기념일이 없어요. 아래에 리마인만의 일정을 적어 보세요!</div>`;
+      return;
+    }
+
+    off.forEach(text => {
+      const div = document.createElement("div");
+      div.className = "evt-item";
+      div.innerHTML = `<div><span class="evt-badge">공식</span> ${text}</div>`;
+      listEl.appendChild(div);
+    });
+
+    if (mine) {
+      const div = document.createElement("div");
+      div.className = "evt-item mine";
+      div.innerHTML = `<div><span class="evt-badge">내 일정</span> ${mine}</div><button class="evt-del" type="button">삭제</button>`;
+      div.querySelector(".evt-del").addEventListener("click", async () => {
+        const res = await fetch("api/my-events/" + encodeURIComponent(selectedKey), { method: "DELETE" });
+        if (res.ok) {
+          const d = await res.json();
+          myEvents = d.events || {};
+        } else {
+          delete myEvents[selectedKey];
+        }
+        renderCalendar();
+        renderDayDetail();
+      });
+      listEl.appendChild(div);
+    }
+  }
+
+  function renderCalendar() {
+    document.getElementById("cal-title").textContent = `${viewYear}.${pad2(viewMonth)}`;
+    const grid = document.getElementById("cal-grid");
+    grid.innerHTML = "";
+
+    const firstDay = new Date(viewYear, viewMonth - 1, 1).getDay();
+    const lastDate = new Date(viewYear, viewMonth, 0).getDate();
+    const todayStr = `${tNow.y}-${pad2(tNow.m)}-${pad2(tNow.d)}`;
+
+    for (let i = 0; i < firstDay; i++) {
+      const empty = document.createElement("div");
+      empty.className = "cal-day empty";
+      grid.appendChild(empty);
+    }
+
+    for (let d = 1; d <= lastDate; d++) {
+      const dateKey = `${viewYear}-${pad2(viewMonth)}-${pad2(d)}`;
+      const dow = (firstDay + d - 1) % 7;
+      const off = getOfficialEvents(dateKey);
+      const mine = getUserEvent(dateKey);
+
+      const btn = document.createElement("button");
+      btn.type = "button";
+      btn.className = "cal-day";
+      if (dow === 0) btn.classList.add("sun");
+      if (dow === 6) btn.classList.add("sat");
+      if (off.length || mine) btn.classList.add("has-event");
+      if (dateKey === todayStr) btn.classList.add("today");
+      if (dateKey === selectedKey) btn.classList.add("selected");
+
+      let dots = "";
+      if (off.length) dots += `<span class="cal-dot"></span>`;
+      if (mine) dots += `<span class="cal-dot mine"></span>`;
+
+      btn.innerHTML = `<span>${d}</span><div class="cal-dots">${dots}</div>`;
+      btn.addEventListener("click", () => {
+        selectedKey = dateKey;
+        renderCalendar();
+        renderDayDetail();
+      });
+      grid.appendChild(btn);
+    }
+  }
+
+  document.getElementById("cal-prev").addEventListener("click", () => {
+    viewMonth--;
+    if (viewMonth < 1) { viewMonth = 12; viewYear--; }
+    renderCalendar();
+  });
+  document.getElementById("cal-next").addEventListener("click", () => {
+    viewMonth++;
+    if (viewMonth > 12) { viewMonth = 1; viewYear++; }
+    renderCalendar();
+  });
+  document.getElementById("evt-form").addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const input = document.getElementById("evt-input");
+    const val = input.value.trim();
+    if (!val) return;
+    const res = await fetch("api/my-events", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ date_key: selectedKey, text: val })
+    });
+    if (res.ok) {
+      const d = await res.json();
+      myEvents = d.events || myEvents;
+    }
+    input.value = "";
+    renderCalendar();
+    renderDayDetail();
+  });
+
+  renderCalendar();
+  renderDayDetail();
+
+  // ===== 이미지 압축 & 포토카드/갤러리 =====
+  function compressImage(file, maxSide = 740, quality = 0.76) {
+    return new Promise((resolve, reject) => {
+      const reader = new FileReader();
+      reader.onerror = () => reject(new Error("read fail"));
+      reader.onload = () => {
+        const img = new Image();
+        img.onerror = () => reject(new Error("img fail"));
+        img.onload = () => {
+          let w = img.width, h = img.height;
+          if (w > maxSide || h > maxSide) {
+            if (w >= h) { h = Math.round(h * (maxSide / w)); w = maxSide; }
+            else { w = Math.round(w * (maxSide / h)); h = maxSide; }
+          }
+          const canvas = document.createElement("canvas");
+          canvas.width = w; canvas.height = h;
+          canvas.getContext("2d").drawImage(img, 0, 0, w, h);
+          resolve(canvas.toDataURL("image/jpeg", quality));
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+  }
+
+  const heroPhoto = document.getElementById("hero-photo");
+  if (heroPhoto) {
+    const heroPhotoLabel = document.getElementById("hero-photo-label");
+    const heroPhotoSave = document.getElementById("hero-photo-save");
+    const savedHero = localStorage.getItem("rescene_hero_photo");
+    if (savedHero) {
+      heroPhoto.src = savedHero;
+      heroPhotoLabel.textContent = "MY PICK";
+    }
+    heroPhotoSave.addEventListener("click", () => {
+      let href = heroPhoto.src;
+      if (!href.startsWith("data:")) {
+        const c = document.createElement("canvas");
+        c.width = heroPhoto.naturalWidth || 600;
+        c.height = heroPhoto.naturalHeight || 800;
+        c.getContext("2d").drawImage(heroPhoto, 0, 0);
+        href = c.toDataURL("image/jpeg", 0.92);
+      }
+      const a = document.createElement("a");
+      a.href = href;
+      a.download = "rescene-main.jpg";
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+    });
+    document.getElementById("hero-photo-input").addEventListener("change", async (e) => {
+      const file = e.target.files && e.target.files[0];
+      if (!file) return;
+      try {
+        const dataUrl = await compressImage(file, 740, 0.76);
+        localStorage.setItem("rescene_hero_photo", dataUrl);
+        heroPhoto.src = dataUrl;
+        heroPhotoLabel.textContent = "MY PICK";
+      } catch { heroPhotoLabel.textContent = "저장 실패"; }
+      e.target.value = "";
+    });
+    document.getElementById("hero-photo-reset").addEventListener("click", () => {
+      localStorage.removeItem("rescene_hero_photo");
+      heroPhoto.src = "minami.jpg";
+      heroPhotoLabel.textContent = "MINAMI · PICK";
+    });
+  }
+
+  // ===== 관리자 권한 상태 (app.py X-User-Role 기반) =====
+  let isAdmin = false;
+  let serverChats = (window.initialData && Array.isArray(window.initialData.chats)) ? window.initialData.chats : [];
+  let serverPhotos = (window.initialData && Array.isArray(window.initialData.photos)) ? window.initialData.photos : [];
+  let serverNotices = (window.initialData && Array.isArray(window.initialData.notices)) ? window.initialData.notices : [];
+  const galleryUploadLabel = document.getElementById("gallery-upload-label");
+  const noticeBoardEl = document.getElementById("notice-board");
+  const noticeFormEl = document.getElementById("notice-form");
+  const noticeInputEl = document.getElementById("notice-input");
+
+  function renderNotices() {
+    if (noticeFormEl) noticeFormEl.style.display = isAdmin ? "flex" : "none";
+    if (!noticeBoardEl) return;
+    if (!serverNotices.length) {
+      noticeBoardEl.classList.remove("show");
+      noticeBoardEl.innerHTML = "";
+      return;
+    }
+    noticeBoardEl.classList.add("show");
+    noticeBoardEl.innerHTML = `<h3 style="color:#2b4ea2;">📌 공지사항</h3>` + serverNotices.map((n) => {
+      const delBtn = isAdmin ? `<button class="chat-del" type="button" data-del-notice="${escHtml(n.id)}">삭제</button>` : "";
+      return `<div class="report-item" style="border-color:rgba(63,107,216,0.22);"><div class="chat-head"><span class="chat-time">${escHtml(n.time_label || "")}</span>${delBtn}</div><div class="chat-text" style="font-weight:600;">${escHtml(n.text)}</div></div>`;
+    }).join("");
+    noticeBoardEl.querySelectorAll("[data-del-notice]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("api/notices/" + encodeURIComponent(btn.dataset.delNotice), { method: "DELETE" });
+        if (res.ok) {
+          const d = await res.json();
+          serverNotices = d.notices || [];
+          renderNotices();
+        }
+      });
+    });
+  }
+
+  if (noticeFormEl) {
+    noticeFormEl.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      if (!isAdmin) return;
+      const text = (noticeInputEl.value || "").trim();
+      if (!text) return;
+      const now = new Date();
+      const stamp = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const res = await fetch("api/notices", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, time_label: stamp })
+      });
+      if (res.ok) {
+        const d = await res.json();
+        serverNotices = d.notices || serverNotices;
+        noticeInputEl.value = "";
+        renderNotices();
+      }
+    });
+  }
+
+  function applyAdminUI() {
+    if (galleryUploadLabel) {
+      galleryUploadLabel.style.display = isAdmin ? "" : "none";
+    }
+    renderNotices();
+    renderGallery();
+    renderChat();
+  }
+
+  // 동적 사진 갤러리 (서버 저장 + 기존 로컬 사진 호환, 업로드·삭제는 관리자 전용)
+  const galleryGrid = document.getElementById("gallery-grid");
+  const galleryStatus = document.getElementById("gallery-status");
+  const photoCountEl = document.getElementById("photo-count");
+  function getGalleryItems() {
+    const items = [];
+    serverPhotos.forEach((p) => {
+      items.push({ source: "server", id: p.id, key: "srv_" + p.id, src: "api/photos/" + encodeURIComponent(p.id), name: p.name || "rescene.jpg" });
+    });
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      if (key && key.startsWith("rescene_gal_")) {
+        const val = localStorage.getItem(key);
+        if (val) items.push({ source: "local", key, src: val, name: "rescene-photo.jpg" });
+      }
+    }
+    return items;
+  }
+  function renderGallery() {
+    galleryGrid.innerHTML = "";
+    const items = getGalleryItems();
+    photoCountEl.textContent = String(items.length);
+    if (!items.length) {
+      galleryGrid.innerHTML = `<div class="gal-empty">아직 올린 사진이 없어요.<br />관리자가 사진을 올리면 여기에 보여요!</div>`;
+      return;
+    }
+    items.forEach((item, idx) => {
+      const card = document.createElement("div");
+      card.className = "gal-card";
+      const delBtn = isAdmin ? `<button class="gal-del" type="button">삭제</button>` : "";
+      card.innerHTML = `<img src="${item.src}" alt="사진 ${idx + 1}" /><div class="gal-foot"><span>#${idx + 1}</span><div class="gal-btns"><a class="gal-save" href="${item.src}" download="${item.name}">저장</a>${delBtn}</div></div>`;
+      const btn = card.querySelector(".gal-del");
+      if (btn) {
+        btn.addEventListener("click", async () => {
+          if (item.source === "server") {
+            const res = await fetch("api/photos/" + encodeURIComponent(item.id), { method: "DELETE" });
+            if (res.ok) {
+              const data = await res.json();
+              serverPhotos = data.photos || [];
+              galleryStatus.textContent = "삭제됐어요";
+            } else {
+              galleryStatus.textContent = "관리자만 삭제할 수 있어요";
+            }
+          } else {
+            localStorage.removeItem(item.key);
+            galleryStatus.textContent = "삭제됐어요";
+          }
+          renderGallery();
+        });
+      }
+      galleryGrid.appendChild(card);
+    });
+  }
+  document.getElementById("gallery-input").addEventListener("change", async (e) => {
+    if (!isAdmin) {
+      galleryStatus.textContent = "관리자만 사진을 올릴 수 있어요";
+      e.target.value = "";
+      return;
+    }
+    const files = Array.from(e.target.files || []);
+    let added = 0;
+    let failed = false;
+    for (const file of files) {
+      try {
+        const dataUrl = await compressImage(file, 540, 0.62);
+        const res = await fetch("api/photos", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ data_url: dataUrl, name: file.name || "rescene.jpg" })
+        });
+        if (res.ok) {
+          const data = await res.json();
+          serverPhotos = data.photos || serverPhotos;
+          added++;
+        } else {
+          failed = true;
+          break;
+        }
+      } catch {
+        failed = true;
+        break;
+      }
+    }
+    if (failed) {
+      galleryStatus.textContent = added > 0
+        ? `${added}장 올렸어요 · 기기 저장 공간이 가득 찼어요`
+        : "저장 공간이 가득 찼어요 (몇 장 지우거나 백엔드 저장으로 바꿀 수 있어요)";
+    } else if (added > 0) {
+      galleryStatus.textContent = `${added}장 올렸어요!`;
+    }
+    renderGallery();
+    e.target.value = "";
+  });
+  renderGallery();
+
+  // ===== 멤버 응원 하트 (정적 HTML 카드에 바인딩) =====
+  function getHeart(id) { return parseInt(localStorage.getItem("rescene_heart_" + id) || "0", 10) || 0; }
+  function updateTotalHearts() {
+    document.getElementById("total-hearts").textContent =
+      MEMBERS.reduce((s, m) => s + getHeart(m.id), 0).toLocaleString();
+  }
+  document.querySelectorAll("[data-bday]").forEach(el => {
+    el.textContent = calcNextBday(el.dataset.bday);
+  });
+  document.querySelectorAll("[data-heart]").forEach(btn => {
+    const id = btn.dataset.heart;
+    const span = btn.querySelector("span");
+    span.textContent = String(getHeart(id));
+    btn.addEventListener("click", () => {
+      const next = getHeart(id) + 1;
+      localStorage.setItem("rescene_heart_" + id, String(next));
+      span.textContent = String(next);
+      updateTotalHearts();
+    });
+  });
+  updateTotalHearts();
+
+  // ===== 최애곡 (정적 HTML 카드에 바인딩 — MV·Apple Music 링크 바로 열림) =====
+  function isFavSong(id) { return localStorage.getItem("rescene_fav_" + id) === "1"; }
+  function updateFavCount() {
+    const cnt = SONGS.filter(s => isFavSong(s.id)).length;
+    document.getElementById("fav-count-label").textContent = `${cnt}곡 찜함`;
+  }
+  document.querySelectorAll(".song-item[data-song]").forEach(wrap => {
+    const id = wrap.dataset.song;
+    const btn = wrap.querySelector(".song-row");
+    const badge = wrap.querySelector(".song-badge");
+    const audioEl = wrap.querySelector("audio");
+    const fav = isFavSong(id);
+    wrap.classList.toggle("fav", fav);
+    badge.textContent = fav ? "★ 최애" : "☆ 찜";
+    bindExclusiveAudio(audioEl);
+    btn.addEventListener("click", () => {
+      const next = !isFavSong(id);
+      localStorage.setItem("rescene_fav_" + id, next ? "1" : "0");
+      wrap.classList.toggle("fav", next);
+      badge.textContent = next ? "★ 최애" : "☆ 찜";
+      if (!next) audioEl.pause();
+      updateFavCount();
+    });
+  });
+  updateFavCount();
+
+  // ===== 리마인 소통방 (비속어·섹드립·초성·줄임욕·패드립 강화 필터링) =====
+  const CHAT_PREFIX = "rescene_chat_";
+  const CHOSEONG = ["ㄱ","ㄲ","ㄴ","ㄷ","ㄸ","ㄹ","ㅁ","ㅂ","ㅃ","ㅅ","ㅆ","ㅇ","ㅈ","ㅉ","ㅊ","ㅋ","ㅌ","ㅍ","ㅎ"];
+  function toChoseong(str) {
+    let out = "";
+    for (const ch of str) {
+      const code = ch.charCodeAt(0);
+      if (code >= 0xAC00 && code <= 0xD7A3) {
+        out += CHOSEONG[Math.floor((code - 0xAC00) / 588)];
+      } else if (/[ㄱ-ㅎ]/.test(ch)) {
+        out += ch;
+      }
+    }
+    return out;
+  }
+  const BLOCKED_WORDS = [
+    // 비속어·욕설·줄임욕
+    "시발", "씨발", "씨팔", "시팔", "씨빨", "시빨", "시바", "씨바", "씨방", "시방", "쉬발", "슈발",
+    "병신", "빙신", "븅신", "븽신", "병쉰", "좆", "존나", "졸라", "존니", "개새끼", "새끼", "새키",
+    "쉐끼", "미친년", "미친놈", "지랄", "닥쳐", "꺼져", "꺼지라", "뒤져", "디져", "뒈져", "개년", "개놈",
+    "창녀", "걸레", "썅", "쌍년", "쌍놈", "호구", "빡대가리", "또라이", "돌아이", "찐따", "한남", "한녀",
+    "fuck", "shit", "bitch", "asshole", "bastard", "dick", "pussy",
+    // 섹드립·성적 표현·줄임말
+    "섹스", "쎅스", "섹드립", "섹시", "섹", "보지", "자지", "야동", "성교", "따먹", "강간", "성폭행",
+    "음란", "성희롱", "자위", "포르노", "딸치", "딸딸이", "콘돔", "정액", "사정", "빨아", "만져", "가슴",
+    "엉덩이", "벗어", "몸매", "오랄", "ㅂㅈ", "ㅈㅈ", "ㅅㅅ", "야설", "에로", "흥분", "꼴리", "꼴림",
+    "앙아", "아앙", "앙앙", "어흐", "아흐", "으흐", "흐읏", "하앙", "응읏", "으흣", "흐응", "앙흣",
+    "응흣", "하앗", "아앗", "으앗", "흣", "읏", "앟", "읗", "응기잇", "앙기모찌", "기모찌",
+    "porn", "sex", "nude", "boob", "hentai",
+    // 일베·혐오 은어·고인 모독·지역 비하
+    "일베", "일베충", "베충이", "베충", "노무현", "운지", "부엉이바위", "노알라", "mc무현", "엠씨무현",
+    "응디", "이기야", "이기노", "홍어", "전라디언", "개대중", "슨상", "슨상님", "광주폭동", "일밍",
+    "우흥", "두부외상", "부엉이", "노짱", "노통", "봉하", "무현", "노무쿤", "중력절", "따봉충",
+    "북딱", "딱좋노", "딱좋다", "딱이기야", "이기야노", "노알", "무현이", "봉하마을", "기분딱", "기분좋노",
+    "그성별", "피싸개", "보빨", "설거지론", "퐁퐁", "퐁퐁남", "도태남", "한남충", "김치년", "된장년",
+    "틀니", "개돼지", "쌍도", "라도", "홍어족", "통구이", "과메기비하", "섬노예", "폭도",
+    // 괴롭힘·외모/능력 비하·악플
+    "찐따", "개찐따", "왕따", "병맛", "멍청이", "바보", "등신", "머저리", "호구", "한심",
+    "개못생", "못생겼", "추함", "추하다", "역겹다", "토나와", "구토나와", "꺼져버려", "뒤져라",
+    "망해", "해체해", "탈퇴해", "나락", "자살해", "목매", "투신", "자해",
+    // 신음·성적 은어 추가
+    "우응", "으응", "흐응", "하응", "아응", "앙읏", "으읏", "하읏", "아읏", "신음",
+    "오나홀", "딜도", "콘돔", "섹트", "조건만남", "원나잇", "몸캠", "야사", "노출", "도촬", "몰카",
+    "ㅗㅜㅑ", "오우야", "ㅗㅗ", "ㅗ", "fuckyou",
+    // 일본어 욕설 (원문·한글 음차)
+    "ばか", "バカ", "바카", "くそ", "クソ", "쿠소", "しね", "死ね", "시네", "あほ", "アホ", "아호",
+    "きもい", "キモイ", "키모이", "うざい", "ウザイ", "우자이", "ぶす", "ブス", "ちくしょう", "칙쇼",
+    "まんこ", "ちんこ", "くたばれ", "やろう", "야로",
+    // 영어 욕설·한글 음차 변형
+    "뻡규", "뻣큐", "뻐큐", "뻑큐", "뻐규", "퍽유", "퍽큐", "퍼큐", "뻐킹", "펔킹", "마더퍼커", "왓더퍽",
+    "빗치", "비치녀", "애스홀", "디크", "fck", "fuk", "fvck", "fuxk", "sh1t", "b1tch", "wtf", "stfu",
+    "kys", "cunt", "slut", "whore", "retard", "faggot", "nigger", "nigga", "motherfucker",
+    // 부모욕·패드립
+    "느금마", "느금", "느그애미", "느그엄마", "느그아비", "느그아빠", "니애미", "니애비", "니엄마", "니아빠",
+    "엄마없", "아빠없", "부모없", "엠창", "애미", "애비", "에미", "에비", "고아", "호로", "호로새끼", "옘병",
+    "가족욕", "패드립",
+    // 비하·혐오·죽음
+    "장애인", "틀딱", "급식충", "맘충", "김치녀", "된장녀", "못생", "돼지년", "역겹", "쓰레기", "죽어", "자살", "망해라"
+  ];
+  // 완성형+초성 혼합("시ㅂ", "섹 시ㅂ", "느ㄱㅁ", "ㅇㅁㄷㅈ" 등)을 전부 초성으로 바꿔 잡는 패턴
+  const BLOCKED_CHOSEONG_LONG = [
+    "ㄴㄱㅁ", "ㄴㄱㅇㅁ", "ㄴㄱㅇㅂ", "ㄴㅇㅁ", "ㄴㅇㅂ", "ㅇㅁㅊ", "ㅇㅁㄷㅈ", "ㅇㅂㄷㅈ",
+    "ㅇㅁㅇ", "ㅇㅂㅇ", "ㅂㅁㅇ", "ㅎㄹㅅㄲ", "ㅁㅊㄴ", "ㄱㅅㄲ", "ㄸㄹㅇ",
+    "ㅇㅂㅊ", "ㅂㅊㅇ", "ㄴㅁㅎ", "ㄴㅇㄹ", "ㅂㅇㅇㅂㅇ", "ㅁㅈㄹ", "ㅈㅅㅎ", "ㄴㄹㄱ"
+  ];
+  const BLOCKED_CHOSEONG_RAW = [
+    "ㅅㅂ", "ㅆㅂ", "ㅅㅍ", "ㅆㅍ", "ㅅㅃ", "ㅆㅃ", "ㅂㅅ", "ㅈㄹ", "ㅈㄴ", "ㅅㄲ",
+    "ㅅㅅ", "ㅂㅈ", "ㅈㅈ", "ㄷㅈ", "ㅃㅋ", "ㅃㄱ", "ㅍㅋ", "ㅍㅇ"
+  ];
+  function normalizeForFilter(s) {
+    return (s || "").toLowerCase().replace(/[\s\.\,\-\_\!\?\~\*\^\/\\0-9]+/g, "");
+  }
+  function isBlockedText(s) {
+    const clean = normalizeForFilter(s);
+    if (BLOCKED_WORDS.some((w) => clean.includes(w.toLowerCase()))) return true;
+    const cho = toChoseong(clean);
+    if (BLOCKED_CHOSEONG_LONG.some((p) => cho.includes(p))) return true;
+    if (/[ㄱ-ㅎ]/.test(clean) && BLOCKED_CHOSEONG_RAW.some((p) => cho.includes(p))) return true;
+    // 단독 초성 욕설("시ㅂ", "ㅅ 발", "섹 시ㅂ") 추가 확인
+    const rawCompact = (s || "").replace(/\s+/g, "");
+    if (/([섹쎅]|ㅅ)[가-힣ㄱ-ㅎ]{0,2}(시|씨|ㅅ|ㅆ)(ㅂ|발|바|팔|빠)/.test(rawCompact)) return true;
+    if (/(시|씨)[ㅂㅃㅍ]|(병|빙|븅)[ㅅㅆ]|(지)[ㄹ]|(새)[ㄲ]|(존)[ㄴ]|(애|에)[미비]/.test(rawCompact)) return true;
+    // "일베" 초성(ㅇㅂ) 단독/포함 및 "뻐큐/뻡규/뻣큐" 한글 변형
+    if (/(^|[^가-힣ㄱ-ㅎ])(ㅇㅂ|ㅇㅎ|ㄷㅅ)([^가-힣ㄱ-ㅎ]|$)/.test(s || "")) return true;
+    if (/(뻡|뻣|뻐|뻑|퍽|퍼)[규큐유킹]|(바|빠)[카]|(쿠)[소]/.test(rawCompact)) return true;
+    // 신음 반복/혼합 패턴 ("앙아~", "어흐..", "흐읏", "하앙" 등)
+    if (/(앙|아|어|으|흐|하|응)[ㅎㅇ]*[앙흐읏흣앗앟읗]+/.test(rawCompact) && !/(좋아|고마|맞아|괜찮|이해|아아$|어어$)/.test(rawCompact)) {
+      if (/(앙|흐|읏|흣|앟|읗|어흐|아흐|으흐|하앙|아앙|앙아|앙앙)/.test(rawCompact)) return true;
+    }
+    return false;
+  }
+  const chatForm = document.getElementById("chat-form");
+  const chatNick = document.getElementById("chat-nick");
+  const chatInput = document.getElementById("chat-input");
+  const chatWarn = document.getElementById("chat-warn");
+  const chatList = document.getElementById("chat-list");
+  const savedNick = localStorage.getItem("rescene_chat_nick");
+  if (savedNick && chatNick) chatNick.value = savedNick;
+  function escHtml(s) {
+    return String(s).replace(/[&<>"']/g, (m) => ({ "&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;" }[m]));
+  }
+  let serverReports = [];
+  const adminReportsEl = document.getElementById("admin-reports");
+
+  function showChatMsg(msg, isOk) {
+    if (!chatWarn) return;
+    chatWarn.textContent = msg;
+    chatWarn.classList.toggle("ok", Boolean(isOk));
+    chatWarn.classList.add("show");
+  }
+
+  function renderReports() {
+    if (!adminReportsEl) return;
+    if (!isAdmin || !serverReports.length) {
+      adminReportsEl.classList.remove("show");
+      adminReportsEl.innerHTML = "";
+      return;
+    }
+    adminReportsEl.classList.add("show");
+    adminReportsEl.innerHTML = `<h3>🚨 신고 들어온 글 (${serverReports.length}건 · 관리자 전용)</h3>` + serverReports.map((r) => `
+      <div class="report-item">
+        <div class="chat-author">${escHtml(r.chat_nick)} · <span class="chat-time">${escHtml(r.reason || "신고")}</span></div>
+        <div class="chat-text">${escHtml(r.chat_text)}</div>
+        <div class="report-btns">
+          <button class="report-btn danger" type="button" data-rpt-del-chat="${escHtml(r.chat_id)}">글 삭제</button>
+          <button class="report-btn" type="button" data-rpt-dismiss="${escHtml(r.id)}">신고 무시</button>
+        </div>
+      </div>
+    `).join("");
+    adminReportsEl.querySelectorAll("[data-rpt-del-chat]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("api/chat/" + encodeURIComponent(btn.dataset.rptDelChat), { method: "DELETE" });
+        if (res.ok) {
+          const d = await res.json();
+          serverChats = d.chats || [];
+          serverReports = d.reports || [];
+          renderReports();
+          renderChat();
+        }
+      });
+    });
+    adminReportsEl.querySelectorAll("[data-rpt-dismiss]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("api/reports/" + encodeURIComponent(btn.dataset.rptDismiss), { method: "DELETE" });
+        if (res.ok) {
+          const d = await res.json();
+          serverReports = d.reports || [];
+          renderReports();
+        }
+      });
+    });
+  }
+
+  function renderChat() {
+    if (!chatList) return;
+    const merged = [];
+    serverChats.forEach((c) => merged.push({ source: "server", id: c.id, nick: c.nick, text: c.text, time: c.time_label, isAdminMsg: Boolean(c.is_admin) }));
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith(CHAT_PREFIX) && k !== "rescene_chat_nick") {
+        try {
+          const d = JSON.parse(localStorage.getItem(k) || "{}");
+          merged.push({ source: "local", id: k, nick: d.nick || "리마인", text: d.text || "", time: d.time || "" });
+        } catch {}
+      }
+    }
+    if (!merged.length) {
+      chatList.innerHTML = `<div class="gal-empty">아직 글이 없어요. 첫 번째 리마인 응원 한마디를 남겨 보세요!</div>`;
+      return;
+    }
+    chatList.innerHTML = merged.map((d) => {
+      const rptBtn = (d.source === "server" && !d.isAdminMsg) ? `<button class="chat-report" type="button" data-rpt-chat="${escHtml(d.id)}">신고</button>` : "";
+      const delBtn = isAdmin ? `<button class="chat-del" type="button" data-src="${d.source}" data-del-chat="${escHtml(d.id)}">삭제</button>` : "";
+      const badge = d.isAdminMsg ? `<span class="admin-badge">👑 관리자</span>` : "";
+      return `<article class="chat-item${d.isAdminMsg ? " admin" : ""}"><div class="chat-head"><div>${badge}<span class="chat-author">${escHtml(d.nick || "리마인")}</span> · <span class="chat-time">${escHtml(d.time || "")}</span></div><div class="chat-actions">${rptBtn}${delBtn}</div></div><div class="chat-text">${escHtml(d.text || "")}</div></article>`;
+    }).join("");
+    chatList.querySelectorAll("[data-rpt-chat]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("api/chat/" + encodeURIComponent(btn.dataset.rptChat) + "/report", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason: "부적절한 내용 신고" })
+        });
+        const data = await res.json().catch(() => ({}));
+        showChatMsg(data.message || data.error || "신고가 접수됐어요.", res.ok);
+        if (isAdmin) syncRoleAndData();
+      });
+    });
+    chatList.querySelectorAll("[data-del-chat]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!isAdmin) return;
+        const id = btn.dataset.delChat;
+        if (btn.dataset.src === "server") {
+          const res = await fetch("api/chat/" + encodeURIComponent(id), { method: "DELETE" });
+          if (res.ok) {
+            const data = await res.json();
+            serverChats = data.chats || [];
+            if (Array.isArray(data.reports)) serverReports = data.reports;
+          }
+        } else {
+          localStorage.removeItem(id);
+        }
+        renderReports();
+        renderChat();
+      });
+    });
+  }
+  if (chatForm) {
+    chatForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const nick = (chatNick.value || "리마인").trim();
+      const text = (chatInput.value || "").trim();
+      if (!text) return;
+      if (isBlockedText(nick) || isBlockedText(text)) {
+        chatWarn.textContent = "비속어·성적 표현·신음·혐오·패드립이 포함되어 등록할 수 없어요.";
+        chatWarn.classList.add("show");
+        return;
+      }
+      chatWarn.classList.remove("show");
+      localStorage.setItem("rescene_chat_nick", nick);
+      const now = new Date();
+      const stamp = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      try {
+        const res = await fetch("api/chat", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ nick, text, time_label: stamp })
+        });
+        const data = await res.json();
+        if (!res.ok) {
+          chatWarn.textContent = data.error || "등록할 수 없는 내용이에요.";
+          chatWarn.classList.add("show");
+          return;
+        }
+        serverChats = data.chats || serverChats;
+        chatInput.value = "";
+        renderChat();
+      } catch {
+        chatWarn.textContent = "잠시 후 다시 시도해 주세요.";
+        chatWarn.classList.add("show");
+      }
+    });
+  }
+  // ===== 버그 신고 (필터 + 본인 처리완료 알림 + 관리자 전용 열람) =====
+  let serverBugs = [];
+  let myBugs = [];
+  const bugTabBtn = document.getElementById("tab-bugs-btn");
+  const myBugsBox = document.getElementById("my-bugs-box");
+  const bugForm = document.getElementById("bug-form");
+  const bugInput = document.getElementById("bug-input");
+  const bugMsg = document.getElementById("bug-msg");
+  const adminBugsEl = document.getElementById("admin-bugs");
+
+  function renderMyBugs() {
+    const doneCount = myBugs.filter((b) => b.status === "done").length;
+    if (bugTabBtn) {
+      bugTabBtn.textContent = doneCount > 0 ? `버그신고 •` : "버그신고";
+    }
+    if (!myBugsBox) return;
+    if (!myBugs.length) {
+      myBugsBox.classList.remove("show");
+      myBugsBox.innerHTML = "";
+      return;
+    }
+    myBugsBox.classList.add("show");
+    myBugsBox.innerHTML = `<h3 style="color:#1f5c35;">내 버그 신고 현황 (${myBugs.length}건)</h3>` + myBugs.map((b) => {
+      const isDone = b.status === "done";
+      const badge = isDone ? `<strong style="color:#1f5c35;">✅ 처리 완료됐어요!</strong>` : `<span class="chat-time">⏳ 확인 대기 중</span>`;
+      const ackBtn = isDone ? `<div class="report-btns"><button class="report-btn" type="button" data-bug-ack="${escHtml(b.id)}">확인 (닫기)</button></div>` : "";
+      return `<div class="report-item" style="border-color:rgba(47,158,68,0.22);"><div class="chat-head">${badge}<span class="chat-time">${escHtml(b.time_label || "")}</span></div><div class="chat-text">${escHtml(b.text)}</div>${ackBtn}</div>`;
+    }).join("");
+    myBugsBox.querySelectorAll("[data-bug-ack]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("api/my-bugs/" + encodeURIComponent(btn.dataset.bugAck) + "/ack", { method: "POST" });
+        if (res.ok) {
+          const d = await res.json();
+          myBugs = d.my_bugs || [];
+          renderMyBugs();
+        }
+      });
+    });
+  }
+
+  function renderBugs() {
+    renderMyBugs();
+    if (!adminBugsEl) return;
+    if (!isAdmin || !serverBugs.length) {
+      adminBugsEl.classList.remove("show");
+      adminBugsEl.innerHTML = "";
+      return;
+    }
+    adminBugsEl.classList.add("show");
+    adminBugsEl.innerHTML = `<h3>🛠️ 들어온 버그 신고 (${serverBugs.length}건 · 관리자 전용)</h3>` + serverBugs.map((b) => `
+      <div class="report-item">
+        <div class="chat-time">${escHtml(b.time_label || "")}</div>
+        <div class="chat-text">${escHtml(b.text)}</div>
+        <div class="report-btns">
+          <button class="report-btn" type="button" data-bug-done="${escHtml(b.id)}">처리 완료</button>
+        </div>
+      </div>
+    `).join("");
+    adminBugsEl.querySelectorAll("[data-bug-done]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const res = await fetch("api/bugs/" + encodeURIComponent(btn.dataset.bugDone), { method: "DELETE" });
+        if (res.ok) {
+          const d = await res.json();
+          serverBugs = d.bugs || [];
+          await syncRoleAndData();
+        }
+      });
+    });
+  }
+
+  if (bugForm) {
+    bugForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const text = (bugInput.value || "").trim();
+      if (!text) return;
+      if (isBlockedText(text)) {
+        bugMsg.textContent = "비속어·성적 표현·신음·혐오·패드립이 포함되어 보낼 수 없어요.";
+        bugMsg.classList.remove("ok");
+        bugMsg.classList.add("show");
+        return;
+      }
+      const now = new Date();
+      const stamp = `${now.getMonth() + 1}/${now.getDate()} ${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+      const res = await fetch("api/bugs", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ text, time_label: stamp })
+      });
+      const data = await res.json().catch(() => ({}));
+      bugMsg.textContent = data.message || data.error || "신고가 접수됐어요.";
+      bugMsg.classList.toggle("ok", res.ok);
+      bugMsg.classList.add("show");
+      if (res.ok) {
+        bugInput.value = "";
+        if (Array.isArray(data.my_bugs)) myBugs = data.my_bugs;
+        renderMyBugs();
+        if (isAdmin) syncRoleAndData();
+      }
+    });
+  }
+
+  async function syncRoleAndData() {
+    try {
+      const meRes = await fetch("api/me");
+      if (meRes.ok) {
+        const me = await meRes.json();
+        isAdmin = Boolean(me.is_owner);
+      }
+    } catch {}
+    try {
+      const loadRes = await fetch("api/load");
+      if (loadRes.ok) {
+        const d = await loadRes.json();
+        if (Array.isArray(d.chats)) serverChats = d.chats;
+        if (Array.isArray(d.photos)) serverPhotos = d.photos;
+        if (Array.isArray(d.notices)) serverNotices = d.notices;
+      }
+    } catch {}
+    try {
+      const evRes = await fetch("api/my-events");
+      if (evRes.ok) {
+        const ed = await evRes.json();
+        if (ed.events && typeof ed.events === "object") myEvents = ed.events;
+      }
+    } catch {}
+    renderCalendar();
+    renderDayDetail();
+    try {
+      const mbRes = await fetch("api/my-bugs");
+      if (mbRes.ok) {
+        const mbd = await mbRes.json();
+        if (Array.isArray(mbd.my_bugs)) myBugs = mbd.my_bugs;
+      }
+    } catch {}
+    if (isAdmin) {
+      try {
+        const rRes = await fetch("api/reports");
+        if (rRes.ok) {
+          const rd = await rRes.json();
+          if (Array.isArray(rd.reports)) serverReports = rd.reports;
+        }
+      } catch {}
+      try {
+        const bRes = await fetch("api/bugs");
+        if (bRes.ok) {
+          const bd = await bRes.json();
+          if (Array.isArray(bd.bugs)) serverBugs = bd.bugs;
+        }
+      } catch {}
+    } else {
+      serverReports = [];
+      serverBugs = [];
+    }
+    renderReports();
+    renderBugs();
+    applyAdminUI();
+  }
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") syncRoleAndData();
+  });
+  syncRoleAndData();
+  const adminAuthBtn = document.getElementById("admin-auth-btn");
+  const adminModal = document.getElementById("admin-modal");
+  const adminLoginForm = document.getElementById("admin-login-form");
+  const adminPwInput = document.getElementById("admin-pw-input");
+  const adminLoginMsg = document.getElementById("admin-login-msg");
+  const adminModalCancel = document.getElementById("admin-modal-cancel");
+
+  function syncAdminAuthBtn() {
+    if (!adminAuthBtn) return;
+    adminAuthBtn.textContent = isAdmin ? "👑 관리자 로그아웃" : "관리자 로그인";
+  }
+
+  if (adminAuthBtn) {
+    adminAuthBtn.addEventListener("click", async () => {
+      if (isAdmin) {
+        await fetch("api/admin/logout", { method: "POST" });
+        isAdmin = false;
+        syncAdminAuthBtn();
+        applyAdminUI();
+        if (typeof syncRoleAndData === "function") syncRoleAndData();
+      } else {
+        adminLoginMsg.textContent = "";
+        adminPwInput.value = "";
+        adminModal.style.display = "flex";
+        setTimeout(() => adminPwInput.focus(), 50);
+      }
+    });
+  }
+  if (adminModalCancel) {
+    adminModalCancel.addEventListener("click", () => { adminModal.style.display = "none"; });
+  }
+  if (adminLoginForm) {
+    adminLoginForm.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const res = await fetch("api/admin/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ password: adminPwInput.value || "" })
+      });
+      if (!res.ok) {
+        adminLoginMsg.textContent = "비밀번호가 맞지 않아요.";
+        return;
+      }
+      isAdmin = true;
+      adminModal.style.display = "none";
+      syncAdminAuthBtn();
+      applyAdminUI();
+      if (typeof syncRoleAndData === "function") syncRoleAndData();
+    });
+  }
+  const _origApplyAdminUI = typeof applyAdminUI === "function" ? applyAdminUI : null;
+  if (_origApplyAdminUI) {
+    applyAdminUI = function() {
+      _origApplyAdminUI();
+      syncAdminAuthBtn();
+    };
+  }
+  syncAdminAuthBtn();
+</script>
+</body>
+</html>
