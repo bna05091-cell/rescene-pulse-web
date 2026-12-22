@@ -5174,9 +5174,7 @@
     p.audio.addEventListener("pause", () => {
       if (currentIdx === idx) updateDockUi(false);
     });
-    if (idx < playlist.length) {
-      p.audio.addEventListener("ended", () => { if (window.__rpAutoNext === false) return; playIndex(idx + 1); });
-    }
+    // ended is handled solely by the fullscreen player to prevent double-trigger conflicts
   });
 
   dockPlayBtn.addEventListener("click", () => {
