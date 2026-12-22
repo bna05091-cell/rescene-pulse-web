@@ -1733,6 +1733,12 @@
   .np-q-wrap .np-q-row { flex: 1; min-width: 0; }
   .np-q-handle {
     touch-action: none;
+    min-width: 40px;
+    min-height: 40px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    -webkit-touch-callout: none;
     user-select: none;
     -webkit-user-select: none;
     width: 40px;
@@ -4031,6 +4037,17 @@
     });
   }
 
+  window.__resceneApplyQueueOrder = (orderTitles) => {
+    if (!Array.isArray(orderTitles) || !orderTitles.length) return;
+    const curTitle = items[curIdx]?.title;
+    const rank = new Map(orderTitles.map((t, i) => [t, i]));
+    items.sort((a, b) => (rank.has(a.title) ? rank.get(a.title) : 999) - (rank.has(b.title) ? rank.get(b.title) : 999));
+    const found = items.findIndex((x) => x.title === curTitle);
+    curIdx = found >= 0 ? found : 0;
+    try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
+    if (mode === "queue") renderQueue();
+  };
+
   function renderQueue() {
     npQueueScroll.innerHTML = "";
     const cur = items[curIdx];
@@ -4071,54 +4088,82 @@
       npQueueScroll.appendChild(wrap);
       nextRows.push(wrap);
 
+      handle.addEventListener("touchstart", (te) => { te.preventDefault(); }, { passive: false });
       handle.addEventListener("pointerdown", (ev) => {
         ev.preventDefault();
         ev.stopPropagation();
         try { handle.setPointerCapture(ev.pointerId); } catch {}
-        wrap.classList.add("dragging");
-        let startY = ev.clientY;
-        let currentEl = wrap;
+        const currentEl = wrap;
+        const initRect = currentEl.getBoundingClientRect();
+        const grabOffset = ev.clientY - (initRect.top + initRect.height / 2);
+        currentEl.classList.add("dragging");
+        currentEl.style.willChange = "transform";
+        currentEl.style.zIndex = "20";
+        currentEl.style.pointerEvents = "none";
+        npQueueScroll.style.touchAction = "none";
 
-        const onMove = (me) => {
-          const dy = me.clientY - startY;
-          currentEl.style.transform = `translateY(${dy}px)`;
-          const siblings = Array.from(npQueueScroll.querySelectorAll(".np-q-wrap"));
-          const myRect = currentEl.getBoundingClientRect();
-          const myMid = myRect.top + myRect.height / 2;
+        const reposition = (clientY) => {
+          // Temporarily clear transform so layout positions are exact
+          currentEl.style.transform = "";
+          const siblings = Array.from(npQueueScroll.querySelectorAll(".np-q-wrap")).filter((s) => s !== currentEl);
+          let inserted = false;
           for (const sib of siblings) {
-            if (sib === currentEl) continue;
             const r = sib.getBoundingClientRect();
-            const mid = r.top + r.height / 2;
-            if (dy < 0 && myMid < mid) {
-              npQueueScroll.insertBefore(currentEl, sib);
-              startY = me.clientY;
-              currentEl.style.transform = "";
-              break;
-            } else if (dy > 0 && myMid > mid) {
-              npQueueScroll.insertBefore(currentEl, sib.nextSibling);
-              startY = me.clientY;
-              currentEl.style.transform = "";
+            if (clientY < r.top + r.height / 2) {
+              if (currentEl.nextSibling !== sib) {
+                npQueueScroll.insertBefore(currentEl, sib);
+              }
+              inserted = true;
               break;
             }
           }
+          if (!inserted && siblings.length) {
+            const last = siblings[siblings.length - 1];
+            if (last.nextSibling !== currentEl) {
+              npQueueScroll.insertBefore(currentEl, last.nextSibling);
+            }
+          }
+          const baseRect = currentEl.getBoundingClientRect();
+          const baseMid = baseRect.top + baseRect.height / 2;
+          const shift = (clientY - grabOffset) - baseMid;
+          currentEl.style.transform = `translateY(${Math.round(shift)}px)`;
+
+          // Gentle auto-scroll near top/bottom edge of Queue list
+          const scRect = npQueueScroll.getBoundingClientRect();
+          if (clientY < scRect.top + 36) npQueueScroll.scrollTop -= 8;
+          else if (clientY > scRect.bottom - 36) npQueueScroll.scrollTop += 8;
         };
 
+        const onMove = (me) => {
+          me.preventDefault();
+          reposition(me.clientY);
+        };
+
+        let finished = false;
         const onUp = () => {
+          if (finished) return;
+          finished = true;
           handle.removeEventListener("pointermove", onMove);
           handle.removeEventListener("pointerup", onUp);
           handle.removeEventListener("pointercancel", onUp);
           currentEl.classList.remove("dragging");
           currentEl.style.transform = "";
+          currentEl.style.willChange = "";
+          currentEl.style.zIndex = "";
+          currentEl.style.pointerEvents = "";
+          npQueueScroll.style.touchAction = "";
           const orderedIdxs = Array.from(npQueueScroll.querySelectorAll(".np-q-wrap")).map((el) => Number(el.dataset.qidx));
           const nowItem = items[curIdx];
-          const reordered = [nowItem, ...orderedIdxs.map((i) => items[i])];
-          items.splice(0, items.length, ...reordered);
-          curIdx = 0;
-          try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
+          const reordered = [nowItem, ...orderedIdxs.map((i) => items[i]).filter(Boolean)];
+          if (reordered.length === items.length) {
+            items.splice(0, items.length, ...reordered);
+            curIdx = 0;
+            try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
+          }
           renderQueue();
         };
 
-        handle.addEventListener("pointermove", onMove);
+        handle.addEventListener("pointermove", onMove, { passive: false });
         handle.addEventListener("pointerup", onUp);
         handle.addEventListener("pointercancel", onUp);
       });
@@ -4414,7 +4459,8 @@
         const first = allTracks.find((t) => t.title === pl.tracks[0]);
         if (!first) return;
         const order = [...pl.tracks, ...allTracks.map((t) => t.title).filter((t) => !pl.tracks.includes(t))];
-        try { localStorage.setItem("np_queue_order", JSON.stringify(order)); } catch {}
+        if (window.__resceneApplyQueueOrder) window.__resceneApplyQueueOrder(order);
+        else try { localStorage.setItem("np_queue_order", JSON.stringify(order)); } catch {}
         document.querySelectorAll("audio").forEach((a) => { if (a !== first.audio) a.pause(); });
         first.audio.play().catch(() => {});
       });
@@ -4443,7 +4489,7 @@
 
   // ===== 3. Per-track "다음에 재생" / "맨 뒤에 추가" buttons =====
   trackEls.forEach((el) => {
-    const head = el.querySelector(".song-title") || el;
+    const head = el.querySelector(".song-meta") || el;
     const info = getAudioInfo(el);
     if (!info.title || el.querySelector(".song-q-actions")) return;
     const box = document.createElement("span");
@@ -4456,7 +4502,8 @@
       const base = order.length ? order.filter((t) => t !== info.title) : allTracks.map((t) => t.title).filter((t) => t !== info.title);
       const curPos = base.indexOf(currentTitle);
       base.splice(curPos >= 0 ? curPos + 1 : 0, 0, info.title);
-      try { localStorage.setItem("np_queue_order", JSON.stringify(base)); } catch {}
+      if (window.__resceneApplyQueueOrder) window.__resceneApplyQueueOrder(base);
+      else try { localStorage.setItem("np_queue_order", JSON.stringify(base)); } catch {}
       nextBtn.textContent = "✓"; setTimeout(() => { nextBtn.textContent = "↗ 다음"; }, 900);
     });
     const endBtn = document.createElement("button");
@@ -4466,7 +4513,8 @@
       const order = (() => { try { return JSON.parse(localStorage.getItem("np_queue_order") || "[]"); } catch { return []; } })();
       const base = order.length ? order.filter((t) => t !== info.title) : allTracks.map((t) => t.title).filter((t) => t !== info.title);
       base.push(info.title);
-      try { localStorage.setItem("np_queue_order", JSON.stringify(base)); } catch {}
+      if (window.__resceneApplyQueueOrder) window.__resceneApplyQueueOrder(base);
+      else try { localStorage.setItem("np_queue_order", JSON.stringify(base)); } catch {}
       endBtn.textContent = "✓"; setTimeout(() => { endBtn.textContent = "+ 끝"; }, 900);
     });
     box.appendChild(nextBtn); box.appendChild(endBtn);
