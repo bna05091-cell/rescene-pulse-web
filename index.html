@@ -2432,6 +2432,126 @@
     *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
   }
 
+
+  /* ===== KakaoTalk-style Chat Bubbles, Swipe Reply & Copy ===== */
+  .chat-list { display: flex; flex-direction: column; gap: 10px; }
+  .chat-item {
+    max-width: 86%;
+    width: fit-content;
+    min-width: 140px;
+    align-self: flex-start;
+    border-radius: 16px 16px 16px 4px;
+    padding: 10px 12px;
+    position: relative;
+    touch-action: pan-y;
+    transition: transform 0.18s cubic-bezier(0.22, 1, 0.36, 1);
+    user-select: text !important;
+    -webkit-user-select: text !important;
+  }
+  .chat-item .chat-text {
+    user-select: text !important;
+    -webkit-user-select: text !important;
+    cursor: text;
+    word-break: break-word;
+    white-space: pre-wrap;
+  }
+  .chat-item.is-mine {
+    align-self: flex-end;
+    margin-left: auto;
+    border-radius: 16px 16px 4px 16px;
+    background: linear-gradient(135deg, #4b7cf5, #7d5ef5) !important;
+    border-color: rgba(255, 255, 255, 0.35) !important;
+    color: #fff !important;
+    box-shadow: 0 8px 20px rgba(68, 98, 224, 0.28) !important;
+  }
+  .chat-item.is-mine .chat-nick,
+  .chat-item.is-mine .chat-text,
+  .chat-item.is-mine .chat-time,
+  .chat-item.is-mine .chat-reply-btn,
+  .chat-item.is-mine .chat-copy-btn {
+    color: rgba(255, 255, 255, 0.95) !important;
+  }
+  .chat-item.is-mine .chat-reply-quote {
+    background: rgba(255, 255, 255, 0.18);
+    border-left-color: rgba(255, 255, 255, 0.78);
+    color: rgba(255, 255, 255, 0.92);
+  }
+  .chat-reply-quote {
+    font-size: 11px;
+    padding: 5px 8px;
+    margin-bottom: 5px;
+    border-radius: 8px;
+    border-left: 3px solid #4b7cf5;
+    background: rgba(75, 124, 245, 0.1);
+    color: #2b4580;
+    line-height: 1.35;
+  }
+  html[data-theme="dark"] .chat-item:not(.is-mine),
+  body.dark-mode .chat-item:not(.is-mine) {
+    background: rgba(22, 34, 62, 0.92) !important;
+    border-color: rgba(168, 198, 255, 0.22) !important;
+    color: #eef4ff !important;
+  }
+  html[data-theme="dark"] .chat-item:not(.is-mine) .chat-reply-quote,
+  body.dark-mode .chat-item:not(.is-mine) .chat-reply-quote {
+    background: rgba(140, 178, 255, 0.14);
+    border-left-color: #82abff;
+    color: #cfe0ff;
+  }
+  .chat-reply-btn, .chat-copy-btn {
+    border: 0;
+    background: transparent;
+    font-size: 10.5px;
+    font-weight: 700;
+    color: #4f6490;
+    cursor: pointer;
+    padding: 2px 4px;
+    opacity: 0.85;
+  }
+  html[data-theme="dark"] .chat-reply-btn,
+  html[data-theme="dark"] .chat-copy-btn,
+  body.dark-mode .chat-reply-btn,
+  body.dark-mode .chat-copy-btn {
+    color: #b7ccff;
+  }
+  .rp-reply-bar {
+    display: none;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 7px 10px;
+    margin-bottom: 6px;
+    border-radius: 10px;
+    background: rgba(75, 124, 245, 0.14);
+    border-left: 3px solid #4b7cf5;
+    font-size: 11.5px;
+    font-weight: 700;
+    color: #203b72;
+  }
+  .rp-reply-bar.show { display: flex; }
+  html[data-theme="dark"] .rp-reply-bar,
+  body.dark-mode .rp-reply-bar {
+    background: rgba(75, 124, 245, 0.24);
+    color: #e4eeff;
+  }
+  .rp-copy-toast {
+    position: fixed;
+    left: 50%;
+    bottom: 106px;
+    transform: translateX(-50%) translateY(10px);
+    background: rgba(18, 28, 52, 0.92);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    opacity: 0;
+    pointer-events: none;
+    z-index: 99999;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .rp-copy-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
 </style>
 </head>
 <body>
@@ -3959,16 +4079,74 @@
     });
   }
 
+  const MY_CHAT_IDS_KEY = "rescene_my_chat_ids";
+  function getMyChatIds() {
+    try { return new Set(JSON.parse(localStorage.getItem(MY_CHAT_IDS_KEY) || "[]")); } catch { return new Set(); }
+  }
+  function addMyChatId(id) {
+    if (!id) return;
+    const s = getMyChatIds();
+    s.add(String(id));
+    localStorage.setItem(MY_CHAT_IDS_KEY, JSON.stringify(Array.from(s).slice(-200)));
+  }
+  let replyTarget = null;
+  let replyBar = document.getElementById("rp-reply-bar");
+  if (!replyBar && chatForm) {
+    replyBar = document.createElement("div");
+    replyBar.id = "rp-reply-bar";
+    replyBar.className = "rp-reply-bar";
+    replyBar.innerHTML = `<span id="rp-reply-txt" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;"></span><button type="button" id="rp-reply-cancel" style="border:0;background:transparent;color:inherit;font-size:15px;font-weight:800;cursor:pointer;">×</button>`;
+    chatForm.insertBefore(replyBar, chatForm.firstChild);
+    replyBar.querySelector("#rp-reply-cancel").addEventListener("click", () => {
+      replyTarget = null;
+      replyBar.classList.remove("show");
+    });
+  }
+  let copyToast = document.getElementById("rp-copy-toast");
+  if (!copyToast) {
+    copyToast = document.createElement("div");
+    copyToast.id = "rp-copy-toast";
+    copyToast.className = "rp-copy-toast";
+    copyToast.textContent = "복사됐어요!";
+    document.body.appendChild(copyToast);
+  }
+  function showCopyToast(msg) {
+    copyToast.textContent = msg || "복사됐어요!";
+    copyToast.classList.add("show");
+    clearTimeout(window.__rpToastT);
+    window.__rpToastT = setTimeout(() => copyToast.classList.remove("show"), 1300);
+  }
+  function setReplyTarget(nick, body) {
+    const snippet = (body || "").replace(/\s+/g, " ").slice(0, 32);
+    replyTarget = { nick: (nick || "리마인").replace(/[|\]]/g, ""), snippet: snippet.replace(/[|\]]/g, "") };
+    if (replyBar) {
+      replyBar.querySelector("#rp-reply-txt").textContent = `↩ ${replyTarget.nick}님께 답장: "${replyTarget.snippet}"`;
+      replyBar.classList.add("show");
+    }
+    chatInput?.focus();
+  }
+  function parseReply(raw) {
+    const m = /^\[↩([^|\]]+)\|([^\]]*)\]\n?([\s\S]*)$/.exec(raw || "");
+    if (!m) return { quote: null, body: raw || "" };
+    return { quote: { nick: m[1], snippet: m[2] }, body: m[3] };
+  }
+
   function renderChat() {
     if (!chatList) return;
     const merged = [];
-    serverChats.forEach((c) => merged.push({ source: "server", id: c.id, nick: c.nick, text: c.text, time: c.time_label, isAdminMsg: Boolean(c.is_admin) }));
+    const myIds = getMyChatIds();
+    const myNick = (chatNick?.value || localStorage.getItem("rescene_chat_nick") || "").trim();
+    serverChats.forEach((c) => merged.push({
+      source: "server", id: c.id, nick: c.nick, text: c.text, time: c.time_label,
+      isAdminMsg: Boolean(c.is_admin),
+      isMine: myIds.has(String(c.id)) || (isAdmin && Boolean(c.is_admin))
+    }));
     for (let i = 0; i < localStorage.length; i++) {
       const k = localStorage.key(i);
       if (k && k.startsWith(CHAT_PREFIX) && k !== "rescene_chat_nick") {
         try {
           const d = JSON.parse(localStorage.getItem(k) || "{}");
-          merged.push({ source: "local", id: k, nick: d.nick || "리마인", text: d.text || "", time: d.time || "" });
+          merged.push({ source: "local", id: k, nick: d.nick || "리마인", text: d.text || "", time: d.time || "", isMine: true });
         } catch {}
       }
     }
@@ -3977,44 +4155,107 @@
       return;
     }
     chatList.innerHTML = merged.map((d) => {
-      const rptBtn = (d.source === "server" && !d.isAdminMsg) ? `<button class="chat-report" type="button" data-rpt-chat="${escHtml(d.id)}">신고</button>` : "";
+      const parsed = parseReply(d.text);
+      const quoteHtml = parsed.quote
+        ? `<div class="chat-reply-quote">↩ <strong>${escHtml(parsed.quote.nick)}</strong> · ${escHtml(parsed.quote.snippet)}</div>`
+        : "";
+      const copyBtn = `<button class="chat-copy-btn" type="button" data-copy-text="${escHtml(parsed.body)}">복사</button>`;
+      const replyBtn = `<button class="chat-reply-btn" type="button" data-reply-nick="${escHtml(d.nick)}" data-reply-body="${escHtml(parsed.body)}">답장</button>`;
+      const rptBtn = (d.source === "server" && !d.isAdminMsg && !d.isMine) ? `<button class="chat-report" type="button" data-rpt-chat="${escHtml(d.id)}">신고</button>` : "";
       const delBtn = isAdmin ? `<button class="chat-del" type="button" data-src="${d.source}" data-del-chat="${escHtml(d.id)}">삭제</button>` : "";
       const badge = d.isAdminMsg ? `<span class="admin-badge">👑 관리자</span>` : "";
-      return `<article class="chat-item${d.isAdminMsg ? " admin" : ""}"><div class="chat-head"><div>${badge}<span class="chat-author">${escHtml(d.nick || "리마인")}</span> · <span class="chat-time">${escHtml(d.time || "")}</span></div><div class="chat-actions">${rptBtn}${delBtn}</div></div><div class="chat-text">${escHtml(d.text || "")}</div></article>`;
+      const mineCls = d.isMine ? " is-mine" : "";
+      const admCls = d.isAdminMsg ? " admin-msg" : "";
+      return `<div class="chat-item${admCls}${mineCls}" data-reply-nick="${escHtml(d.nick)}" data-reply-body="${escHtml(parsed.body)}">
+        <div class="chat-head">
+          <span class="chat-nick">${badge}${escHtml(d.nick)}</span>
+          <span class="chat-time">${escHtml(d.time)} ${replyBtn} ${copyBtn} ${rptBtn} ${delBtn}</span>
+        </div>
+        ${quoteHtml}
+        <div class="chat-text">${escHtml(parsed.body)}</div>
+      </div>`;
     }).join("");
-    chatList.querySelectorAll("[data-rpt-chat]").forEach((btn) => {
-      btn.addEventListener("click", async () => {
-        const res = await fetch("api/chat/" + encodeURIComponent(btn.dataset.rptChat) + "/report", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({ reason: "부적절한 내용 신고" })
+
+    // Copy button handler
+    chatList.querySelectorAll("[data-copy-text]").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        const txt = btn.dataset.copyText || "";
+        navigator.clipboard?.writeText(txt).then(() => showCopyToast("복사됐어요!")).catch(() => {
+          const ta = document.createElement("textarea");
+          ta.value = txt; document.body.appendChild(ta); ta.select();
+          document.execCommand("copy"); ta.remove();
+          showCopyToast("복사됐어요!");
         });
-        const data = await res.json().catch(() => ({}));
-        showChatMsg(data.message || data.error || "신고가 접수됐어요.", res.ok);
-        if (isAdmin) syncRoleAndData();
       });
     });
+
+    // Reply button handler
+    chatList.querySelectorAll("[data-reply-nick].chat-reply-btn").forEach((btn) => {
+      btn.addEventListener("click", (e) => {
+        e.stopPropagation();
+        setReplyTarget(btn.dataset.replyNick, btn.dataset.replyBody);
+      });
+    });
+
+    // Swipe-to-reply (slide horizontally > 52px!)
+    chatList.querySelectorAll(".chat-item").forEach((el) => {
+      let sx = 0, dx = 0, swiping = false;
+      el.addEventListener("touchstart", (e) => {
+        if (!e.touches.length) return;
+        sx = e.touches[0].clientX; dx = 0; swiping = true;
+      }, { passive: true });
+      el.addEventListener("touchmove", (e) => {
+        if (!swiping || !e.touches.length) return;
+        dx = e.touches[0].clientX - sx;
+        if (Math.abs(dx) > 10 && Math.abs(dx) < 88) {
+          el.style.transform = `translateX(${dx * 0.55}px)`;
+        }
+      }, { passive: true });
+      el.addEventListener("touchend", () => {
+        if (!swiping) return;
+        swiping = false;
+        el.style.transform = "";
+        if (Math.abs(dx) > 52) {
+          setReplyTarget(el.dataset.replyNick, el.dataset.replyBody);
+        }
+      }, { passive: true });
+    });
+
+    // Report handler
+    chatList.querySelectorAll("[data-rpt-chat]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cid = btn.dataset.rptChat;
+        const reason = prompt("신고 사유를 짧게 적어 주세요 (예: 비속어, 도배)", "부적절한 내용");
+        if (reason === null) return;
+        const res = await fetch(`api/chat/${encodeURIComponent(cid)}/report`, {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ reason })
+        });
+        const j = await res.json().catch(() => ({}));
+        alert(j.message || (res.ok ? "신고가 관리자에게 전달됐어요." : "신고에 실패했어요."));
+      });
+    });
+
+    // Delete handler
     chatList.querySelectorAll("[data-del-chat]").forEach((btn) => {
       btn.addEventListener("click", async () => {
-        if (!isAdmin) return;
         const id = btn.dataset.delChat;
-        if (btn.dataset.src === "server") {
-          const res = await fetch("api/chat/" + encodeURIComponent(id), { method: "DELETE" });
-          if (res.ok) {
-            const data = await res.json();
-            serverChats = data.chats || [];
-            if (Array.isArray(data.reports)) serverReports = data.reports;
-          }
-        } else {
+        if (btn.dataset.src === "local") {
           localStorage.removeItem(id);
+          renderChat();
+          return;
         }
-        renderReports();
-        renderChat();
+        const res = await fetch(`api/chat/${encodeURIComponent(id)}`, { method: "DELETE" });
+        if (res.ok) {
+          serverChats = serverChats.filter((x) => String(x.id) !== String(id));
+          renderChat();
+        }
       });
     });
   }
-  if (chatForm) {
-    chatForm.addEventListener("submit", async (e) => {
+
+  chatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const nick = (chatNick.value || "리마인").trim();
       const text = (chatInput.value || "").trim();
