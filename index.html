@@ -5182,10 +5182,13 @@
 
   function getTrackPool() {
     const out = [];
-    document.querySelectorAll("#panel-tracks .track-card").forEach((card) => {
-      const title = (card.querySelector(".song-title")?.textContent || "").trim();
-      const src = card.querySelector("audio")?.getAttribute("src") || "";
-      if (title && src.startsWith("https://audio-ssl.itunes.apple.com/")) {
+    const seen = new Set();
+    document.querySelectorAll('audio[src^="https://audio-ssl.itunes.apple.com/"]').forEach((audio) => {
+      const src = audio.getAttribute("src") || "";
+      const row = audio.closest(".song-row, .song-item, .media-card") || audio.parentElement?.parentElement;
+      const title = (row?.querySelector(".song-title, h3")?.textContent || "").trim();
+      if (title && src && !seen.has(title.toLowerCase())) {
+        seen.add(title.toLowerCase());
         out.push({ title, src });
       }
     });
@@ -5195,7 +5198,7 @@
   function playClip(src, sec = 3) {
     stopGameAudio();
     // Pause main player if playing so sounds don't overlap
-    document.querySelectorAll("#panel-tracks audio").forEach((a) => { if (!a.paused) a.pause(); });
+    document.querySelectorAll("audio").forEach((a) => { if (a !== gAudio && !a.paused) a.pause(); });
     gAudio.src = src;
     gAudio.currentTime = 0;
     gAudio.play().catch(() => {});
