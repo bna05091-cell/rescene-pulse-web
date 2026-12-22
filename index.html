@@ -2133,6 +2133,166 @@
   .rp-quiz-opt.right { background: rgba(54, 196, 122, 0.85); border-color: #8fffc3; }
   .rp-quiz-opt.wrong { background: rgba(226, 78, 98, 0.85); border-color: #ffb2bd; }
 
+
+  /* ===== Comprehensive Dark Mode Fix (Notices, Cards, Inputs, Calendar, Reports, Modals) ===== */
+  html[data-theme="dark"] .notice-box,
+  html[data-theme="dark"] .notice-card,
+  html[data-theme="dark"] .notice-item,
+  html[data-theme="dark"] .info-bar,
+  html[data-theme="dark"] .section-head,
+  html[data-theme="dark"] .cal-card,
+  html[data-theme="dark"] .media-card,
+  html[data-theme="dark"] .news-card,
+  html[data-theme="dark"] .memo-box,
+  html[data-theme="dark"] .chat-form,
+  html[data-theme="dark"] .report-item,
+  html[data-theme="dark"] .stat,
+  html[data-theme="dark"] .official-sns a,
+  html[data-theme="dark"] .sns-btn,
+  html[data-theme="dark"] .mv-btn,
+  html[data-theme="dark"] .apple-link,
+  html[data-theme="dark"] .file-label,
+  html[data-theme="dark"] .bgm-btn,
+  html[data-theme="dark"] .rp-today-strip,
+  html[data-theme="dark"] .rp-fun-btn,
+  body.dark-mode .notice-box,
+  body.dark-mode .notice-card,
+  body.dark-mode .notice-item,
+  body.dark-mode .info-bar,
+  body.dark-mode .section-head,
+  body.dark-mode .cal-card,
+  body.dark-mode .media-card,
+  body.dark-mode .news-card,
+  body.dark-mode .memo-box,
+  body.dark-mode .chat-form,
+  body.dark-mode .report-item,
+  body.dark-mode .stat,
+  body.dark-mode .official-sns a,
+  body.dark-mode .sns-btn,
+  body.dark-mode .mv-btn,
+  body.dark-mode .apple-link,
+  body.dark-mode .file-label,
+  body.dark-mode .bgm-btn,
+  body.dark-mode .rp-today-strip,
+  body.dark-mode .rp-fun-btn {
+    background: rgba(20, 30, 56, 0.88) !important;
+    border-color: rgba(168, 198, 255, 0.24) !important;
+    color: #e8f0ff !important;
+    box-shadow: 0 8px 22px rgba(4, 10, 24, 0.36) !important;
+  }
+  html[data-theme="dark"] .notice-item *,
+  html[data-theme="dark"] .notice-box *,
+  html[data-theme="dark"] .report-item *,
+  html[data-theme="dark"] .info-bar *,
+  html[data-theme="dark"] .news-card *,
+  html[data-theme="dark"] .memo-box *,
+  body.dark-mode .notice-item *,
+  body.dark-mode .notice-box *,
+  body.dark-mode .report-item *,
+  body.dark-mode .info-bar *,
+  body.dark-mode .news-card *,
+  body.dark-mode .memo-box * {
+    color: #e8f0ff;
+  }
+  html[data-theme="dark"] .cal-day,
+  body.dark-mode .cal-day {
+    background: rgba(28, 42, 74, 0.78) !important;
+    border-color: rgba(168, 198, 255, 0.16) !important;
+    color: #dce8ff !important;
+  }
+  html[data-theme="dark"] .cal-day.selected,
+  body.dark-mode .cal-day.selected {
+    background: linear-gradient(135deg, #3c6fe0, #7652d8) !important;
+    color: #fff !important;
+    border-color: rgba(255, 255, 255, 0.4) !important;
+  }
+  html[data-theme="dark"] .evt-add,
+  html[data-theme="dark"] .chat-nick,
+  html[data-theme="dark"] .chat-input,
+  html[data-theme="dark"] .notice-input,
+  html[data-theme="dark"] .np-pl-row input,
+  html[data-theme="dark"] .lg-search-input,
+  body.dark-mode .evt-add,
+  body.dark-mode .chat-nick,
+  body.dark-mode .chat-input,
+  body.dark-mode .notice-input,
+  body.dark-mode .np-pl-row input,
+  body.dark-mode .lg-search-input {
+    background: rgba(12, 20, 40, 0.9) !important;
+    border-color: rgba(168, 198, 255, 0.28) !important;
+    color: #eef4ff !important;
+  }
+  html[data-theme="dark"] .chat-nick::placeholder,
+  html[data-theme="dark"] .chat-input::placeholder,
+  html[data-theme="dark"] .evt-add::placeholder,
+  html[data-theme="dark"] .lg-search-input::placeholder,
+  body.dark-mode .chat-nick::placeholder,
+  body.dark-mode .chat-input::placeholder,
+  body.dark-mode .evt-add::placeholder,
+  body.dark-mode .lg-search-input::placeholder {
+    color: rgba(200, 218, 255, 0.56) !important;
+  }
+  html[data-theme="dark"] .chat-msg,
+  body.dark-mode .chat-msg {
+    background: rgba(22, 34, 62, 0.88) !important;
+    border-color: rgba(168, 198, 255, 0.2) !important;
+    color: #eef4ff !important;
+  }
+  html[data-theme="dark"] .chat-msg.admin,
+  body.dark-mode .chat-msg.admin {
+    background: linear-gradient(135deg, rgba(42, 66, 128, 0.92), rgba(62, 48, 118, 0.9)) !important;
+    border-color: rgba(168, 198, 255, 0.42) !important;
+  }
+  html[data-theme="dark"] .song-item.fav,
+  body.dark-mode .song-item.fav {
+    background: rgba(54, 48, 108, 0.88) !important;
+    border-color: rgba(188, 174, 255, 0.35) !important;
+  }
+  html[data-theme="dark"] .report-btn,
+  body.dark-mode .report-btn {
+    background: rgba(42, 60, 102, 0.9) !important;
+    color: #e8f0ff !important;
+    border-color: rgba(168, 198, 255, 0.25) !important;
+  }
+  html[data-theme="dark"] .report-btn.danger,
+  body.dark-mode .report-btn.danger {
+    background: rgba(180, 48, 72, 0.9) !important;
+    color: #fff !important;
+  }
+  html[data-theme="dark"] .official-sns a.yt,
+  html[data-theme="dark"] .sns-btn.yt,
+  body.dark-mode .official-sns a.yt,
+  body.dark-mode .sns-btn.yt {
+    background: rgba(68, 26, 38, 0.9) !important;
+    border-color: rgba(255, 130, 150, 0.35) !important;
+    color: #ffdce3 !important;
+  }
+  html[data-theme="dark"] .stat-num,
+  body.dark-mode .stat-num {
+    color: #f4f8ff !important;
+  }
+  html[data-theme="dark"] .stat-lbl,
+  body.dark-mode .stat-lbl {
+    color: rgba(210, 224, 255, 0.78) !important;
+  }
+  /* Inline-styled admin/notice boxes inside JS */
+  html[data-theme="dark"] [style*="background:#fff"],
+  html[data-theme="dark"] [style*="background: #fff"],
+  html[data-theme="dark"] [style*="background:rgba(255,255,255"],
+  html[data-theme="dark"] [style*="background: rgba(255,255,255"],
+  html[data-theme="dark"] [style*="background:rgba(255, 255, 255"],
+  html[data-theme="dark"] [style*="background: rgba(255, 255, 255"],
+  body.dark-mode [style*="background:#fff"],
+  body.dark-mode [style*="background: #fff"],
+  body.dark-mode [style*="background:rgba(255,255,255"],
+  body.dark-mode [style*="background: rgba(255,255,255"],
+  body.dark-mode [style*="background:rgba(255, 255, 255"],
+  body.dark-mode [style*="background: rgba(255, 255, 255"] {
+    background: rgba(20, 30, 56, 0.88) !important;
+    border-color: rgba(168, 198, 255, 0.24) !important;
+    color: #e8f0ff !important;
+  }
+
 </style>
 </head>
 <body>
