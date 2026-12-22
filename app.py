@@ -15,6 +15,8 @@ app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or "rescene1234"
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
+app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE", "1") == "1"
+app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8MB 요청 크기 제한 (과부하 방어)
 
 DATA_DIR = os.environ.get("DATA_DIR") or BASE_DIR
 os.makedirs(DATA_DIR, exist_ok=True)
@@ -41,7 +43,11 @@ def save_visitor_cookie(resp):
             max_age=60 * 60 * 24 * 365,
             httponly=True,
             samesite="Lax",
+            secure=(request.is_secure or app.config.get("SESSION_COOKIE_SECURE", False)),
         )
+    resp.headers.setdefault("X-Content-Type-Options", "nosniff")
+    resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
+    resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
     return resp
 
 
@@ -300,7 +306,23 @@ def get_db():
         conn.execute("ALTER TABLE bug_reports ADD COLUMN status TEXT NOT NULL DEFAULT 'open'")
     if "acked" not in cols:
         conn.execute("ALTER TABLE bug_reports ADD COLUMN acked INTEGER NOT NULL DEFAULT 0")
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS login_attempts (
+            key TEXT PRIMARY KEY,
+            fail_count INTEGER NOT NULL DEFAULT 0,
+            locked_until INTEGER NOT NULL DEFAULT 0,
+            updated_at INTEGER NOT NULL
+        )
+        """
+    )
     return conn
+
+
+def _client_key() -> str:
+    fwd = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
+    ip = fwd or (request.remote_addr or "unknown")
+    return ip
 
 
 def is_owner() -> bool:
@@ -311,10 +333,36 @@ def is_owner() -> bool:
 def admin_login():
     body = request.get_json(silent=True) or {}
     pw = str(body.get("password") or "")
-    if pw and hmac.compare_digest(pw, ADMIN_PASSWORD):
-        session["is_admin"] = True
-        return jsonify(ok=True, is_owner=True, role="owner")
-    return jsonify(ok=False, error="비밀번호가 맞지 않아요."), 401
+    now = int(time.time())
+    key = _client_key()
+    with get_db() as conn:
+        row = conn.execute(
+            "SELECT fail_count, locked_until FROM login_attempts WHERE key = ?",
+            (key,),
+        ).fetchone()
+        if row and row["locked_until"] > now:
+            remain = max(1, row["locked_until"] - now)
+            return jsonify(ok=False, error=f"비밀번호를 여러 번 틀려 {remain}초 뒤 다시 시도해 주세요."), 429
+        if pw and hmac.compare_digest(pw, ADMIN_PASSWORD):
+            conn.execute("DELETE FROM login_attempts WHERE key = ?", (key,))
+            session["is_admin"] = True
+            return jsonify(ok=True, is_owner=True, role="owner")
+        fails = (row["fail_count"] if row else 0) + 1
+        locked_until = now + 600 if fails >= 5 else 0
+        conn.execute(
+            """
+            INSERT INTO login_attempts (key, fail_count, locked_until, updated_at)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(key) DO UPDATE SET
+              fail_count = excluded.fail_count,
+              locked_until = excluded.locked_until,
+              updated_at = excluded.updated_at
+            """,
+            (key, 0 if locked_until else fails, locked_until, now),
+        )
+        if locked_until:
+            return jsonify(ok=False, error="비밀번호를 5번 틀려 10분간 로그인이 잠겼어요."), 429
+    return jsonify(ok=False, error=f"비밀번호가 맞지 않아요. ({fails}/5)"), 401
 
 
 @app.post("/api/admin/logout")
