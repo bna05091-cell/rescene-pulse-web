@@ -1832,6 +1832,96 @@
   }
   .song-q-btn:active { transform: scale(0.92); }
 
+
+  .np-picker-backdrop {
+    position: fixed;
+    inset: 0;
+    z-index: 9999;
+    background: rgba(8, 12, 24, 0.45);
+    display: none;
+    align-items: flex-end;
+    justify-content: center;
+    padding: 16px;
+  }
+  .np-picker-backdrop.open { display: flex; }
+  .np-picker-sheet {
+    width: 100%;
+    max-width: 380px;
+    border-radius: 22px;
+    padding: 16px;
+    background: linear-gradient(145deg, rgba(255,255,255,0.18), rgba(22,30,54,0.88));
+    backdrop-filter: blur(14px) saturate(160%);
+    -webkit-backdrop-filter: blur(14px) saturate(160%);
+    border: 1px solid rgba(255,255,255,0.28);
+    box-shadow: 0 18px 42px rgba(0,0,0,0.45);
+    color: #fff;
+  }
+  .np-picker-title {
+    font-size: 14px;
+    font-weight: 800;
+    margin: 0 0 12px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+  }
+  .np-picker-close {
+    border: 0;
+    background: rgba(255,255,255,0.16);
+    color: #fff;
+    border-radius: 999px;
+    width: 28px;
+    height: 28px;
+    font-size: 14px;
+    cursor: pointer;
+  }
+  .np-picker-grid {
+    display: grid;
+    grid-template-columns: repeat(3, 1fr);
+    gap: 8px;
+  }
+  .np-picker-opt {
+    border: 1px solid rgba(255,255,255,0.22);
+    background: rgba(255,255,255,0.1);
+    color: #fff;
+    border-radius: 12px;
+    padding: 10px 6px;
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+    text-align: center;
+  }
+  .np-picker-opt.active {
+    background: #fff;
+    color: #102a5c;
+    border-color: #fff;
+  }
+  .np-picker-custom {
+    display: flex;
+    gap: 8px;
+    margin-top: 10px;
+  }
+  .np-picker-custom input {
+    flex: 1;
+    min-width: 0;
+    border: 1px solid rgba(255,255,255,0.26);
+    background: rgba(255,255,255,0.12);
+    color: #fff;
+    border-radius: 12px;
+    padding: 9px 12px;
+    font-size: 13px;
+  }
+  .np-picker-custom input::placeholder { color: rgba(255,255,255,0.58); }
+  .np-picker-custom button {
+    border: 0;
+    background: #fff;
+    color: #102a5c;
+    border-radius: 12px;
+    padding: 0 14px;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+
 </style>
 </head>
 <body>
@@ -4365,49 +4455,97 @@
     });
   }
 
-  // ===== 4. Playback Speed (0.8x / 1x / 1.25x) =====
-  const speeds = [1, 1.25, 0.8];
-  let speedIdx = 0;
+  // ===== Shared Picker Sheet for Speed & Sleep Timer =====
+  const pickerBackdrop = document.createElement("div");
+  pickerBackdrop.className = "np-picker-backdrop";
+  pickerBackdrop.innerHTML = `<div class="np-picker-sheet"><div class="np-picker-title"><span id="np-picker-h"></span><button type="button" class="np-picker-close" id="np-picker-x">×</button></div><div class="np-picker-grid" id="np-picker-grid"></div><div id="np-picker-extra"></div></div>`;
+  document.body.appendChild(pickerBackdrop);
+  const closePicker = () => pickerBackdrop.classList.remove("open");
+  pickerBackdrop.addEventListener("click", (e) => { if (e.target === pickerBackdrop) closePicker(); });
+  pickerBackdrop.querySelector("#np-picker-x").addEventListener("click", closePicker);
+
+  // ===== 4. Playback Speed Picker (0.5x / 0.75x / 1x / 1.25x / 1.5x / 2x) =====
+  const speedChoices = [0.5, 0.75, 1, 1.25, 1.5, 2];
+  let currentSpeed = 1;
   const speedBtn = document.getElementById("np-speed-btn");
   function applySpeed() {
-    const r = speeds[speedIdx];
-    document.querySelectorAll("audio").forEach((a) => { try { a.playbackRate = r; } catch {} });
+    document.querySelectorAll("audio").forEach((a) => { try { a.playbackRate = currentSpeed; } catch {} });
     if (speedBtn) {
-      speedBtn.textContent = `${r}x`;
-      speedBtn.classList.toggle("active", r !== 1);
+      speedBtn.textContent = `${currentSpeed}x`;
+      speedBtn.classList.toggle("active", currentSpeed !== 1);
     }
   }
   speedBtn?.addEventListener("click", () => {
-    speedIdx = (speedIdx + 1) % speeds.length;
-    applySpeed();
+    pickerBackdrop.querySelector("#np-picker-h").textContent = "⚡ 재생 속도 선택";
+    const grid = pickerBackdrop.querySelector("#np-picker-grid");
+    const extra = pickerBackdrop.querySelector("#np-picker-extra");
+    grid.innerHTML = ""; extra.innerHTML = "";
+    speedChoices.forEach((spd) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "np-picker-opt" + (currentSpeed === spd ? " active" : "");
+      b.textContent = spd === 1 ? "1x (기본)" : `${spd}x`;
+      b.addEventListener("click", () => { currentSpeed = spd; applySpeed(); closePicker(); });
+      grid.appendChild(b);
+    });
+    pickerBackdrop.classList.add("open");
   });
 
-  // ===== 1. Sleep Timer (Off / Track End / 5m / 15m / 30m) =====
-  const timerModes = [
-    { label: "⏱ 타이머", mins: 0, onEnd: false },
-    { label: "⏱ 곡 끝", mins: 0, onEnd: true },
-    { label: "⏱ 5분", mins: 5, onEnd: false },
-    { label: "⏱ 15분", mins: 15, onEnd: false },
-    { label: "⏱ 30분", mins: 30, onEnd: false },
+  // ===== 1. Sleep Timer Picker (Off / End / 5 / 10 / 15 / 30 / 60 / Custom) =====
+  const timerChoices = [
+    { label: "끄기", mins: 0, onEnd: false },
+    { label: "이 곡 끝", mins: 0, onEnd: true },
+    { label: "5분", mins: 5, onEnd: false },
+    { label: "10분", mins: 10, onEnd: false },
+    { label: "15분", mins: 15, onEnd: false },
+    { label: "30분", mins: 30, onEnd: false },
+    { label: "60분", mins: 60, onEnd: false },
   ];
-  let timerIdx = 0;
+  let activeTimerLabel = "끄기";
   let timerHandle = null;
   let stopAfterEnd = false;
   const timerBtn = document.getElementById("np-timer-btn");
-  timerBtn?.addEventListener("click", () => {
+  function setTimerChoice(label, mins, onEnd) {
     if (timerHandle) { clearTimeout(timerHandle); timerHandle = null; }
-    timerIdx = (timerIdx + 1) % timerModes.length;
-    const m = timerModes[timerIdx];
-    stopAfterEnd = m.onEnd;
-    timerBtn.textContent = m.label;
-    timerBtn.classList.toggle("active", timerIdx !== 0);
-    if (m.mins > 0) {
+    activeTimerLabel = label;
+    stopAfterEnd = Boolean(onEnd);
+    if (timerBtn) {
+      timerBtn.textContent = (mins === 0 && !onEnd) ? "⏱ 타이머" : `⏱ ${label}`;
+      timerBtn.classList.toggle("active", mins > 0 || Boolean(onEnd));
+    }
+    if (mins > 0) {
       timerHandle = setTimeout(() => {
         document.querySelectorAll("audio").forEach((a) => a.pause());
-        timerIdx = 0; stopAfterEnd = false;
-        timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active");
-      }, m.mins * 60 * 1000);
+        activeTimerLabel = "끄기"; stopAfterEnd = false;
+        if (timerBtn) { timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active"); }
+      }, mins * 60 * 1000);
     }
+  }
+  timerBtn?.addEventListener("click", () => {
+    pickerBackdrop.querySelector("#np-picker-h").textContent = "⏱ 취침 타이머 선택";
+    const grid = pickerBackdrop.querySelector("#np-picker-grid");
+    const extra = pickerBackdrop.querySelector("#np-picker-extra");
+    grid.innerHTML = ""; extra.innerHTML = "";
+    timerChoices.forEach((tc) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "np-picker-opt" + (activeTimerLabel === tc.label ? " active" : "");
+      b.textContent = tc.label;
+      b.addEventListener("click", () => { setTimerChoice(tc.label, tc.mins, tc.onEnd); closePicker(); });
+      grid.appendChild(b);
+    });
+    const custom = document.createElement("div");
+    custom.className = "np-picker-custom";
+    custom.innerHTML = `<input type="number" min="1" max="240" inputmode="numeric" placeholder="직접 입력 (분)" /><button type="button">설정</button>`;
+    custom.querySelector("button").addEventListener("click", () => {
+      const val = parseInt(custom.querySelector("input").value, 10);
+      if (!val || val < 1) return;
+      const mins = Math.min(240, val);
+      setTimerChoice(`${mins}분`, mins, false);
+      closePicker();
+    });
+    extra.appendChild(custom);
+    pickerBackdrop.classList.add("open");
   });
 
   // Track current playing title for playlist add
@@ -4422,7 +4560,7 @@
     tr.audio.addEventListener("ended", () => {
       if (stopAfterEnd) {
         stopAfterEnd = false;
-        timerIdx = 0;
+        activeTimerLabel = "끄기";
         if (timerBtn) { timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active"); }
         setTimeout(() => document.querySelectorAll("audio").forEach((a) => a.pause()), 40);
       }
