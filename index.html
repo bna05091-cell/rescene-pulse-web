@@ -865,8 +865,7 @@
       </div>
 
       <div class="hero-actions">
-        <a class="btn btn-primary" href="prompt:리센느 최신 소식이랑 일정 업데이트해서 PULSE 아카이브 달력에 채워 줘.">최신 일정 업데이트</a>
-        <a class="btn" href="prompt:리센느 2027년 2월 첫 단독 콘서트 예매 공지 떴는지 확인해 줘.">콘서트 공지 체크</a>
+        <button class="btn btn-primary" type="button" onclick="const t=document.querySelector('[data-tab=\'calendar\']'); if(t) t.click(); const p=document.getElementById('panel-calendar'); if(p) p.scrollIntoView({behavior:'smooth', block:'start'});">리센느 일정 확인하러 가기</button>
       </div>
     </div>
   </section>
