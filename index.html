@@ -1274,6 +1274,302 @@
     flex-shrink: 0;
   }
 
+
+  /* ===== Fullscreen Apple Music-Style Now Playing Sheet ===== */
+  .lg-player { cursor: pointer; }
+  .np-overlay {
+    display: none;
+    position: fixed;
+    inset: 0;
+    z-index: 1500;
+    background: linear-gradient(175deg, #102a5c 0%, #0b1c40 48%, #061028 100%);
+    color: #fff;
+    flex-direction: column;
+    padding: calc(14px + env(safe-area-inset-top)) 22px calc(24px + env(safe-area-inset-bottom));
+    overflow: hidden;
+    animation: npSlideUp 0.38s cubic-bezier(0.22, 1, 0.36, 1) both;
+  }
+  .np-overlay.open { display: flex; }
+  @keyframes npSlideUp {
+    0% { transform: translateY(100%); opacity: 0.6; }
+    100% { transform: translateY(0); opacity: 1; }
+  }
+  .np-glow {
+    position: absolute;
+    inset: -20%;
+    pointer-events: none;
+    background:
+      radial-gradient(circle at 30% 22%, rgba(92, 168, 255, 0.32) 0%, transparent 45%),
+      radial-gradient(circle at 75% 72%, rgba(162, 114, 255, 0.25) 0%, transparent 48%);
+    filter: blur(18px);
+    z-index: 0;
+  }
+  .np-inner {
+    position: relative;
+    z-index: 1;
+    width: min(460px, 100%);
+    margin: 0 auto;
+    height: 100%;
+    display: flex;
+    flex-direction: column;
+  }
+  .np-grab {
+    width: 44px;
+    height: 5px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.34);
+    border: 0;
+    margin: 0 auto 14px;
+    cursor: pointer;
+    flex-shrink: 0;
+  }
+  .np-top-mini {
+    display: none;
+    align-items: center;
+    gap: 12px;
+    margin-bottom: 14px;
+    flex-shrink: 0;
+  }
+  .np-overlay.mode-queue .np-top-mini,
+  .np-overlay.mode-info .np-top-mini { display: flex; }
+  .np-top-mini img {
+    width: 48px;
+    height: 48px;
+    border-radius: 12px;
+    object-fit: cover;
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
+  }
+  .np-top-mini-meta { min-width: 0; flex: 1; }
+  .np-top-mini-meta strong { display: block; font-size: 15px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-top-mini-meta span { font-size: 12.5px; color: rgba(255, 255, 255, 0.72); }
+
+  .np-round-btn {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 16px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    cursor: pointer;
+    flex-shrink: 0;
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+  .np-round-btn:active { transform: scale(0.9); }
+  .np-round-btn.active { background: rgba(255, 255, 255, 0.92); color: #102a5c; }
+
+  .np-stage {
+    flex: 1;
+    min-height: 0;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+  }
+  .np-view { display: none; flex: 1; min-height: 0; flex-direction: column; }
+  .np-overlay.mode-cover .np-view-cover { display: flex; justify-content: center; }
+  .np-overlay.mode-queue .np-view-queue { display: flex; }
+  .np-overlay.mode-info .np-view-info { display: flex; justify-content: center; }
+
+  .np-cover-wrap {
+    width: min(320px, 78vw);
+    aspect-ratio: 1 / 1;
+    margin: auto auto 22px;
+    border-radius: 22px;
+    overflow: hidden;
+    box-shadow: 0 26px 60px rgba(0, 0, 0, 0.5);
+    transition: transform 0.38s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .np-overlay.playing .np-cover-wrap { transform: scale(1.03); }
+  .np-cover-wrap img { width: 100%; height: 100%; object-fit: cover; display: block; }
+
+  .np-cover-meta {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 12px;
+  }
+  .np-cover-meta-text { min-width: 0; flex: 1; }
+  .np-cover-title {
+    font-size: 22px;
+    font-weight: 800;
+    letter-spacing: -0.02em;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+  .np-cover-sub {
+    font-size: 14px;
+    color: rgba(255, 255, 255, 0.72);
+    margin-top: 2px;
+    white-space: nowrap;
+    overflow: hidden;
+    text-overflow: ellipsis;
+  }
+
+  /* Queue View */
+  .np-queue-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    margin-bottom: 12px;
+    flex-shrink: 0;
+  }
+  .np-queue-head h3 { margin: 0; font-size: 20px; font-weight: 800; }
+  .np-queue-toggles { display: flex; gap: 8px; }
+  .np-queue-scroll {
+    flex: 1;
+    overflow-y: auto;
+    padding-right: 4px;
+    scrollbar-width: none;
+  }
+  .np-queue-scroll::-webkit-scrollbar { display: none; }
+  .np-queue-label {
+    font-size: 13px;
+    font-weight: 800;
+    color: rgba(255, 255, 255, 0.72);
+    margin: 12px 0 8px;
+  }
+  .np-q-row {
+    width: 100%;
+    border: 0;
+    background: transparent;
+    color: #fff;
+    padding: 8px 6px;
+    border-radius: 14px;
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    text-align: left;
+    cursor: pointer;
+    transition: background 0.18s ease;
+  }
+  .np-q-row:active, .np-q-row:hover { background: rgba(255, 255, 255, 0.1); }
+  .np-q-row img { width: 44px; height: 44px; border-radius: 10px; object-fit: cover; flex-shrink: 0; }
+  .np-q-row-txt { min-width: 0; flex: 1; }
+  .np-q-row-txt strong { display: block; font-size: 14px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-q-row-txt small { display: block; font-size: 11.5px; color: rgba(255, 255, 255, 0.65); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .np-q-row.now strong { color: #ff6e96; }
+
+  /* Info View */
+  .np-info-card {
+    background: rgba(255, 255, 255, 0.1);
+    backdrop-filter: blur(20px);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    border-radius: 24px;
+    padding: 22px 20px;
+    text-align: left;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+  }
+  .np-info-card h3 { margin: 0; font-size: 20px; }
+  .np-info-card p { margin: 0; font-size: 14px; line-height: 1.6; color: rgba(255, 255, 255, 0.84); }
+  .np-info-links { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 6px; }
+  .np-info-links a {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 16px;
+    border-radius: 999px;
+    text-decoration: none;
+    font-size: 13px;
+    font-weight: 700;
+    color: #fff;
+    background: rgba(255, 255, 255, 0.18);
+    border: 1px solid rgba(255, 255, 255, 0.28);
+  }
+
+  /* Controls */
+  .np-controls { flex-shrink: 0; padding-top: 10px; }
+  .np-slider {
+    -webkit-appearance: none;
+    appearance: none;
+    width: 100%;
+    height: 6px;
+    border-radius: 99px;
+    background: rgba(255, 255, 255, 0.26);
+    outline: none;
+    cursor: pointer;
+  }
+  .np-slider::-webkit-slider-thumb {
+    -webkit-appearance: none;
+    width: 14px;
+    height: 14px;
+    border-radius: 50%;
+    background: #fff;
+    box-shadow: 0 2px 8px rgba(0, 0, 0, 0.35);
+  }
+  .np-times {
+    display: flex;
+    justify-content: space-between;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.7);
+    margin: 6px 0 14px;
+    font-variant-numeric: tabular-nums;
+  }
+  .np-transport {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 34px;
+    margin-bottom: 18px;
+  }
+  .np-t-btn {
+    border: 0;
+    background: transparent;
+    color: #fff;
+    font-size: 32px;
+    line-height: 1;
+    cursor: pointer;
+    transition: transform 0.16s ease;
+  }
+  .np-t-btn:active { transform: scale(0.84); }
+  .np-t-btn.play { font-size: 46px; }
+  .np-vol-row {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    margin-bottom: 16px;
+    color: rgba(255, 255, 255, 0.72);
+    font-size: 13px;
+  }
+  .np-bottom-row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+  }
+  .np-mode-btn {
+    width: 46px;
+    height: 46px;
+    border-radius: 50%;
+    border: 0;
+    background: rgba(255, 255, 255, 0.14);
+    color: #fff;
+    font-size: 18px;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    transition: transform 0.18s ease, background 0.18s ease;
+  }
+  .np-mode-btn.active { background: rgba(255, 255, 255, 0.92); color: #102a5c; }
+  .np-mode-btn:active { transform: scale(0.9); }
+  .np-close-pill {
+    flex: 1;
+    height: 46px;
+    border-radius: 999px;
+    border: 0;
+    background: rgba(255, 255, 255, 0.14);
+    color: rgba(255, 255, 255, 0.92);
+    font-size: 13px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
 </style>
 </head>
 <body>
@@ -3272,6 +3568,302 @@
     }
   }
   searchInput?.addEventListener("input", (e) => renderSearch(e.target.value));
+})();
+</script>
+
+
+<!-- ===== Fullscreen Now Playing Sheet ===== -->
+<div class="np-overlay mode-cover" id="np-overlay" role="dialog" aria-modal="true" aria-label="지금 재생 중">
+  <div class="np-glow"></div>
+  <div class="np-inner">
+    <button class="np-grab" id="np-grab-close" type="button" aria-label="플레이어 닫기"></button>
+
+    <div class="np-top-mini">
+      <img id="np-mini-art" src="hero-bg.jpg" alt="앨범 아트" />
+      <div class="np-top-mini-meta">
+        <strong id="np-mini-title">With</strong>
+        <span id="np-mini-sub">RESCENE</span>
+      </div>
+      <button class="np-round-btn" id="np-fav-mini" type="button" aria-label="즐겨찾기">☆</button>
+    </div>
+
+    <div class="np-stage">
+      <!-- Cover View -->
+      <div class="np-view np-view-cover">
+        <div class="np-cover-wrap"><img id="np-cover-art" src="hero-bg.jpg" alt="앨범 아트" /></div>
+        <div class="np-cover-meta">
+          <div class="np-cover-meta-text">
+            <div class="np-cover-title" id="np-cover-title">With</div>
+            <div class="np-cover-sub" id="np-cover-sub">RESCENE</div>
+          </div>
+          <button class="np-round-btn" id="np-fav-btn" type="button" aria-label="즐겨찾기">☆</button>
+        </div>
+      </div>
+
+      <!-- Queue View -->
+      <div class="np-view np-view-queue">
+        <div class="np-queue-head">
+          <h3>Queue</h3>
+          <div class="np-queue-toggles">
+            <button class="np-round-btn" id="np-shuffle-btn" type="button" aria-label="셔플">🔀</button>
+            <button class="np-round-btn" id="np-repeat-btn" type="button" aria-label="반복">🔁</button>
+          </div>
+        </div>
+        <div class="np-queue-scroll" id="np-queue-scroll"></div>
+      </div>
+
+      <!-- Info View -->
+      <div class="np-view np-view-info">
+        <div class="np-info-card">
+          <h3 id="np-info-title">With</h3>
+          <p id="np-info-sub">RESCENE</p>
+          <p style="font-size:12.5px;color:rgba(255,255,255,0.66);">※ 저작권 보호를 위해 가사 원문 대신 공식 곡 정보와 끝까지 듣기 링크를 제공해요. 미리듣기(30초)가 끝나면 다음 곡으로 자동 넘어가요.</p>
+          <div class="np-info-links" id="np-info-links"></div>
+        </div>
+      </div>
+    </div>
+
+    <div class="np-controls">
+      <input class="np-slider" id="np-seek" type="range" min="0" max="100" value="0" aria-label="재생 위치" />
+      <div class="np-times">
+        <span id="np-cur-time">0:00</span>
+        <span id="np-rem-time">-0:00</span>
+      </div>
+      <div class="np-transport">
+        <button class="np-t-btn" id="np-prev-btn" type="button" aria-label="이전 곡">⏮</button>
+        <button class="np-t-btn play" id="np-play-btn" type="button" aria-label="재생 또는 일시정지">▶</button>
+        <button class="np-t-btn" id="np-next-btn" type="button" aria-label="다음 곡">⏭</button>
+      </div>
+      <div class="np-vol-row">
+        <span>🔈</span>
+        <input class="np-slider" id="np-vol" type="range" min="0" max="1" step="0.02" value="0.7" aria-label="볼륨" />
+        <span>🔊</span>
+      </div>
+      <div class="np-bottom-row">
+        <button class="np-mode-btn" id="np-mode-info" type="button" aria-label="곡 정보">ℹ</button>
+        <button class="np-close-pill" id="np-close-btn" type="button">플레이어 닫기</button>
+        <button class="np-mode-btn" id="np-mode-queue" type="button" aria-label="재생목록">☰</button>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script>
+(() => {
+  const np = document.getElementById("np-overlay");
+  const dock = document.getElementById("lg-player");
+  if (!np || !dock) return;
+
+  const npCoverArt = document.getElementById("np-cover-art");
+  const npMiniArt = document.getElementById("np-mini-art");
+  const npCoverTitle = document.getElementById("np-cover-title");
+  const npCoverSub = document.getElementById("np-cover-sub");
+  const npMiniTitle = document.getElementById("np-mini-title");
+  const npMiniSub = document.getElementById("np-mini-sub");
+  const npInfoTitle = document.getElementById("np-info-title");
+  const npInfoSub = document.getElementById("np-info-sub");
+  const npInfoLinks = document.getElementById("np-info-links");
+  const npFavBtn = document.getElementById("np-fav-btn");
+  const npFavMini = document.getElementById("np-fav-mini");
+  const npQueueScroll = document.getElementById("np-queue-scroll");
+  const npSeek = document.getElementById("np-seek");
+  const npCurTime = document.getElementById("np-cur-time");
+  const npRemTime = document.getElementById("np-rem-time");
+  const npPlayBtn = document.getElementById("np-play-btn");
+  const npPrevBtn = document.getElementById("np-prev-btn");
+  const npNextBtn = document.getElementById("np-next-btn");
+  const npVol = document.getElementById("np-vol");
+  const npShuffleBtn = document.getElementById("np-shuffle-btn");
+  const npRepeatBtn = document.getElementById("np-repeat-btn");
+  const npModeInfo = document.getElementById("np-mode-info");
+  const npModeQueue = document.getElementById("np-mode-queue");
+
+  const items = [];
+  document.querySelectorAll("#panel-tracks .song-item").forEach((el) => {
+    const audio = el.querySelector("audio");
+    if (!audio) return;
+    const links = Array.from(el.querySelectorAll("a[href]")).map((a) => ({ label: a.textContent.trim(), href: a.href }));
+    items.push({
+      title: (el.querySelector(".song-title")?.textContent || "").trim(),
+      sub: (el.querySelector(".song-sub")?.textContent || "RESCENE").trim(),
+      audio,
+      art: "hero-bg.jpg",
+      links
+    });
+  });
+  const bgmEl = document.getElementById("bgm-audio");
+  if (bgmEl) {
+    items.push({ title: "Angelic Pulse BGM", sub: "RESCENE · PULSE 테마음악", audio: bgmEl, art: "minami.jpg", links: [] });
+  }
+
+  let curIdx = 0;
+  let shuffleOn = false;
+  let repeatOne = false;
+  let mode = "cover";
+  const favSet = new Set(JSON.parse(localStorage.getItem("np_favs") || "[]"));
+
+  function fmt(sec) {
+    if (!isFinite(sec) || sec < 0) return "0:00";
+    const m = Math.floor(sec / 60);
+    const s = Math.floor(sec % 60);
+    return `${m}:${String(s).padStart(2, "0")}`;
+  }
+
+  function setMode(m) {
+    mode = mode === m ? "cover" : m;
+    np.classList.remove("mode-cover", "mode-queue", "mode-info");
+    np.classList.add(`mode-${mode}`);
+    npModeInfo.classList.toggle("active", mode === "info");
+    npModeQueue.classList.toggle("active", mode === "queue");
+    if (mode === "queue") renderQueue();
+  }
+
+  function syncFavUi() {
+    const cur = items[curIdx];
+    const on = cur && favSet.has(cur.title);
+    npFavBtn.textContent = on ? "★" : "☆";
+    npFavMini.textContent = on ? "★" : "☆";
+    npFavBtn.classList.toggle("active", Boolean(on));
+    npFavMini.classList.toggle("active", Boolean(on));
+  }
+
+  function toggleFav() {
+    const cur = items[curIdx];
+    if (!cur) return;
+    if (favSet.has(cur.title)) favSet.delete(cur.title);
+    else favSet.add(cur.title);
+    localStorage.setItem("np_favs", JSON.stringify(Array.from(favSet)));
+    syncFavUi();
+  }
+
+  function renderInfo() {
+    const cur = items[curIdx];
+    if (!cur) return;
+    npInfoTitle.textContent = cur.title;
+    npInfoSub.textContent = cur.sub;
+    npInfoLinks.innerHTML = "";
+    cur.links.forEach((l) => {
+      const a = document.createElement("a");
+      a.href = l.href;
+      a.target = "_blank";
+      a.rel = "noopener";
+      a.textContent = l.label;
+      npInfoLinks.appendChild(a);
+    });
+  }
+
+  function renderQueue() {
+    npQueueScroll.innerHTML = "";
+    const cur = items[curIdx];
+    if (!cur) return;
+    const lblNow = document.createElement("div");
+    lblNow.className = "np-queue-label";
+    lblNow.textContent = "Now playing";
+    npQueueScroll.appendChild(lblNow);
+
+    const makeRow = (item, idx, isNow) => {
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = "np-q-row" + (isNow ? " now" : "");
+      b.innerHTML = `<img src="${item.art}" alt="" /><div class="np-q-row-txt"><strong></strong><small></small></div><span>${isNow ? "🔊" : "≡"}</span>`;
+      b.querySelector("strong").textContent = item.title;
+      b.querySelector("small").textContent = item.sub;
+      b.addEventListener("click", () => playIdx(idx));
+      return b;
+    };
+    npQueueScroll.appendChild(makeRow(cur, curIdx, true));
+
+    const lblNext = document.createElement("div");
+    lblNext.className = "np-queue-label";
+    lblNext.textContent = "Next up";
+    npQueueScroll.appendChild(lblNext);
+    for (let k = 1; k < items.length; k++) {
+      const idx = (curIdx + k) % items.length;
+      npQueueScroll.appendChild(makeRow(items[idx], idx, false));
+    }
+  }
+
+  function syncUi(playing) {
+    const cur = items[curIdx];
+    if (!cur) return;
+    npCoverArt.src = cur.art;
+    npMiniArt.src = cur.art;
+    npCoverTitle.textContent = cur.title;
+    npCoverSub.textContent = cur.sub;
+    npMiniTitle.textContent = cur.title;
+    npMiniSub.textContent = cur.sub;
+    np.classList.toggle("playing", Boolean(playing));
+    npPlayBtn.textContent = playing ? "❚❚" : "▶";
+    syncFavUi();
+    renderInfo();
+    if (mode === "queue") renderQueue();
+  }
+
+  function playIdx(idx) {
+    if (!items.length) return;
+    curIdx = ((idx % items.length) + items.length) % items.length;
+    const t = items[curIdx];
+    document.querySelectorAll("audio").forEach((a) => { if (a !== t.audio) a.pause(); });
+    t.audio.volume = Number(npVol.value || 0.7);
+    t.audio.play().then(() => syncUi(true)).catch(() => syncUi(false));
+  }
+
+  items.forEach((it, idx) => {
+    it.audio.addEventListener("play", () => { curIdx = idx; syncUi(true); });
+    it.audio.addEventListener("pause", () => { if (curIdx === idx) syncUi(false); });
+    it.audio.addEventListener("timeupdate", () => {
+      if (curIdx !== idx) return;
+      const d = it.audio.duration || 0;
+      const c = it.audio.currentTime || 0;
+      npSeek.value = d ? Math.round((c / d) * 100) : 0;
+      npCurTime.textContent = fmt(c);
+      npRemTime.textContent = `-${fmt(Math.max(0, d - c))}`;
+    });
+    it.audio.addEventListener("ended", () => {
+      if (curIdx !== idx) return;
+      if (repeatOne) playIdx(idx);
+      else if (shuffleOn) playIdx(Math.floor(Math.random() * items.length));
+      else playIdx(idx + 1);
+    });
+  });
+
+  // Open fullscreen player when clicking the dock bar (excluding play/next buttons)
+  dock.addEventListener("click", (e) => {
+    if (e.target.closest("button")) return;
+    syncUi(!items[curIdx]?.audio?.paused);
+    np.classList.add("open");
+  });
+  document.getElementById("np-grab-close").addEventListener("click", () => np.classList.remove("open"));
+  document.getElementById("np-close-btn").addEventListener("click", () => np.classList.remove("open"));
+  npPlayBtn.addEventListener("click", () => {
+    const cur = items[curIdx];
+    if (!cur) return;
+    if (cur.audio.paused) playIdx(curIdx);
+    else { cur.audio.pause(); syncUi(false); }
+  });
+  npPrevBtn.addEventListener("click", () => playIdx(curIdx - 1));
+  npNextBtn.addEventListener("click", () => {
+    if (shuffleOn) playIdx(Math.floor(Math.random() * items.length));
+    else playIdx(curIdx + 1);
+  });
+  npSeek.addEventListener("input", () => {
+    const cur = items[curIdx];
+    if (cur && cur.audio.duration) {
+      cur.audio.currentTime = (Number(npSeek.value) / 100) * cur.audio.duration;
+    }
+  });
+  npVol.addEventListener("input", () => {
+    const v = Number(npVol.value);
+    items.forEach((it) => { it.audio.volume = v; });
+  });
+  npFavBtn.addEventListener("click", toggleFav);
+  npFavMini.addEventListener("click", toggleFav);
+  npShuffleBtn.addEventListener("click", () => { shuffleOn = !shuffleOn; npShuffleBtn.classList.toggle("active", shuffleOn); });
+  npRepeatBtn.addEventListener("click", () => { repeatOne = !repeatOne; npRepeatBtn.classList.toggle("active", repeatOne); });
+  npModeInfo.addEventListener("click", () => setMode("info"));
+  npModeQueue.addEventListener("click", () => setMode("queue"));
+
+  syncUi(false);
 })();
 </script>
 
