@@ -2823,7 +2823,7 @@
     font-weight: 800;
     box-shadow: 0 10px 28px rgba(255, 111, 177, 0.45);
     white-space: nowrap;
-    animation: rpBdayBanner 3.1s ease forwards;
+    animation: rpBdayBanner 4.6s ease forwards;
   }
 
   /* Reaction "who reacted" popup */
@@ -6408,8 +6408,8 @@
       p.style.left = `${(Math.random() * 100).toFixed(1)}%`;
       p.style.setProperty("--drift", `${(Math.random() * 140 - 70).toFixed(0)}px`);
       p.style.setProperty("--rot", `${(Math.random() * 900 - 450).toFixed(0)}deg`);
-      p.style.setProperty("--dur", `${(2.0 + Math.random() * 1.4).toFixed(2)}s`);
-      p.style.setProperty("--delay", `${(Math.random() * 0.45).toFixed(2)}s`);
+      p.style.setProperty("--dur", `${(3.6 + Math.random() * 1.8).toFixed(2)}s`);
+      p.style.setProperty("--delay", `${(Math.random() * 0.9).toFixed(2)}s`);
       layer.appendChild(p);
     }
     const banner = document.createElement("div");
@@ -6417,7 +6417,7 @@
     banner.textContent = label || "🎉 생일 축하해요!! 🎂";
     document.body.appendChild(layer);
     document.body.appendChild(banner);
-    setTimeout(() => { layer.remove(); banner.remove(); }, 4100);
+    setTimeout(() => { layer.remove(); banner.remove(); }, 6500);
   };
 })();
 </script>
