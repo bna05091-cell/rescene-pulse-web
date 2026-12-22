@@ -4255,11 +4255,13 @@
     });
   }
 
-  chatForm.addEventListener("submit", async (e) => {
+  if (chatForm) {
+    chatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
       const nick = (chatNick.value || "리마인").trim();
-      const text = (chatInput.value || "").trim();
-      if (!text) return;
+      const rawText = (chatInput.value || "").trim();
+      const text = replyTarget ? `[↩${replyTarget.nick}|${replyTarget.snippet}]\n${rawText}` : rawText;
+      if (!rawText) return;
       if (isBlockedText(nick) || isBlockedText(text)) {
         chatWarn.textContent = "비속어·성적 표현·신음·혐오·패드립이 포함되어 등록할 수 없어요.";
         chatWarn.classList.add("show");
