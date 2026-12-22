@@ -6,6 +6,7 @@ import hmac
 import secrets
 import sqlite3
 import time
+import unicodedata
 from flask import Flask, Response, g, jsonify, request, send_from_directory, session
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -129,23 +130,73 @@ def to_choseong(s: str) -> str:
     return "".join(out)
 
 
+def normalize_for_filter(raw: str) -> str:
+    # 한글 호환 자모(ㄱ-ㅎ, ㅏ-ㅣ)는 NFKC 시 첫가끝(U+11xx)으로 바뀌므로 보존하고,
+    # 영문/숫자/전각 기호만 NFKC 정규화
+    out = []
+    for ch in (raw or ""):
+        code = ord(ch)
+        if 0x3131 <= code <= 0x318E or 0xAC00 <= code <= 0xD7A3:
+            out.append(ch)
+        else:
+            out.append(unicodedata.normalize("NFKC", ch))
+    s = "".join(out)
+    # 제로폭/보이지 않는 제어문자 제거 (시​발 등 우회 차단)
+    s = re.sub(r"[\u200b-\u200f\u202a-\u202e\u2060-\u206f\ufeff\u00ad]", "", s)
+    return s
+
+
 def is_blocked_text(raw: str) -> bool:
-    s = raw or ""
-    clean = re.sub(r"[\s.,\-_!?~*^/\\0-9]+", "", s.lower())
-    if any(w.lower() in clean for w in BLOCKED_WORDS):
+    s = normalize_for_filter(raw)
+    low = s.lower()
+    # 숫자/특수기호 우회 영문 욕설 정규화 (sh1t, f*ck, b!tch, a$$hole 등)
+    leet = (
+        low.replace("@", "a")
+           .replace("$", "s")
+           .replace("!", "i")
+           .replace("1", "i")
+           .replace("0", "o")
+           .replace("3", "e")
+           .replace("*", "")
+    )
+    clean = re.sub(r"[\s.,\-_!?~*^/\\0-9·ㆍ•'`\"()\[\]{}<>|]+", "", low)
+    clean_leet = re.sub(r"[^a-z]+", "", leet)
+    clean_dedup = re.sub(r"(.)\1{2,}", r"\1", clean)
+    if any(w.lower() in clean or w.lower() in clean_dedup for w in BLOCKED_WORDS):
+        return True
+    eng_blocked = ("fuck", "shit", "bitch", "asshole", "bastard", "dick", "pussy", "fck", "stfu")
+    if any(ew in clean_leet for ew in eng_blocked):
+        return True
+    # 영문 f*ck / s*it / c*ck 등 별표 마스킹 형태
+    if re.search(r"f[^a-z]{0,2}[u*][^a-z]{0,2}c[^a-z]{0,2}k|s[^a-z]{0,2}h[^a-z]{0,2}[i1*][^a-z]{0,2}t", low):
         return True
     cho = to_choseong(clean)
-    if any(p in cho for p in BLOCKED_CHOSEONG_LONG):
+    has_jamo = bool(re.search(r"[ㄱ-ㅎㅏ-ㅣ]", clean))
+    # 3글자 초성 중 일상어 오탐 가능 패턴(ㄴㄹㄱ 등)은 실제 초성 자모가 섞였을 때만 검사
+    jamo_only_long = {"ㄴㄹㄱ"}
+    if any(p in cho for p in BLOCKED_CHOSEONG_LONG if p not in jamo_only_long):
+        return True
+    if has_jamo and any(p in cho for p in jamo_only_long):
         return True
     # 2글자 초성 욕설은 실제로 초성 자모(ㄱ-ㅎ)가 섞여 있을 때만 검사 ('서비스' 오탐 방지)
-    if re.search(r"[ㄱ-ㅎ]", clean) and any(p in cho for p in BLOCKED_CHOSEONG_RAW):
+    if has_jamo and any(p in cho for p in BLOCKED_CHOSEONG_RAW):
         return True
-    compact = re.sub(r"\s+", "", s)
+    # 단독 ㅇㅂ, ㅗㅜㅑ 등 차단
+    if re.search(r"(^|[^가-힣ㄱ-ㅎ])(ㅇㅂ|ㅇㅎ|ㄷㅅ)([^가-힣ㄱ-ㅎ]|$)", s):
+        return True
+    if "ㅗㅜㅑ" in clean or "ㅗ" in clean:
+        return True
+    compact = re.sub(r"[\s.,\-_!?~*^/\\·ㆍ•'`\"()\[\]{}<>|]+", "", low)
+    compact_dedup = re.sub(r"(.)\1+", r"\1", compact)
     if re.search(r"([섹쎅]|ㅅ)[가-힣ㄱ-ㅎ]{0,2}(시|씨|ㅅ|ㅆ)(ㅂ|발|바|팔|빠)", compact):
         return True
     if re.search(r"(시|씨)[ㅂㅃㅍ]|(병|빙|븅)[ㅅㅆ]|(지)[ㄹ]|(새)[ㄲ]|(존)[ㄴ]|(애|에)[미비]", compact):
         return True
-    if re.search(r"(^|[^가-힣ㄱ-ㅎ])(ㅇㅂ|ㅇㅎ|ㄷㅅ)([^가-힣ㄱ-ㅎ]|$)", s):
+    if re.search(r"(시|씨)[이]+(발|바|팔|빠)|시발|씨발", compact_dedup):
+        return True
+    if re.search(r"(시|씨)이*발", compact_dedup):
+        return True
+    if re.search(r"s[^a-z]{0,2}[h*][^a-z]{0,2}[i1*][^a-z]{0,2}t|f[^a-z]{0,2}[u*][^a-z]{0,2}[c*][^a-z]{0,2}k", low):
         return True
     if re.search(r"(뻡|뻣|뻐|뻑|퍽|퍼)[규큐유킹]|(바|빠)카|쿠소", compact):
         return True
