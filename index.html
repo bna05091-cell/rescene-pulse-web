@@ -5175,7 +5175,7 @@
       if (currentIdx === idx) updateDockUi(false);
     });
     if (idx < playlist.length) {
-      p.audio.addEventListener("ended", () => playIndex(idx + 1));
+      p.audio.addEventListener("ended", () => { if (window.__rpAutoNext === false) return; playIndex(idx + 1); });
     }
   });
 
@@ -5386,6 +5386,7 @@
       <div class="np-quick-row">
         <button class="np-pill-chip" id="np-speed-btn" type="button">1x</button>
         <button class="np-pill-chip" id="np-timer-btn" type="button">⏱ 타이머</button>
+        <button class="np-pill-chip active" id="np-auto-btn" type="button">⏭ 자동재생</button>
       </div>
       <div class="np-vol-row">
         <span>🔈</span>
@@ -5682,6 +5683,7 @@
       npRemTime.textContent = `-${fmt(Math.max(0, d - c))}`;
     });
     it.audio.addEventListener("ended", () => {
+      if (window.__rpAutoNext === false) return;
       if (curIdx !== idx) return;
       if (repeatOne) playIdx(idx);
       else if (shuffleOn) playIdx(Math.floor(Math.random() * items.length));
@@ -6563,6 +6565,28 @@
   // Keep #lg-art synced whenever #lg-title text changes
   const tEl = document.getElementById("lg-title");
   if (tEl) new MutationObserver(applyInitialArt).observe(tEl, { childList: true, characterData: true, subtree: true });
+})();
+</script>
+<script>
+(() => {
+  const KEY = "rescene_autoplay_next";
+  const btn = document.getElementById("np-auto-btn");
+  let on = localStorage.getItem(KEY) !== "0";
+  const sync = () => {
+    window.__rpAutoNext = on;
+    if (!btn) return;
+    btn.classList.toggle("active", on);
+    btn.textContent = on ? "⏭ 자동재생 ON" : "⏸ 자동재생 OFF";
+    btn.style.opacity = on ? "1" : "0.62";
+  };
+  sync();
+  if (btn) {
+    btn.addEventListener("click", () => {
+      on = !on;
+      localStorage.setItem(KEY, on ? "1" : "0");
+      sync();
+    });
+  }
 })();
 </script>
 </body>
