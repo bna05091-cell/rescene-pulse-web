@@ -2293,6 +2293,40 @@
     color: #e8f0ff !important;
   }
 
+
+  /* ===== Clear Today Highlight in Calendar ===== */
+  .cal-day.today {
+    border: 2px solid #e04886 !important;
+    box-shadow: 0 0 0 3px rgba(224, 72, 134, 0.2), 0 4px 12px rgba(224, 72, 134, 0.18) !important;
+    position: relative;
+    font-weight: 900 !important;
+  }
+  .cal-day.today::after {
+    content: "오늘";
+    position: absolute;
+    bottom: 2px;
+    left: 50%;
+    transform: translateX(-50%);
+    font-size: 8.5px;
+    font-weight: 800;
+    color: #e04886;
+    line-height: 1;
+    white-space: nowrap;
+  }
+  .cal-day.today.selected::after {
+    color: #fff;
+  }
+  html[data-theme="dark"] .cal-day.today,
+  body.dark-mode .cal-day.today {
+    border: 2px solid #ff8ab8 !important;
+    box-shadow: 0 0 0 3px rgba(255, 138, 184, 0.25), 0 0 14px rgba(255, 138, 184, 0.32) !important;
+    color: #fff !important;
+  }
+  html[data-theme="dark"] .cal-day.today::after,
+  body.dark-mode .cal-day.today::after {
+    color: #ffb3d2;
+  }
+
 </style>
 </head>
 <body>
