@@ -2327,6 +2327,44 @@
     color: #ffb3d2;
   }
 
+
+  /* ===== Exact Fix for #notice-board & .admin-reports in Dark Mode ===== */
+  html[data-theme="dark"] #notice-board,
+  html[data-theme="dark"] .admin-reports,
+  html[data-theme="dark"] #notice-form,
+  body.dark-mode #notice-board,
+  body.dark-mode .admin-reports,
+  body.dark-mode #notice-form {
+    background: linear-gradient(135deg, rgba(24, 38, 72, 0.94), rgba(18, 28, 56, 0.92)) !important;
+    border-color: rgba(140, 178, 255, 0.34) !important;
+    color: #eef4ff !important;
+    box-shadow: 0 10px 26px rgba(4, 10, 24, 0.45) !important;
+  }
+  html[data-theme="dark"] #notice-board h3,
+  html[data-theme="dark"] .admin-reports h3,
+  body.dark-mode #notice-board h3,
+  body.dark-mode .admin-reports h3 {
+    color: #9ec0ff !important;
+  }
+  html[data-theme="dark"] #notice-board .report-item,
+  html[data-theme="dark"] .admin-reports .report-item,
+  body.dark-mode #notice-board .report-item,
+  body.dark-mode .admin-reports .report-item {
+    background: rgba(12, 22, 46, 0.88) !important;
+    border-color: rgba(140, 178, 255, 0.24) !important;
+    color: #eef4ff !important;
+  }
+  html[data-theme="dark"] #notice-board .chat-text,
+  html[data-theme="dark"] #notice-board .chat-time,
+  html[data-theme="dark"] .admin-reports .chat-text,
+  html[data-theme="dark"] .admin-reports .chat-time,
+  body.dark-mode #notice-board .chat-text,
+  body.dark-mode #notice-board .chat-time,
+  body.dark-mode .admin-reports .chat-text,
+  body.dark-mode .admin-reports .chat-time {
+    color: #eef4ff !important;
+  }
+
 </style>
 </head>
 <body>
