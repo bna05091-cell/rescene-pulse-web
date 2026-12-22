@@ -1566,6 +1566,167 @@
     cursor: pointer;
   }
 
+
+  /* ===== Theme Toggle + Real Liquid Glass + Compact Scroll Dock ===== */
+  .theme-toggle {
+    position: fixed;
+    top: calc(14px + env(safe-area-inset-top));
+    right: 14px;
+    z-index: 950;
+    min-width: 44px;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.7);
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.56) 0%, rgba(255, 255, 255, 0.24) 100%);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    box-shadow:
+      inset 0 1px 0.5px rgba(255, 255, 255, 0.85),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.25),
+      0 8px 22px rgba(26, 46, 92, 0.16);
+    color: var(--ink);
+    font-size: 13px;
+    font-weight: 800;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    cursor: pointer;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.25s ease;
+  }
+  .theme-toggle:active { transform: scale(0.92); }
+
+  /* Real glass rim highlights on dock & tabs (lightweight, 60fps!) */
+  .lg-player {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.22) 0%, rgba(30, 42, 74, 0.58) 42%, rgba(56, 46, 98, 0.62) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.42) !important;
+    box-shadow:
+      inset 0 1.2px 0.6px rgba(255, 255, 255, 0.62),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.16),
+      inset 1px 0 0 rgba(255, 255, 255, 0.14),
+      0 18px 40px rgba(10, 18, 38, 0.34) !important;
+  }
+  .lg-pill-nav, .lg-search-orb {
+    background: linear-gradient(145deg, rgba(255, 255, 255, 0.18) 0%, rgba(18, 22, 34, 0.68) 48%, rgba(28, 34, 52, 0.66) 100%) !important;
+    border: 1px solid rgba(255, 255, 255, 0.34) !important;
+    box-shadow:
+      inset 0 1.2px 0.6px rgba(255, 255, 255, 0.5),
+      inset 0 -1px 0 rgba(255, 255, 255, 0.12),
+      0 16px 36px rgba(10, 14, 26, 0.36) !important;
+  }
+
+  /* Compact 1-row morph on scroll (matches reference video!) */
+  .lg-dock {
+    transition: gap 0.32s cubic-bezier(0.22, 1, 0.36, 1), transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .lg-dock.compact {
+    flex-direction: row-reverse;
+    align-items: center;
+    gap: 8px;
+  }
+  .lg-dock.compact .lg-player {
+    flex: 1;
+    min-width: 0;
+  }
+  .lg-dock.compact .lg-nav-row {
+    width: auto;
+    flex-shrink: 0;
+    gap: 0;
+  }
+  .lg-dock.compact .lg-pill-nav {
+    display: flex;
+    width: 56px;
+    height: 56px;
+    padding: 0;
+    justify-content: center;
+    align-items: center;
+  }
+  .lg-dock.compact .lg-nav-btn { display: none; }
+  .lg-dock.compact .lg-nav-btn.active {
+    display: flex;
+    width: 46px;
+    height: 46px;
+    padding: 0;
+    border-radius: 50%;
+    background: rgba(255, 255, 255, 0.16);
+  }
+  .lg-dock.compact .lg-nav-btn.active span:last-child { display: none; }
+  .lg-dock.compact .lg-nav-btn.active .ico { font-size: 20px; }
+  .lg-dock.compact .lg-search-orb { display: none; }
+
+  /* ===== Dark Mode ===== */
+  html[data-theme="dark"] {
+    --ground: #0c1222;
+    --ground-2: #111b33;
+    --ground-3: #181736;
+    --surface: rgba(22, 30, 50, 0.78);
+    --surface-solid: #161e32;
+    --ink: #f1f5ff;
+    --ink-soft: #a8b7d8;
+    --accent: #7aa7ff;
+    --accent-deep: #b8ceff;
+    --accent-soft: rgba(122, 167, 255, 0.18);
+    --lilac: #a792ff;
+    --lilac-soft: rgba(167, 146, 255, 0.18);
+    --line: rgba(190, 210, 255, 0.16);
+    --line-strong: rgba(190, 210, 255, 0.34);
+  }
+  html[data-theme="dark"] body::before {
+    background: linear-gradient(180deg, rgba(9, 14, 28, 0.76) 0%, rgba(12, 18, 36, 0.78) 50%, rgba(18, 15, 38, 0.84) 100%);
+  }
+  html[data-theme="dark"] .hero {
+    background: linear-gradient(155deg, rgba(24, 34, 60, 0.72), rgba(20, 24, 48, 0.62)) !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.26), 0 22px 52px rgba(0, 0, 0, 0.45) !important;
+  }
+  html[data-theme="dark"] .tabs {
+    background: rgba(18, 26, 46, 0.56);
+    border-color: rgba(255, 255, 255, 0.18);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 30px rgba(0, 0, 0, 0.35);
+  }
+  html[data-theme="dark"] .theme-toggle {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.18) 0%, rgba(18, 24, 42, 0.7) 100%);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #fff;
+  }
+  html[data-theme="dark"] .stat,
+  html[data-theme="dark"] .cal-wrap,
+  html[data-theme="dark"] .day-detail,
+  html[data-theme="dark"] .song-item,
+  html[data-theme="dark"] .media-card,
+  html[data-theme="dark"] .member-card,
+  html[data-theme="dark"] .news-card,
+  html[data-theme="dark"] .chat-form,
+  html[data-theme="dark"] .chat-item,
+  html[data-theme="dark"] .section-head,
+  html[data-theme="dark"] .info-bar,
+  html[data-theme="dark"] .lg-sheet {
+    background: rgba(20, 28, 48, 0.78) !important;
+    border-color: rgba(255, 255, 255, 0.15) !important;
+    color: #f1f5ff !important;
+  }
+  html[data-theme="dark"] .cal-day {
+    background: rgba(255, 255, 255, 0.06);
+    color: #edf2ff;
+    border-color: rgba(255, 255, 255, 0.08);
+  }
+  html[data-theme="dark"] input,
+  html[data-theme="dark"] textarea {
+    background: rgba(12, 18, 34, 0.78) !important;
+    color: #f1f5ff !important;
+    border-color: rgba(255, 255, 255, 0.22) !important;
+  }
+  html[data-theme="dark"] .lg-more-item,
+  html[data-theme="dark"] .lg-search-row {
+    background: rgba(255, 255, 255, 0.08) !important;
+    border-color: rgba(255, 255, 255, 0.14) !important;
+    color: #fff !important;
+  }
+  html[data-theme="dark"] .lg-sheet-head h3,
+  html[data-theme="dark"] .lg-search-row strong {
+    color: #fff !important;
+  }
+
 </style>
 </head>
 <body>
@@ -3860,6 +4021,53 @@
   npModeQueue.addEventListener("click", () => setMode("queue"));
 
   syncUi(false);
+})();
+</script>
+
+
+<button class="theme-toggle" id="theme-toggle" type="button" aria-label="다크모드 전환">🌙</button>
+<script>
+(() => {
+  // ===== Dark Mode Toggle (persisted) =====
+  const root = document.documentElement;
+  const btn = document.getElementById("theme-toggle");
+  function applyTheme(t) {
+    root.setAttribute("data-theme", t);
+    if (btn) btn.textContent = t === "dark" ? "☀️" : "🌙";
+    try { localStorage.setItem("rescene_theme", t); } catch {}
+  }
+  const saved = (() => { try { return localStorage.getItem("rescene_theme"); } catch { return null; } })();
+  applyTheme(saved === "dark" ? "dark" : "light");
+  btn?.addEventListener("click", () => applyTheme(root.getAttribute("data-theme") === "dark" ? "light" : "dark"));
+
+  // ===== Compact 1-Row Floating Dock on Scroll =====
+  const dock = document.querySelector(".lg-dock");
+  if (!dock) return;
+  let lastY = window.scrollY || 0;
+  let ticking = false;
+  window.addEventListener("scroll", () => {
+    if (ticking) return;
+    ticking = true;
+    requestAnimationFrame(() => {
+      const y = window.scrollY || 0;
+      if (y > 140 && y > lastY + 4) {
+        dock.classList.add("compact");
+      } else if (y < 90 || y < lastY - 8) {
+        dock.classList.remove("compact");
+      }
+      lastY = y;
+      ticking = false;
+    });
+  }, { passive: true });
+
+  // Tapping the collapsed single tab orb expands the dock again smoothly
+  dock.querySelector(".lg-pill-nav")?.addEventListener("click", (e) => {
+    if (dock.classList.contains("compact")) {
+      e.stopPropagation();
+      e.preventDefault();
+      dock.classList.remove("compact");
+    }
+  }, true);
 })();
 </script>
 
