@@ -1,8 +1,9 @@
-/* 🍔 흔들흔들 버거 타워 — 날아오는 재료를 타이밍 맞춰 꼬치에 꽂아 최고 높이 쌓기! (PC: Space/클릭) */
+/* 🍔 흔들흔들 버거 타워 — 3D 접시·꼬치 위로 날아오는 재료를 타이밍 맞춰 꽂아 쌓기! (PC: Space/클릭) */
 (function () {
   'use strict';
   var W = 480, H = 720, U = QA.util, au = QA.audio, Particles = QA.Particles;
   var LH = 31, BASE_Y = 612, CX = 240, CATCH_HALF = 48;
+  var LH3 = 0.34, PLATE_TOP = 0.17, PX_PER_M = 55;
 
   var THUMB = '' +
   '<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
@@ -58,16 +59,182 @@
     accentSoft: '#FFE6D2',
     tint: '#FFF4E8',
     thumb: THUMB,
+    three3d: true,
     create: function (api) {
       var isTouch = api.isTouch;
-      var t = 0, over = false;
+      var stage = (QA.three && window.THREE) ? QA.three.createStage({ fov: 52, near: 0.1, far: 90, shadows: true }) : null;
+      if (!stage) return QA.three.fallback(api, '🍔');
+      var T = window.THREE, th = QA.three, S = stage.scene, camera = stage.camera;
+
+      var t = 0, animT = 0, lastDraw = 0, over = false, disposed = false;
       var layers = [], lives = 3, sway = 0, perfects = 0, maxCombo = 0, combo = 0;
-      var item = null, spawnT = 0.35, speed = 260, camY = 0, shake = 0, collapseT = 0;
+      var item = null, spawnT = 0.35, speed = 260, camY = 0, camY3 = 0, shake = 0, collapseT = 0;
       var pops = [], parts = new Particles(), hintT = 5;
       var placedAnim = 0;
+      var overT = 0, doCollapse = false, collapseDir = 1;
 
+      /* ---------------- scene ---------------- */
+      S.background = new T.Color(0xfff1dc);
+      S.fog = new T.Fog(0xfff1dc, 24, 52);
+
+      S.add(new T.HemisphereLight(0xfff8ee, 0xc99a6a, 1.0));
+      var sunLight = new T.DirectionalLight(0xfff1d6, 1.95);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 32;
+      sunLight.shadow.camera.left = -4.5; sunLight.shadow.camera.right = 4.5;
+      sunLight.shadow.camera.top = 5; sunLight.shadow.camera.bottom = -4.5;
+      sunLight.shadow.bias = -0.0018;
+      S.add(sunLight); S.add(sunLight.target);
+
+      var disposables = [];
+      function keep(x) { disposables.push(x); return x; }
+
+      // dotted warm wall (follows camera height)
+      var wallTex = keep(th.canvasTex(512, 512, function (g) {
+        var grd = g.createLinearGradient(0, 0, 0, 512);
+        grd.addColorStop(0, '#fff4e4'); grd.addColorStop(1, '#ffe4bd');
+        g.fillStyle = grd; g.fillRect(0, 0, 512, 512);
+        g.fillStyle = 'rgba(232,186,122,.55)';
+        [[70, 90, 34], [220, 50, 24], [430, 130, 40], [340, 270, 26], [120, 320, 32], [470, 400, 30], [240, 440, 36], [70, 470, 24], [380, 40, 18], [170, 200, 20]].forEach(function (d) {
+          g.beginPath(); g.arc(d[0], d[1], d[2], 0, Math.PI * 2); g.fill();
+        });
+      }));
+      var wall = th.mesh(new T.PlaneGeometry(30, 30), new T.MeshBasicMaterial({ map: wallTex, fog: false }), false, false);
+      wall.position.set(0, 10, -6.5); S.add(wall);
+
+      // table + plate
+      var table = th.mesh(new T.CylinderGeometry(7.2, 7.2, 0.26, 40), th.lambert(0xd9a15e, { flat: false }), false, true);
+      table.position.y = -0.13; S.add(table);
+      var plate = th.mesh(new T.CylinderGeometry(2.4, 2.65, 0.15, 32), th.lambert(0xffffff, { flat: false }), false, true);
+      plate.position.y = 0.075; S.add(plate);
+      var plateIn = th.mesh(new T.CylinderGeometry(1.9, 1.95, 0.03, 32), th.lambert(0xf1e8da, { flat: false }), false, false);
+      plateIn.position.y = 0.155; S.add(plateIn);
+
+      // ketchup & mustard bottles + tomatoes
+      var bottleBody = new T.CylinderGeometry(0.3, 0.34, 0.78, 14);
+      var bottleCap = new T.ConeGeometry(0.15, 0.34, 12);
+      var bottleLabel = new T.CylinderGeometry(0.31, 0.31, 0.26, 14);
+      var matWhiteLabel = th.lambert(0xfff6ea, { flat: false });
+      [[-2.15, -1.55, 0xe03131, 0xffffff], [2.2, -1.45, 0xffd43b, 0xff8c1a]].forEach(function (bp) {
+        var bg = new T.Group();
+        var bb = th.mesh(bottleBody, th.lambert(bp[2], { flat: false }), true, false); bb.position.y = 0.39; bg.add(bb);
+        var bl = th.mesh(bottleLabel, matWhiteLabel, false, false); bl.position.y = 0.36; bg.add(bl);
+        var bc = th.mesh(bottleCap, th.lambert(0xf8efe2, { flat: false }), false, false); bc.position.y = 0.95; bg.add(bc);
+        bg.position.set(bp[0], 0, bp[1]); S.add(bg);
+      });
+      var gTom = new T.SphereGeometry(0.24, 12, 10);
+      [[1.78, 0.24, -0.55], [2.05, 0.2, -0.95]].forEach(function (tp) {
+        var tm = th.mesh(gTom, th.lambert(0xff5a4a, { flat: false }), true, false);
+        tm.position.set(tp[0], tp[1], tp[2]); tm.scale.set(1, 0.86, 1); S.add(tm);
+        var stem = th.mesh(new T.ConeGeometry(0.08, 0.1, 5), th.lambert(0x4caf50), false, false);
+        stem.position.set(tp[0], tp[1] + 0.2, tp[2]); S.add(stem);
+      });
+
+      /* ---------------- layer meshes ---------------- */
+      var matBun = keep(th.lambert(0xf2a93b));
+      var matBunHi = keep(th.lambert(0xffc96b));
+      var matSesame = keep(th.lambert(0xfff3d6));
+      var matPatty = keep(th.lambert(0x8a4b2a));
+      var matPattyD = keep(th.lambert(0x6e3a1e));
+      var matCheese = keep(th.lambert(0xffd43b));
+      var matCheeseD = keep(th.lambert(0xffc21a));
+      var matLettuce = keep(th.lambert(0x6fcb64));
+      var matLettuce2 = keep(th.lambert(0x8fe087));
+      var matTomato = keep(th.lambert(0xff5a4a));
+      var matTomato2 = keep(th.lambert(0xff8a7a));
+      var matOnion = keep(th.lambert(0xa88bf5));
+      var matOnion2 = keep(th.lambert(0xe9e0ff));
+
+      var gBunBot = keep(new T.CylinderGeometry(0.98, 0.9, 0.26, 18));
+      var gBunBot2 = keep(new T.CylinderGeometry(0.9, 0.9, 0.08, 18));
+      var gPatty = keep(new T.CylinderGeometry(0.93, 0.97, 0.24, 14));
+      var gCheese = keep(new T.BoxGeometry(1.9, 0.08, 1.9));
+      var gDrip = keep(new T.ConeGeometry(0.16, 0.32, 3));
+      var gLettuce = keep(new T.CylinderGeometry(1.1, 1.14, 0.14, 10));
+      var gLettuce2 = keep(new T.CylinderGeometry(0.98, 1.08, 0.1, 10));
+      var gTomato = keep(new T.CylinderGeometry(0.86, 0.86, 0.15, 14));
+      var gTomato2 = keep(new T.CylinderGeometry(0.68, 0.68, 0.02, 14));
+      var gOnion = keep(new T.TorusGeometry(0.62, 0.115, 6, 12));
+      var gOnion2 = keep(new T.TorusGeometry(0.38, 0.09, 6, 12));
+      var gBunTop = keep(new T.SphereGeometry(1.04, 18, 8, 0, Math.PI * 2, 0, Math.PI / 2));
+      var gSesame = keep(new T.SphereGeometry(0.05, 6, 4));
+
+      function makeLayer(type) {
+        var g = new T.Group();
+        if (type === 'bunBottom') {
+          var b = th.mesh(gBunBot, matBun, true, false); b.position.y = 0.13; g.add(b);
+          var b2 = th.mesh(gBunBot2, matBunHi, false, false); b2.position.y = 0.25; g.add(b2);
+          for (var s = 0; s < 4; s++) {
+            var sd = th.mesh(gSesame, matSesame, false, false);
+            sd.scale.set(1.5, 0.6, 1); sd.position.set(-0.48 + s * 0.32, 0.3, s % 2 ? 0.2 : -0.18); g.add(sd);
+          }
+        } else if (type === 'patty') {
+          var p = th.mesh(gPatty, matPatty, true, false); p.position.y = 0.13; g.add(p);
+          var pd = th.mesh(gPatty, matPattyD, false, false); pd.scale.set(0.95, 0.18, 0.95); pd.position.y = 0.24; g.add(pd);
+        } else if (type === 'cheese') {
+          var c = th.mesh(gCheese, matCheese, true, false); c.rotation.y = Math.PI / 4; c.position.y = 0.15; g.add(c);
+          var d1 = th.mesh(gDrip, matCheese, false, false); d1.position.set(-0.6, 0.02, 0.5); d1.rotation.x = Math.PI; g.add(d1);
+          var d2 = th.mesh(gDrip, matCheeseD, false, false); d2.position.set(0.56, 0.0, -0.52); d2.rotation.x = Math.PI; g.add(d2);
+        } else if (type === 'lettuce') {
+          var l1 = th.mesh(gLettuce, matLettuce, true, false); l1.position.y = 0.09; g.add(l1);
+          var l2 = th.mesh(gLettuce2, matLettuce2, false, false); l2.position.y = 0.19; l2.rotation.y = 0.3; g.add(l2);
+        } else if (type === 'tomato') {
+          var tm = th.mesh(gTomato, matTomato, true, false); tm.position.y = 0.09; g.add(tm);
+          var tm2 = th.mesh(gTomato2, matTomato2, false, false); tm2.position.y = 0.17; g.add(tm2);
+        } else if (type === 'onion') {
+          var on = th.mesh(gOnion, matOnion, true, false); on.rotation.x = Math.PI / 2; on.position.y = 0.1; g.add(on);
+          var on2 = th.mesh(gOnion2, matOnion2, false, false); on2.rotation.x = Math.PI / 2; on2.position.y = 0.17; g.add(on2);
+        } else { // bun top dome
+          var dome = th.mesh(gBunTop, matBun, true, false); dome.scale.set(1, 0.45, 1); g.add(dome);
+          var domeHi = th.mesh(gBunTop, matBunHi, false, false); domeHi.scale.set(0.9, 0.4, 0.9); domeHi.position.y = 0.02; g.add(domeHi);
+          for (var k = 0; k < 7; k++) {
+            var ss = th.mesh(gSesame, matSesame, false, false);
+            var a = k * 0.9 + 0.3;
+            var rr = k === 0 ? 0 : 0.36 + (k % 3) * 0.15;
+            ss.position.set(Math.cos(a) * rr, 0.45 * 1.04 * Math.sqrt(Math.max(0.12, 1 - (rr / 1.04) * (rr / 1.04))) + 0.02, Math.sin(a) * rr);
+            ss.scale.set(1.5, 0.5, 1); ss.rotation.y = -a; g.add(ss);
+          }
+        }
+        return g;
+      }
+
+      /* tower group pivots at the plate top */
+      var towerGroup = new T.Group();
+      towerGroup.position.y = PLATE_TOP;
+      S.add(towerGroup);
+      var skewer = th.mesh(new T.CylinderGeometry(0.048, 0.048, 1, 8), th.lambert(0xc9cfd8, { flat: false }), false, false);
+      towerGroup.add(skewer);
+      var skewerTip = th.mesh(new T.ConeGeometry(0.085, 0.26, 8), th.lambert(0xd7dde6), false, false);
+      towerGroup.add(skewerTip);
+      var skewerShine = th.mesh(new T.CylinderGeometry(0.018, 0.018, 1, 6), th.basic(0xeef2f7), false, false);
+      towerGroup.add(skewerShine);
+
+      /* 3D catch zone poles + arrow */
+      var matZone = keep(th.basic(0x2e9e52, { transparent: true, opacity: 0.55 }));
+      var matZoneHot = keep(th.basic(0x0b9e6e, { transparent: true, opacity: 0.9 }));
+      var CW3 = CATCH_HALF / PX_PER_M;
+      var catchZone = new T.Group();
+      var poleL = th.mesh(new T.CylinderGeometry(0.05, 0.05, 0.62, 6), matZone, false, false); poleL.position.set(-CW3, 0.31, 0); catchZone.add(poleL);
+      var poleR = th.mesh(new T.CylinderGeometry(0.05, 0.05, 0.62, 6), matZone, false, false); poleR.position.set(CW3, 0.31, 0); catchZone.add(poleR);
+      var arrowDown = th.mesh(new T.ConeGeometry(0.17, 0.32, 4), matZone, false, false);
+      arrowDown.rotation.x = Math.PI; arrowDown.position.set(0, 1.08, 0); catchZone.add(arrowDown);
+      S.add(catchZone);
+
+      /* ---------------- gameplay helpers ---------------- */
       function stackPx() { return layers.length * LH; }
+      function stackH3() { return layers.length * LH3; }
       function catchY() { return BASE_Y + camY - stackPx() - 44; }
+      function catchY3() { return PLATE_TOP + stackH3() + 0.42; }
+      function itemX3(px) { return (px - CX) / PX_PER_M; }
+
+      function projCatch() {
+        return stage.project(0, catchY3() + 0.1, 0);
+      }
+      function pushPop(text, color, size, dx) {
+        var cp = projCatch();
+        pops.push({ x: U.clamp(cp.x + (dx || 0), 60, W - 60), y: U.clamp(cp.y - 46, 90, 560), text: text, color: color, life: 0.8, max: 0.8, size: size || 22 });
+      }
 
       function ingredientFor(idx) {
         if (idx === 0) return 'bunBottom';
@@ -75,11 +242,17 @@
         return U.pick(['patty', 'cheese', 'lettuce', 'tomato', 'onion', 'patty', 'cheese']);
       }
 
+      function clearFlyer() {
+        if (item && item.mesh && item.mesh.parent) item.mesh.parent.remove(item.mesh);
+      }
+
       function spawnItem() {
         var idx = layers.length;
         var dir = Math.random() < 0.5 ? 1 : -1;
         speed = Math.min(540, 260 + idx * 16);
         item = { type: ingredientFor(idx), dir: dir, x: dir > 0 ? -76 : W + 76, seed: U.rand(10), alive: true, trail: 0 };
+        item.mesh = makeLayer(item.type);
+        S.add(item.mesh);
       }
 
       function loseLife(msg, swayAdd) {
@@ -89,7 +262,8 @@
         shake = 0.35;
         au.play('bad');
         api.vibrate(35);
-        pops.push({ x: CX, y: catchY() - 30, text: msg, color: '#C92A2A', life: 0.8, max: 0.8, size: 24 });
+        pushPop(msg, '#C92A2A', 24);
+        clearFlyer();
         if (lives <= 0) { end('버거를 다 떨어뜨렸다!', '완벽 착지 ' + perfects + '회 · 최고 콤보 ' + maxCombo); return; }
         if (sway >= 100) { collapse(); return; }
         item = null; spawnT = 0.3;
@@ -99,9 +273,11 @@
       function collapse() {
         if (over) return;
         over = true;
+        doCollapse = true; overT = animT; collapseDir = Math.random() < 0.5 ? -1 : 1;
         shake = 0.6; collapseT = 0.01;
         au.play('crash');
-        parts.emit(CX, catchY() + 100, { count: 30, colors: ['#FFD43B', '#8A4B2A', '#7BD16C', '#FF5A4A', '#F2A93B', '#FFFFFF'], speed: [100, 340], angle: [-Math.PI, 0], life: [0.5, 1.0], size: [4, 10], gravity: 520, shape: 'rect' });
+        clearFlyer();
+        parts.emit(CX, Math.min(H - 120, catchY()), { count: 30, colors: ['#FFD43B', '#8A4B2A', '#7BD16C', '#FF5A4A', '#F2A93B', '#FFFFFF'], speed: [100, 340], angle: [-Math.PI, 0], life: [0.5, 1.0], size: [4, 10], gravity: 520, shape: 'rect' });
         api.gameOver({
           score: layers.length,
           display: String(layers.length),
@@ -115,6 +291,7 @@
       function end(headline, detail) {
         if (over) return;
         over = true;
+        clearFlyer();
         api.gameOver({
           score: layers.length,
           display: String(layers.length),
@@ -125,12 +302,21 @@
         });
       }
 
+      function placeFlyer(off) {
+        var idx = layers.length;
+        var mesh = item.mesh;
+        mesh.rotation.set(0, 0, 0);
+        mesh.position.set(off * 0.02, idx * LH3, 0);
+        towerGroup.add(mesh);
+        layers.push({ type: item.type, off: off, mesh: mesh });
+        return mesh;
+      }
+
       function attemptCatch() {
         if (over || !item) return;
         hintT = 0;
         var dx = Math.abs(item.x - CX);
         if (dx > CATCH_HALF + 6) {
-          // whiff — 허공에 탭
           loseLife('허공에 탭!', 14);
           return;
         }
@@ -138,27 +324,27 @@
           combo++; if (combo > maxCombo) maxCombo = combo;
           perfects++;
           sway = Math.max(0, sway - 6);
-          layers.push({ type: item.type, off: (item.x - CX) * 0.2 });
-          pops.push({ x: CX + U.rand(-40, 40), y: catchY() - 34, text: combo > 2 ? '완벽! x' + combo : '완벽!', color: '#0B9E6E', life: 0.8, max: 0.8, size: 24 });
+          placeFlyer((item.x - CX) * 0.2);
+          pushPop(combo > 2 ? '완벽! x' + combo : '완벽!', '#0B9E6E', 24, U.rand(-30, 30));
           au.play(combo >= 3 && combo % 3 === 0 ? 'streak' : 'perfect');
-          parts.emit(CX, catchY() + 10, { count: 8, colors: ['#FFE08A', '#FFFFFF', '#8CE99A'], speed: [60, 180], angle: [0, Math.PI * 2], life: [0.3, 0.6], size: [3, 6], gravity: 220, shape: 'star' });
+          var cp = projCatch();
+          parts.emit(cp.x, cp.y, { count: 8, colors: ['#FFE08A', '#FFFFFF', '#8CE99A'], speed: [60, 180], angle: [0, Math.PI * 2], life: [0.3, 0.6], size: [3, 6], gravity: 220, shape: 'star' });
         } else if (dx <= 28) {
           combo++; if (combo > maxCombo) maxCombo = combo;
           sway = Math.min(100, sway + 3);
-          layers.push({ type: item.type, off: (item.x - CX) * 0.3 });
-          pops.push({ x: CX, y: catchY() - 34, text: '좋아!', color: '#2E8B4F', life: 0.7, max: 0.7, size: 21 });
+          placeFlyer((item.x - CX) * 0.3);
+          pushPop('좋아!', '#2E8B4F', 21);
           au.play('good');
         } else {
           combo = 0;
           sway = Math.min(100, sway + 10);
-          layers.push({ type: item.type, off: (item.x - CX) * 0.42 });
-          pops.push({ x: CX, y: catchY() - 34, text: '아슬!', color: '#D97706', life: 0.7, max: 0.7, size: 21 });
+          placeFlyer((item.x - CX) * 0.42);
+          pushPop('아슬!', '#D97706', 21);
           au.play('pop');
         }
         placedAnim = 0.22;
         item = null;
         spawnT = 0.28;
-        api.setScore(layers.length, '층');
         setHud();
         if (sway >= 100) collapse();
       }
@@ -170,63 +356,135 @@
       }
       setHud();
 
-      function drawLayer(ctx, type, x, y, w) {
-        var hw = 60;
-        if (type === 'bunBottom') {
-          U.fillRR(ctx, x - 66, y - 15, 132, 30, 14, '#E89A2E');
-          U.fillRR(ctx, x - 64, y - 15, 128, 22, 12, '#F2A93B');
-          for (var s = 0; s < 4; s++) U.ellipse(ctx, x - 40 + s * 26, y - 3 + (s % 2) * 4, 4.5, 2.6, '#FFF3D6');
-        } else if (type === 'bun') {
-          ctx.beginPath();
-          ctx.moveTo(x - 68, y + 15);
-          ctx.lineTo(x - 68, y - 2);
-          ctx.arc(x, y - 2, 68, Math.PI, 0);
-          ctx.lineTo(x + 68, y + 15);
-          ctx.closePath();
-          ctx.fillStyle = '#E89A2E'; ctx.fill();
-          ctx.beginPath();
-          ctx.moveTo(x - 62, y + 12);
-          ctx.lineTo(x - 62, y - 2);
-          ctx.arc(x, y - 2, 62, Math.PI, 0);
-          ctx.lineTo(x + 62, y + 12);
-          ctx.closePath();
-          ctx.fillStyle = '#F2A93B'; ctx.fill();
-          U.ellipse(ctx, x - 28, y - 8, 18, 8, 'rgba(255,201,107,.6)');
-          for (var s2 = 0; s2 < 5; s2++) U.ellipse(ctx, x - 40 + s2 * 19, y - 12 + (s2 % 2) * 7, 4.5, 2.6, '#FFF3D6');
-        } else if (type === 'patty') {
-          U.fillRR(ctx, x - 62, y - 13, 124, 26, 13, '#7C3F20');
-          U.fillRR(ctx, x - 60, y - 13, 120, 20, 10, '#8A4B2A');
-          ctx.strokeStyle = '#5E2E16'; ctx.lineWidth = 5; ctx.lineCap = 'round';
-          ctx.beginPath(); ctx.moveTo(x - 34, y - 4); ctx.lineTo(x - 16, y - 4); ctx.moveTo(x - 2, y + 1); ctx.lineTo(x + 16, y + 1); ctx.moveTo(x + 24, y - 4); ctx.lineTo(x + 40, y - 4); ctx.stroke();
-          U.ellipse(ctx, x - 30, y - 9, 22, 3, 'rgba(255,220,180,.25)');
-        } else if (type === 'cheese') {
-          ctx.fillStyle = '#FFD43B';
-          U.rr(ctx, x - 64, y - 9, 128, 18, 8);
-          ctx.fill();
-          ctx.beginPath(); ctx.moveTo(x - 58, y + 5); ctx.lineTo(x - 46, y + 22); ctx.lineTo(x - 34, y + 5); ctx.closePath(); ctx.fill();
-          ctx.beginPath(); ctx.moveTo(x + 32, y + 5); ctx.lineTo(x + 46, y + 24); ctx.lineTo(x + 58, y + 5); ctx.closePath(); ctx.fillStyle = '#FFC21A'; ctx.fill();
-          U.fillRR(ctx, x - 56, y - 8, 112, 6, 3, '#FFE98A');
-        } else if (type === 'lettuce') {
-          U.fillRR(ctx, x - 66, y - 12, 132, 22, 11, '#5BBF5A');
-          for (var l = 0; l < 5; l++) {
-            U.circle(ctx, x - 46 + l * 23, y - 8 + (l % 2) * 4, 13, '#7BD16C');
-          }
-          U.fillRR(ctx, x - 60, y - 4, 120, 12, 6, '#6FCB64');
-        } else if (type === 'tomato') {
-          U.fillRR(ctx, x - 56, y - 9, 112, 18, 9, '#FF5A4A');
-          U.fillRR(ctx, x - 54, y - 9, 108, 8, 4, '#FF7A6C');
-          for (var tm = 0; tm < 3; tm++) U.circle(ctx, x - 30 + tm * 30, y + 1, 3.4, '#FFB3A8');
-        } else if (type === 'onion') {
-          U.fillRR(ctx, x - 54, y - 7, 108, 14, 7, '#A88BF5');
-          ctx.strokeStyle = '#E9E0FF'; ctx.lineWidth = 3.5;
-          ctx.beginPath(); ctx.ellipse(x - 22, y, 12, 5, 0, 0, Math.PI * 2); ctx.stroke();
-          ctx.beginPath(); ctx.ellipse(x + 22, y, 12, 5, 0, 0, Math.PI * 2); ctx.stroke();
+      /* ---------------- 3D sync ---------------- */
+      function syncWorld(dtR) {
+        var h3 = stackH3();
+        var cy3 = catchY3();
+        // skewer grows with tower
+        var skH = h3 + 2.3;
+        skewer.scale.y = skH; skewer.position.y = skH / 2;
+        skewerShine.scale.y = skH; skewerShine.position.y = skH / 2;
+        skewerShine.position.x = -0.015;
+        skewerTip.position.y = skH + 0.12;
+
+        // tower sway / collapse
+        var swayK = U.clamp(sway + (lives <= 0 ? 30 : 0), 0, 100) / 100;
+        var tiltBase = Math.sin(t * 5.2) * swayK * 0.055 + (shake > 0 ? Math.sin(animT * 68) * shake * 0.035 : 0);
+        if (over && doCollapse) {
+          var ct = Math.max(0, animT - overT);
+          tiltBase = collapseDir * Math.min(1.2, ct * ct * 2.8);
+        }
+        towerGroup.rotation.z = tiltBase;
+        // pop-in squash on newest layer
+        if (layers.length) {
+          var top = layers[layers.length - 1].mesh;
+          var sq = placedAnim > 0 ? 1 + Math.sin((placedAnim / 0.22) * Math.PI) * 0.12 : 1;
+          top.scale.y = sq;
+        }
+
+        // catch zone indicator
+        catchZone.visible = !over;
+        catchZone.position.set(0, PLATE_TOP + h3, 0);
+        var hot = item && Math.abs(item.x - CX) <= 10;
+        poleL.material = hot ? matZoneHot : matZone;
+        poleR.material = hot ? matZoneHot : matZone;
+        arrowDown.material = hot ? matZoneHot : matZone;
+        var zp = 1 + Math.sin(animT * 6) * 0.06;
+        arrowDown.position.y = 1.08 + Math.sin(animT * 6) * 0.05;
+        arrowDown.scale.setScalar(hot ? 1.25 : zp);
+
+        // flying item
+        if (item && item.mesh && !over) {
+          item.mesh.visible = true;
+          item.mesh.position.set(itemX3(item.x), cy3 + Math.sin(animT * 5 + item.seed) * 0.07, 0);
+          item.mesh.rotation.z = Math.sin(animT * 4 + item.seed) * 0.1;
+          item.mesh.rotation.y = Math.sin(animT * 2.4 + item.seed) * 0.12;
         }
       }
 
+      function updateCamera(dtR) {
+        var shx = shake > 0 ? Math.sin(animT * 72) * 0.09 * (shake / 0.6) : 0;
+        var shy = shake > 0 ? Math.cos(animT * 58) * 0.07 * (shake / 0.6) : 0;
+        camera.position.set(shx, 2.2 + camY3 + shy, 7.2);
+        camera.up.set(0, 1, 0);
+        camera.lookAt(0, 2.05 + camY3, 0);
+        wall.position.y = camY3 + 9;
+        sunLight.position.set(4.5, camY3 + 9, 7.5);
+        sunLight.target.position.set(0, camY3 + 0.8, 0);
+      }
+
+      /* ---------------- 2D overlay ---------------- */
+      function drawOverlay(ctx) {
+        // top-left score chip
+        U.fillRR(ctx, 18, 18, 156, 48, 24, 'rgba(255,255,255,.9)');
+        U.strokeRR(ctx, 18, 18, 156, 48, 24, 'rgba(194,65,12,.3)', 2);
+        U.text(ctx, '🍔 ' + layers.length + '층', 96, 43, { size: 23, color: '#9A3412' });
+
+        // lives
+        for (var lv = 0; lv < 3; lv++) {
+          U.circle(ctx, 36 + lv * 28, 88, 11, lv < lives ? '#FF8A5B' : 'rgba(120,80,40,.18)');
+          if (lv < lives) U.circle(ctx, 32 + lv * 28, 84, 4, 'rgba(255,255,255,.6)');
+        }
+
+        // sway gauge
+        var gx = 428, gy = 200, gw = 30, gh = 280;
+        U.fillRR(ctx, gx - 5, gy - 5, gw + 10, gh + 10, 20, 'rgba(255,255,255,.82)');
+        U.strokeRR(ctx, gx - 5, gy - 5, gw + 10, gh + 10, 20, 'rgba(194,65,12,.25)', 2);
+        ctx.save();
+        U.rr(ctx, gx, gy, gw, gh, 14);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(255,220,180,.6)';
+        ctx.fillRect(gx, gy, gw, gh);
+        var sh = (sway / 100) * gh;
+        var sg = ctx.createLinearGradient(0, gy + gh, 0, gy);
+        sg.addColorStop(0, '#69DB7C'); sg.addColorStop(0.6, '#FFD43B'); sg.addColorStop(1, '#FF4D4D');
+        ctx.fillStyle = sg;
+        ctx.fillRect(gx + 5, gy + gh - sh, gw - 10, sh);
+        ctx.restore();
+        U.text(ctx, '흔들림', gx + gw / 2, gy - 24, { size: 15, color: '#9A3412' });
+        if (sway >= 78 && !over) {
+          var aa = 0.6 + Math.sin(t * 15) * 0.4;
+          U.fillRR(ctx, gx - 36, gy - 62, 104, 28, 14, 'rgba(201,42,42,' + (0.7 + aa * 0.3) + ')');
+          U.text(ctx, '⚠ 위태!', gx + 16, gy - 48, { size: 15, color: '#fff' });
+        }
+
+        // height ticks projected from 3D
+        for (var cm = 5; cm <= layers.length + 6; cm += 5) {
+          var py = PLATE_TOP + cm * LH3;
+          var pj = stage.project(0, py, 0);
+          if (pj.y < 110 || pj.y > H - 24) continue;
+          ctx.fillStyle = 'rgba(154,52,18,.4)';
+          ctx.fillRect(14, pj.y - 1, 26, 2);
+          U.text(ctx, cm + '층', 50, pj.y, { size: 11, color: 'rgba(154,52,18,.8)', align: 'left', weight: 800, font: '800 11px "Noto Sans KR", sans-serif' });
+        }
+
+        // catch feedback text
+        if (item && !over) {
+          var d = Math.abs(item.x - CX);
+          if (d <= CATCH_HALF) {
+            var cp2 = projCatch();
+            var hot2 = d <= 10;
+            U.text(ctx, hot2 ? '지금!!' : '꽂아!', cxClamp(cp2.x), Math.max(96, cp2.y - 84), { size: hot2 ? 26 : 20, color: hot2 ? '#0B9E6E' : '#2E8B4F', alpha: 0.72 + Math.sin(t * 12) * 0.25, stroke: '#FFFDF2', strokeW: 6 });
+          }
+        }
+
+        if (hintT > 0 && !over) {
+          var ha = Math.min(1, hintT) * (0.65 + Math.sin(t * 5) * 0.3);
+          U.fillRR(ctx, 84, 668, 312, 42, 21, 'rgba(42,33,24,.78)');
+          U.text(ctx, isTouch ? '재료가 꼬치 가운데일 때 탭!' : 'Space / 클릭으로 재료를 꽂아요!', 240, 690, { size: 14, color: '#FFF3DC', alpha: ha, weight: 800, font: '800 14px "Noto Sans KR", sans-serif' });
+        }
+
+        for (var p = 0; p < pops.length; p++) {
+          var pp = pops[p];
+          U.text(ctx, pp.text, pp.x, pp.y, { size: pp.size, color: pp.color, alpha: U.clamp(pp.life / pp.max * 1.4, 0, 1), stroke: '#FFFDF4', strokeW: 6 });
+        }
+        parts.draw(ctx);
+      }
+      function cxClamp(x) { return U.clamp(x, 70, W - 70); }
+
       return {
         update: function (dt) {
-          t += dt;
+          t += dt; animT += dt;
           hintT = Math.max(0, hintT - dt);
           shake = Math.max(0, shake - dt);
           placedAnim = Math.max(0, placedAnim - dt);
@@ -235,6 +493,7 @@
           for (var p = pops.length - 1; p >= 0; p--) { pops[p].life -= dt; pops[p].y -= 36 * dt; if (pops[p].life <= 0) pops.splice(p, 1); }
 
           camY = U.damp(camY, Math.max(0, stackPx() - 300), 7, dt);
+          camY3 = U.damp(camY3, Math.max(0, stackH3() - 0.1), 7, dt);
           sway = Math.max(0, sway - 4.5 * dt);
 
           if (!item) {
@@ -252,158 +511,15 @@
         },
 
         draw: function (ctx) {
-          // bg
-          var bg = ctx.createLinearGradient(0, 0, 0, H);
-          bg.addColorStop(0, '#FFF7E9');
-          bg.addColorStop(0.65, '#FFEBCF');
-          bg.addColorStop(1, '#FFDCB0');
-          ctx.fillStyle = bg;
-          ctx.fillRect(0, 0, W, H);
-          // subtle dots
-          ctx.save();
-          ctx.globalAlpha = 0.4;
-          ctx.fillStyle = '#F6D7AC';
-          for (var d = 0; d < 26; d++) {
-            var dx = (d * 89 + 31) % W, dy = (d * 47 + 60) % H;
-            ctx.beginPath(); ctx.arc(dx, dy, 3 + (d % 3), 0, Math.PI * 2); ctx.fill();
-          }
-          ctx.restore();
-
-          ctx.save();
-          if (shake > 0) ctx.translate(Math.sin(t * 74) * 6 * (shake / 0.5), Math.cos(t * 60) * 4 * (shake / 0.5));
-
-          var baseY = BASE_Y + camY;
-          // plate
-          U.ellipse(ctx, CX, baseY + 16, 118, 20, 'rgba(120,70,20,.18)');
-          U.ellipse(ctx, CX, baseY + 10, 112, 18, '#FFFFFF');
-          U.ellipse(ctx, CX, baseY + 12, 92, 12, '#F1E8DA');
-
-          // skewer
-          U.fillRR(ctx, CX - 4, 60, 8, baseY - 50, 4, '#C9CFD8');
-          U.fillRR(ctx, CX - 2, 60, 3, baseY - 50, 1.5, '#EEF2F7');
-          ctx.beginPath();
-          ctx.moveTo(CX - 8, 62); ctx.lineTo(CX + 8, 62); ctx.lineTo(CX, 46); ctx.closePath();
-          ctx.fillStyle = '#D7DDE6'; ctx.fill();
-
-          // tower with sway/tilt
-          var swayK = U.clamp(sway + (lives <= 0 ? 30 : 0), 0, 100) / 100;
-          var tiltBase = Math.sin(t * 5.2) * swayK * 0.05;
-          if (over) tiltBase += Math.min(0.6, collapseT * 2.2) * (Math.random() < 0.5 ? -1 : 1);
-          ctx.save();
-          ctx.translate(CX, baseY);
-          ctx.rotate(tiltBase);
-          ctx.translate(-CX, -baseY);
-          for (var i = 0; i < layers.length; i++) {
-            var ly = baseY - i * LH - LH / 2;
-            var squash = (i === layers.length - 1 && placedAnim > 0) ? 1 + placedAnim * 0.5 : 1;
-            ctx.save();
-            ctx.translate(CX + layers[i].off, ly + LH / 2);
-            ctx.scale(1, 1 / squash);
-            ctx.translate(-CX, -(ly + LH / 2));
-            drawLayer(ctx, layers[i].type, CX, ly + LH / 2 - (squash - 1) * 4, 0);
-            ctx.restore();
-          }
-          // top indicator / drop target
-          var cy = catchY();
-          if (!over) {
-            ctx.save();
-            ctx.globalAlpha = 0.5 + Math.sin(t * 6) * 0.2;
-            ctx.strokeStyle = 'rgba(194,65,12,.55)';
-            ctx.lineWidth = 3;
-            ctx.setLineDash([8, 8]);
-            ctx.beginPath(); ctx.moveTo(CX - CATCH_HALF, cy - LH); ctx.lineTo(CX - CATCH_HALF, cy + 16); ctx.stroke();
-            ctx.beginPath(); ctx.moveTo(CX + CATCH_HALF, cy - LH); ctx.lineTo(CX + CATCH_HALF, cy + 16); ctx.stroke();
-            ctx.setLineDash([]);
-            ctx.restore();
-            U.text(ctx, '▼', CX, cy - 6, { size: 20, color: 'rgba(194,65,12,.7)' });
-          }
-          ctx.restore();
-
-          // flying item
-          if (item && !over) {
-            var iy = cy + Math.sin(t * 5 + item.seed) * 5;
-            // trail
-            ctx.save();
-            ctx.globalAlpha = 0.35;
-            for (var tr = 1; tr <= 3; tr++) {
-              U.fillRR(ctx, item.x - item.dir * (tr * 26 + 30) - 22, iy - 6, 44, 12, 6, '#FFD9B0');
-            }
-            ctx.restore();
-            // shadow on stack
-            var d = Math.abs(item.x - CX);
-            ctx.save();
-            ctx.globalAlpha = U.clamp(0.28 - d / 900, 0.05, 0.28);
-            U.ellipse(ctx, item.x, iy + 34, 54, 12, '#7A4A20');
-            ctx.restore();
-            drawLayer(ctx, item.type, item.x, iy, 0);
-            // catch window feedback
-            if (d <= CATCH_HALF) {
-              var hot = d <= 10;
-              ctx.save();
-              ctx.globalAlpha = hot ? 0.9 : 0.55;
-              U.strokeRR(ctx, item.x - 58, iy - 24, 116, 48, 18, hot ? '#0B9E6E' : '#40C057', hot ? 4 : 3);
-              ctx.restore();
-              U.text(ctx, hot ? '지금!!' : '꽂아!', CX, cy - 62, { size: hot ? 26 : 20, color: hot ? '#0B9E6E' : '#2E8B4F', alpha: 0.7 + Math.sin(t * 12) * 0.25, stroke: '#FFFDF2', strokeW: 6 });
-            }
-          }
-
-          ctx.restore();
-
-          // top-left score chip
-          U.fillRR(ctx, 18, 18, 156, 48, 24, 'rgba(255,255,255,.86)');
-          U.strokeRR(ctx, 18, 18, 156, 48, 24, 'rgba(194,65,12,.3)', 2);
-          U.text(ctx, '🍔 ' + layers.length + '층', 96, 43, { size: 23, color: '#9A3412' });
-
-          // lives (3 burger balls)
-          for (var lv = 0; lv < 3; lv++) {
-            U.circle(ctx, 36 + lv * 28, 88, 11, lv < lives ? '#FF8A5B' : 'rgba(120,80,40,.18)');
-            if (lv < lives) U.circle(ctx, 32 + lv * 28, 84, 4, 'rgba(255,255,255,.6)');
-          }
-
-          // sway gauge (right, compact vertical)
-          var gx = 428, gy = 200, gw = 30, gh = 280;
-          U.fillRR(ctx, gx - 5, gy - 5, gw + 10, gh + 10, 20, 'rgba(255,255,255,.78)');
-          U.strokeRR(ctx, gx - 5, gy - 5, gw + 10, gh + 10, 20, 'rgba(194,65,12,.25)', 2);
-          ctx.save();
-          U.rr(ctx, gx, gy, gw, gh, 14);
-          ctx.clip();
-          ctx.fillStyle = 'rgba(255,220,180,.6)';
-          ctx.fillRect(gx, gy, gw, gh);
-          var sh = (sway / 100) * gh;
-          var sg = ctx.createLinearGradient(0, gy + gh, 0, gy);
-          sg.addColorStop(0, '#69DB7C'); sg.addColorStop(0.6, '#FFD43B'); sg.addColorStop(1, '#FF4D4D');
-          ctx.fillStyle = sg;
-          ctx.fillRect(gx + 5, gy + gh - sh, gw - 10, sh);
-          ctx.restore();
-          U.text(ctx, '흔들림', gx + gw / 2, gy - 24, { size: 15, color: '#9A3412' });
-          if (sway >= 78 && !over) {
-            var aa = 0.6 + Math.sin(t * 15) * 0.4;
-            U.fillRR(ctx, gx - 36, gy - 62, 104, 28, 14, 'rgba(201,42,42,' + (0.7 + aa * 0.3) + ')');
-            U.text(ctx, '⚠ 위태!', gx + 16, gy - 48, { size: 15, color: '#fff' });
-          }
-
-          // height tick marks on left
-          ctx.save();
-          for (var cm = 5; cm <= layers.length + 5; cm += 5) {
-            var my = baseY - cm * LH;
-            if (my < 60 || my > H - 20) continue;
-            ctx.fillStyle = 'rgba(154,52,18,.35)';
-            ctx.fillRect(14, my - 1, 26, 2);
-            U.text(ctx, cm + '층', 50, my, { size: 11, color: 'rgba(154,52,18,.7)', align: 'left', weight: 800, font: '800 11px "Noto Sans KR", sans-serif' });
-          }
-          ctx.restore();
-
-          if (hintT > 0 && !over) {
-            var ha = Math.min(1, hintT) * (0.65 + Math.sin(t * 5) * 0.3);
-            U.fillRR(ctx, 84, 668, 312, 42, 21, 'rgba(42,33,24,.76)');
-            U.text(ctx, isTouch ? '재료가 꼬치 가운데일 때 탭!' : 'Space / 클릭으로 재료를 꽂아요!', 240, 690, { size: 14, color: '#FFF3DC', alpha: ha, weight: 800, font: '800 14px "Noto Sans KR", sans-serif' });
-          }
-
-          for (var p = 0; p < pops.length; p++) {
-            var pp = pops[p];
-            U.text(ctx, pp.text, pp.x, pp.y, { size: pp.size, color: pp.color, alpha: U.clamp(pp.life / pp.max * 1.4, 0, 1), stroke: '#FFFDF4', strokeW: 6 });
-          }
-          parts.draw(ctx);
+          if (disposed) return;
+          var now = performance.now();
+          var dtR = lastDraw ? Math.min(0.05, Math.max(0, (now - lastDraw) / 1000)) : 0.016;
+          lastDraw = now;
+          if (over) animT += dtR;
+          syncWorld(dtR);
+          updateCamera(dtR);
+          stage.render();
+          drawOverlay(ctx);
         },
 
         down: function () { attemptCatch(); },
@@ -419,8 +535,20 @@
           return false;
         },
         forceEnd: function () { end('테스트 종료', '완벽 착지 ' + perfects + '회'); },
-        debug: function () { return { t: t, layers: layers.length, lives: lives, sway: sway, combo: combo, maxCombo: maxCombo, perfects: perfects, item: item ? { x: item.x, type: item.type } : null, catchY: catchY(), over: over }; },
-        destroy: function () { parts.clear(); }
+        debug: function () {
+          return {
+            t: t, layers: layers.length, lives: lives, sway: sway, combo: combo, maxCombo: maxCombo, perfects: perfects,
+            item: item ? { x: item.x, type: item.type } : null, catchY: catchY(), over: over, webgl: true, camY3: camY3
+          };
+        },
+        destroy: function () {
+          disposed = true;
+          clearFlyer();
+          parts.clear();
+          stage.dispose();
+          for (var d = 0; d < disposables.length; d++) { try { if (disposables[d].dispose) disposables[d].dispose(); } catch (e) {} }
+          disposables.length = 0;
+        }
       };
     }
   });

@@ -1,8 +1,14 @@
-/* 🎋 흔들 대나무 오르기 — 좌·우 번갈아 탭! (PC: A / D, ← / →) */
+/* 🎋 흔들 대나무 오르기 — 3D 균형 잡기! (A/D 또는 ←/→, 좌우 탭)
+   A/왼쪽 = 왼쪽으로 기울이며 한 마디 오르기, D/오른쪽 = 오른쪽으로 기울이며 한 마디 오르기.
+   한쪽으로 쏠리면 기울기가 누적돼 한계 각도(±40°)를 넘는 순간 꺾여서 게임 오버! */
 (function () {
   'use strict';
   var W = 480, H = 720, U = QA.util, au = QA.audio, Particles = QA.Particles;
-  var METER = 56; // px per meter
+  var SEG = 0.5;            // 한 마디 = 0.5m
+  var LIMIT = 0.70;         // 한계 기울기 (rad ≈ 40°)
+  var WARN = 0.42;          // 경고 기울기 (rad ≈ 24°)
+  var SEG_N = 40;           // 화면에 그리는 줄기 구간 (20m)
+  var CLUSTER_N = 12;       // 잎 클러스터 수
 
   var THUMB = '' +
   '<svg viewBox="0 0 400 250" preserveAspectRatio="xMidYMid slice" aria-hidden="true">' +
@@ -36,11 +42,11 @@
     id: 'bamboo',
     title: '흔들 대나무 오르기',
     emoji: '🎋',
-    subtitle: '엇박이면 스르륵 미끄러진다!',
-    rule: '좌·우를 번갈아 탭해 흔들리는 대나무를 끝없이 올라가세요.',
-    badges: ['👆 좌우 번갈아 탭', '⚡ 콤보'],
-    hintPC: '<kbd>A</kbd> 왼손 · <kbd>D</kbd> 오른손 (또는 <kbd>←</kbd> <kbd>→</kbd>) — 번갈아!',
-    hintTouch: '화면 왼쪽 = 왼손, 오른쪽 = 오른손 — 번갈아 탭!',
+    subtitle: '좌우 균형을 잡아야 꼭대기에 닿는다!',
+    rule: 'A·D로 좌우로 기울이며 균형 잡고 끝없이 오르기! 한쪽으로 쏠리면 꺾여요.',
+    badges: ['⚖️ 좌우 균형', '🎋 높이 도전'],
+    hintPC: '<kbd>A</kbd> 왼쪽·<kbd>D</kbd> 오른쪽 — 누른 쪽으로 기울며 한 마디 올라가요! 균형을 꼭 잡아요',
+    hintTouch: '화면 왼쪽 = 왼쪽으로 기울이며 오르기, 오른쪽 = 오른쪽으로 기울이며 오르기!',
     scoreLabel: '높이',
     unit: 'm',
     rankOrder: 'desc',
@@ -50,411 +56,573 @@
     accentSoft: '#E2F5DD',
     tint: '#F3FBEC',
     thumb: THUMB,
+    three3d: true,
     create: function (api) {
       var isTouch = api.isTouch;
-      var t = 0, over = false;
-      var height = 0, camH = 0, lastSide = null, climbed = false;
-      var combo = 0, maxCombo = 0, lastTapT = -10;
-      var shake = 0, slipFlash = 0, armL = 0, armR = 0;
+      var stage = (QA.three && window.THREE) ? QA.three.createStage({ fov: 56, near: 0.1, far: 170, shadows: true }) : null;
+      if (!stage) return QA.three.fallback(api, '🎋');
+      var T = window.THREE, th = QA.three, S = stage.scene, camera = stage.camera;
+
+      /* ---------------- state ---------------- */
+      var t = 0, animT = 0, lastDraw = 0, over = false, falling = false, fallT = 0, disposed = false;
+      var height = 0, camH = 0, tilt = 0, tiltVel = 0, lastSide = null, climbed = false;
+      var combo = 0, maxCombo = 0, lastTapT = -10, shake = 0, slipFlash = 0, warnCD = 0;
+      var armL = 0, armR = 0, climbAnim = 0, fallDir = 1, fallHead = '';
+      var pandaFall = { x: 0, y: 0, vx: 0, vy: 0, spin: 0, active: false };
+      var fallTiltDeg = 40;
       var pops = [], parts = new Particles();
-      var clouds = [{ x: 70, y: 90, s: 1.0 }, { x: 330, y: 170, s: 0.7 }, { x: 180, y: 250, s: 0.85 }, { x: 410, y: 40, s: 0.6 }, { x: 20, y: 330, s: 0.75 }];
-      var flakes = [];
 
-      function bendAt(h) {
-        var k = Math.min(1, h * 0.45 + 0.12);
-        return (Math.sin(h * 0.85 + t * 1.45) * 9 + Math.sin(t * 0.75) * 4.5) * k;
+      /* ---------------- scene ---------------- */
+      S.background = new T.Color(0xbfe7ff);
+      S.fog = new T.Fog(0xd6f0ff, 30, 110);
+
+      S.add(new T.HemisphereLight(0xeaf8ff, 0x75b878, 1.15));
+      var sunLight = new T.DirectionalLight(0xfff1cc, 1.9);
+      sunLight.castShadow = true;
+      sunLight.shadow.mapSize.set(1024, 1024);
+      sunLight.shadow.camera.near = 1; sunLight.shadow.camera.far = 34;
+      sunLight.shadow.camera.left = -4.5; sunLight.shadow.camera.right = 4.5;
+      sunLight.shadow.camera.top = 6; sunLight.shadow.camera.bottom = -4.5;
+      sunLight.shadow.bias = -0.0018;
+      S.add(sunLight); S.add(sunLight.target);
+
+      var matStalk = th.lambert(0x58b55f);
+      var matRing = th.lambert(0x2f8441);
+      var matLeafs = [th.lambert(0x4caf50), th.lambert(0x6cc772), th.lambert(0x8fd99a)];
+      var matWhite = th.lambert(0xfafaf3);
+      var matBlack = th.lambert(0x2b2b2b);
+      var matPink = th.lambert(0xffb0b0);
+      var matEyeW = th.basic(0xffffff);
+      var matEyeB = th.basic(0x1b1b1b);
+
+      var gSeg = new T.CylinderGeometry(0.2, 0.225, SEG * 0.86, 9);
+      var gNode = new T.CylinderGeometry(0.255, 0.255, 0.075, 10);
+      var gLeaf = new T.SphereGeometry(0.26, 6, 4);
+
+      /* main stalk (recycled segments) */
+      var segs = [], rings = [];
+      for (var i = 0; i < SEG_N; i++) {
+        var s = th.mesh(gSeg, matStalk, false, false); S.add(s); segs.push(s);
+        var rg = th.mesh(gNode, matRing, false, false); S.add(rg); rings.push(rg);
       }
-      function sy(h) { return 600 - (h - camH) * METER; }
-      function sx(h) { return 240 + bendAt(h); }
+      var leaves = [];
+      for (var li = 0; li < CLUSTER_N * 2; li++) {
+        var lf = th.mesh(gLeaf, matLeafs[li % 3], false, false);
+        lf.scale.set(li % 2 ? 1.5 : 1.95, 0.16, 0.62);
+        S.add(lf); leaves.push(lf);
+      }
 
-      function pop(x, y, text, color, size) {
-        pops.push({ x: x, y: y, text: text, color: color || '#2A2118', life: 0.9, max: 0.9, size: size || 22 });
+      /* ground + hills */
+      var gUnitSphere = new T.SphereGeometry(1, 10, 6);
+      var ground = th.mesh(new T.CircleGeometry(46, 28), th.lambert(0x9adba2, { flat: false }), false, true);
+      ground.rotation.x = -Math.PI / 2; S.add(ground);
+      for (var mi = 0; mi < 7; mi++) {
+        var md = th.mesh(gUnitSphere, th.lambert(mi % 2 ? 0xb7e6bf : 0xc9efd0, { flat: false }), false, false);
+        md.position.set((mi - 3) * 5.2, 0.2, -9 - (mi % 3) * 4);
+        md.scale.set(4.5 + (mi % 3) * 1.8, 1.2 + (mi % 2) * 0.6, 3.2 + (mi % 2) * 2);
+        S.add(md);
+      }
+
+      /* background bamboo forest */
+      var bgStalks = [];
+      for (var b = 0; b < 16; b++) {
+        var bx = (b % 8 - 3.5) * 2.9 + (Math.random() - 0.5);
+        if (Math.abs(bx) < 2.6) bx += bx >= 0 ? 2.8 : -2.8;
+        var bz = -5 - Math.random() * 17;
+        var hgt = 130, rad = 0.2 + Math.random() * 0.17;
+        var bg = new T.Group();
+        var col = [0x74c787, 0x8bd497, 0x62b579][b % 3];
+        var st = th.mesh(new T.CylinderGeometry(rad, rad * 1.08, hgt, 7), th.lambert(col), false, false);
+        st.position.y = hgt / 2; bg.add(st);
+        for (var q = 0; q < 6; q++) {
+          var qh = 3 + q * 9 + (b % 3) * 2;
+          var dirx = (q + b) % 2 ? 1 : -1;
+          var tuft = th.mesh(gLeaf, th.lambert([0x6cc772, 0x8fd99a][(b + q) % 2]), false, false);
+          tuft.position.set(dirx * (rad + 0.45), qh, 0);
+          tuft.scale.set(1.6 + (q % 2) * 0.5, 0.16, 0.56);
+          tuft.rotation.z = dirx * 0.5;
+          bg.add(tuft);
+        }
+        bg.position.set(bx, 0, bz);
+        bg.userData.phase = b * 1.7;
+        S.add(bg); bgStalks.push(bg);
+      }
+
+      /* sun + clouds */
+      var sunDisc = th.mesh(new T.SphereGeometry(5.5, 16, 12), th.basic(0xffe07a, { fog: false }), false, false);
+      sunDisc.position.set(24, 88, -120); S.add(sunDisc);
+      var sunGlow = th.mesh(new T.SphereGeometry(8.5, 16, 12), th.basic(0xfff0b0, { fog: false, transparent: true, opacity: 0.3 }), false, false);
+      sunGlow.position.copy(sunDisc.position); S.add(sunGlow);
+
+      var clouds = [];
+      var matCloud = th.lambert(0xffffff, { flat: false, emissive: 0xa9c8e6, emissiveIntensity: 0.55 });
+      for (var c = 0; c < 8; c++) {
+        var cg = new T.Group();
+        for (var cp = 0; cp < 3; cp++) {
+          var puff = th.mesh(gUnitSphere, matCloud, false, false);
+          puff.position.set((cp - 1) * 1.9, (cp % 2) * 0.5, (cp % 2) * 0.5);
+          puff.scale.set(1.7, 0.8, 0.9);
+          cg.add(puff);
+        }
+        cg.position.set((c % 4 - 1.5) * 15 + Math.random() * 4, 13 + c * 9 + Math.random() * 4, -30 - Math.random() * 16);
+        cg.scale.setScalar(1.1 + Math.random() * 1.2);
+        S.add(cg); clouds.push(cg);
+      }
+
+      /* ---------------- panda ---------------- */
+      var panda = new T.Group();
+      var gBody = new T.SphereGeometry(0.42, 14, 10);
+      var gHead = new T.SphereGeometry(0.40, 16, 12);
+      var gEar = new T.SphereGeometry(0.14, 10, 8);
+      var gPatch = new T.SphereGeometry(0.12, 10, 8);
+      var gSmall = new T.SphereGeometry(0.04, 8, 6);
+      var gArm = new T.CapsuleGeometry(0.085, 0.32, 4, 8);
+      var gLeg = new T.CapsuleGeometry(0.1, 0.26, 4, 8);
+
+      var body = th.mesh(gBody, matWhite, true, false); body.scale.set(0.95, 1.05, 0.86); body.position.set(0, 0.62, 0); panda.add(body);
+      var head = th.mesh(gHead, matWhite, true, false); head.position.set(0, 1.24, 0.05); panda.add(head);
+      var earL = th.mesh(gEar, matBlack, true, false); earL.position.set(-0.30, 1.53, 0); panda.add(earL);
+      var earR = th.mesh(gEar, matBlack, true, false); earR.position.set(0.30, 1.53, 0); panda.add(earR);
+      var patchL = th.mesh(gPatch, matBlack, false, false); patchL.scale.set(1, 1.28, 0.42); patchL.position.set(-0.155, 1.28, 0.36); panda.add(patchL);
+      var patchR = th.mesh(gPatch, matBlack, false, false); patchR.scale.set(1, 1.28, 0.42); patchR.position.set(0.155, 1.28, 0.36); panda.add(patchR);
+      var eyeL = th.mesh(gSmall, matEyeW, false, false); eyeL.position.set(-0.16, 1.29, 0.435); panda.add(eyeL);
+      var eyeR = th.mesh(gSmall, matEyeW, false, false); eyeR.position.set(0.16, 1.29, 0.435); panda.add(eyeR);
+      var pupL = th.mesh(new T.SphereGeometry(0.02, 8, 6), matEyeB, false, false); pupL.position.set(-0.16, 1.29, 0.468); panda.add(pupL);
+      var pupR = th.mesh(new T.SphereGeometry(0.02, 8, 6), matEyeB, false, false); pupR.position.set(0.16, 1.29, 0.468); panda.add(pupR);
+      var nose = th.mesh(new T.SphereGeometry(0.06, 8, 6), matBlack, false, false); nose.scale.set(1.3, 0.85, 0.8); nose.position.set(0, 1.15, 0.43); panda.add(nose);
+      var cheekL = th.mesh(gSmall, matPink, false, false); cheekL.scale.set(1.6, 1.3, 0.6); cheekL.position.set(-0.255, 1.13, 0.33); panda.add(cheekL);
+      var cheekR = th.mesh(gSmall, matPink, false, false); cheekR.scale.set(1.6, 1.3, 0.6); cheekR.position.set(0.255, 1.13, 0.33); panda.add(cheekR);
+
+      var armLP = new T.Group(); armLP.position.set(-0.40, 0.86, 0.10); panda.add(armLP);
+      var armLM = th.mesh(gArm, matBlack, true, false); armLM.position.y = -0.18; armLP.add(armLM);
+      var armRP = new T.Group(); armRP.position.set(0.40, 0.86, 0.10); panda.add(armRP);
+      var armRM = th.mesh(gArm, matBlack, true, false); armRM.position.y = -0.18; armRP.add(armRM);
+
+      var legLP = new T.Group(); legLP.position.set(-0.20, 0.30, 0.10); panda.add(legLP);
+      var legLM = th.mesh(gLeg, matBlack, true, false); legLM.position.y = -0.14; legLP.add(legLM);
+      var legRP = new T.Group(); legRP.position.set(0.20, 0.30, 0.10); panda.add(legRP);
+      var legRM = th.mesh(gLeg, matBlack, true, false); legRM.position.y = -0.14; legRP.add(legRM);
+
+      panda.scale.setScalar(0.86);
+      S.add(panda);
+
+      /* falling leaves (3D confetti around the tower) */
+      var flutter = [];
+      var matFlutters = [th.basic(0x7fd584, { side: T.DoubleSide }), th.basic(0xa8e6a0, { side: T.DoubleSide }), th.basic(0xffe38a, { side: T.DoubleSide })];
+      var gFlutter = new T.SphereGeometry(0.07, 5, 3);
+      for (var fi = 0; fi < 16; fi++) {
+        var fm = th.mesh(gFlutter, matFlutters[fi % 3], false, false);
+        fm.scale.set(1.6, 0.2, 0.8);
+        fm.position.set(U.rand(-5, 5), U.rand(0, 12), U.rand(-2.5, 3.5));
+        fm.userData = { vx: U.rand(-0.25, 0.25), vy: U.rand(0.35, 0.8), ph: U.rand(0, 6) };
+        S.add(fm); flutter.push(fm);
+      }
+
+      /* ---------------- gameplay helpers ---------------- */
+      function hf() { return U.clamp(height / 30, 0, 1); }
+
+      function deflectAt(h) {
+        // 각 높이에서의 좌우 변위(m). 기울기가 클수록·높을수록 크게 휘고, 위로 갈수록 더 휜다.
+        if (h <= 0) return 0;
+        var Href = Math.max(7, height + 9);
+        var r = U.clamp(h / Href, 0, 1.8);
+        var base = 0.32 * h + 0.62 * h * r;
+        var wob = Math.sin(h * 0.5 - animT * 2.3) * 0.07 * (0.35 + 0.65 * hf()) * r * r * 4;
+        return tilt * base + wob;
+      }
+      function slopeAt(h) {
+        return Math.atan2(deflectAt(h + 0.25) - deflectAt(h - 0.25), 0.5);
+      }
+
+      function popPanda(text, color, size) {
+        var p = stage.project(deflectAt(height), height + 1.5, 0.5);
+        pops.push({ x: U.clamp(p.x + U.rand(-30, 30), 70, W - 70), y: U.clamp(p.y - 20, 170, 560), text: text, color: color || '#2A2118', life: 0.9, max: 0.9, size: size || 22 });
       }
 
       function end(headline, detail) {
         if (over) return;
-        over = true;
+        over = true; falling = false;
         var nodes = Math.floor(height * 2 + 0.0001);
         api.gameOver({
           score: Math.round(height * 100) / 100,
           display: U.fmt1(height),
           unit: 'm',
-          headline: headline || '여기까지!',
-          detail: (detail ? detail + ' · ' : '') + '마디 ' + nodes + '개 · 최고 콤보 ' + maxCombo,
+          headline: headline || fallHead || '균형을 잃었다!',
+          detail: (detail ? detail + ' · ' : '') + '마디 ' + nodes + '개 · 최고 균형 ' + maxCombo + ' · 기울기 ' + fallTiltDeg + '°',
           emoji: '🎋'
         });
       }
 
+      function setSub() {
+        var deg = Math.round(tilt * 180 / Math.PI);
+        var a = Math.abs(tilt);
+        var tail = a > LIMIT * 0.85 ? ' · ⚠ 위험!' : (a > WARN ? ' · ⚠ 쏠림!' : (combo > 1 ? ' · 균형 x' + combo : ''));
+        api.setSub('기울기 ' + deg + '° · 마디 ' + Math.floor(height * 2 + 0.0001) + '개' + tail);
+      }
+
+      function startFall() {
+        if (falling || over) return;
+        falling = true; fallT = 0; shake = 0.55; slipFlash = 0.9;
+        fallDir = tilt >= 0 ? 1 : -1;
+        fallHead = fallDir > 0 ? '오른쪽으로 쏠려 꺾였다!' : '왼쪽으로 쏠려 꺾였다!';
+        fallTiltDeg = Math.round(Math.min(LIMIT, Math.abs(tilt)) * 180 / Math.PI);
+        au.play('snap');
+        au.play('slip');
+        api.vibrate(70);
+        pandaFall.active = true;
+        pandaFall.x = deflectAt(height);
+        pandaFall.y = height;
+        pandaFall.vx = fallDir * 2.4;
+        pandaFall.vy = 1.2;
+        pandaFall.spin = 0;
+        popPanda('꺾였다!', '#C92A2A', 28);
+        parts.emit(W / 2, 340, { count: 16, colors: ['#A6E59B', '#57B45F', '#FFE08A', '#FFFFFF'], speed: [90, 260], angle: [0, Math.PI * 2], life: [0.4, 0.8], size: [3, 6], gravity: 380 });
+        setSub();
+      }
+
       function tap(side) {
-        if (over) return;
-        if (t - lastTapT < 0.085 && lastSide !== null) return;
-        var expect = lastSide === null ? side : (lastSide === 'L' ? 'R' : 'L');
-        if (side === expect) {
-          var interval = t - lastTapT;
-          var isRhythm = lastSide !== null && interval <= 0.8;
-          height += 0.5;
-          climbed = true;
-          if (isRhythm) { combo++; if (combo > maxCombo) maxCombo = combo; } else { combo = 0; }
-          lastSide = side;
-          if (side === 'L') armL = 0.18; else armR = 0.18;
-          au.play(side === 'L' ? 'tapL' : 'tapR');
-          parts.emit(sx(height), sy(height) + 26, { count: 4, colors: ['#A6E59B', '#57B45F', '#E2F8DB'], speed: [30, 95], angle: [-Math.PI * 0.92, -Math.PI * 0.08], life: [0.3, 0.6], size: [2, 4.5], gravity: 140 });
-          if (isRhythm && combo > 0 && combo % 5 === 0) {
+        if (over || falling) return;
+        if (t - lastTapT < 0.07) return;
+        var dir = side === 'L' ? -1 : 1;
+        var f = hf();
+        height += SEG;
+        climbed = true;
+        lastSide = side;
+        tilt += dir * 0.04;
+        tiltVel += dir * (0.95 + 0.62 * f);
+        if (side === 'L') armL = 0.2; else armR = 0.2;
+        climbAnim = 0.2;
+        au.play(side === 'L' ? 'tapL' : 'tapR');
+        api.vibrate(8);
+        var p = stage.project(deflectAt(height), height + 0.6, 0.4);
+        parts.emit(p.x, p.y, { count: 5, colors: ['#A6E59B', '#57B45F', '#E2F8DB'], speed: [40, 110], angle: [-Math.PI * 0.92, -Math.PI * 0.08], life: [0.3, 0.6], size: [2, 4.5], gravity: 160 });
+        if (Math.abs(tilt) < WARN) {
+          combo++;
+          if (combo > maxCombo) maxCombo = combo;
+          if (combo > 0 && combo % 5 === 0) {
             au.play('streak');
-            pop(sx(height) + 54, sy(height) - 44, combo >= 10 ? ('콤보 x' + combo + '!') : '찰지게!', '#F08C00', 24);
-            parts.emit(sx(height), sy(height) - 10, { count: 8, colors: ['#FFD43B', '#FFA94D', '#FFF3BF'], speed: [70, 170], angle: [0, Math.PI * 2], life: [0.4, 0.8], size: [3, 6], gravity: 180, shape: 'star' });
+            popPanda(combo >= 10 ? ('균형 x' + combo + '!') : '균형 완벽!', '#F08C00', 24);
+            parts.emit(p.x, p.y - 26, { count: 8, colors: ['#FFD43B', '#FFA94D', '#FFF3BF'], speed: [70, 170], angle: [0, Math.PI * 2], life: [0.4, 0.8], size: [3, 6], gravity: 180, shape: 'star' });
           }
         } else {
           combo = 0;
-          height = Math.max(0, height - 1.0);
-          shake = 0.32;
-          slipFlash = 0.55;
-          au.play('slip');
-          pop(sx(height), sy(height) - 44, '엇박! −1m', '#E8532F', 25);
-          parts.emit(sx(height), sy(height) + 8, { count: 10, colors: ['#FFFFFF', '#C7EFC0', '#9AD8A0'], speed: [70, 190], angle: [0, Math.PI * 2], life: [0.3, 0.6], size: [2, 5], gravity: 320 });
-          api.vibrate(35);
-          if (height <= 0 && climbed) end('바닥까지 스르륵…', '엇박 조심!');
         }
         lastTapT = t;
         api.setScore(U.fmt1(height), 'm');
-        api.setSub(lastSide ? ('다음: ' + (lastSide === 'L' ? '오른손 ▶' : '◀ 왼손') + (combo > 1 ? ' · 콤보 ' + combo : '')) : '시작!');
+        setSub();
       }
 
-      function leaf(ctx, x, y, ang, len, color) {
-        ctx.save();
-        ctx.translate(x, y);
-        ctx.rotate(ang);
-        ctx.beginPath();
-        ctx.ellipse(len * 0.5, 0, len * 0.5, len * 0.2, 0, 0, Math.PI * 2);
-        ctx.fillStyle = color;
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawCloud(ctx, cx, cy, s) {
-        ctx.save();
-        ctx.translate(cx, cy);
-        ctx.scale(s, s);
-        ctx.fillStyle = 'rgba(255,255,255,.92)';
-        ctx.beginPath();
-        ctx.ellipse(0, 0, 42, 17, 0, 0, Math.PI * 2);
-        ctx.ellipse(24, -8, 26, 14, 0, 0, Math.PI * 2);
-        ctx.ellipse(-22, -5, 22, 12, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-
-      function drawBgStalk(ctx, baseX, w, color, phase, speed) {
-        var hh = Math.floor(camH * speed / 1.4) * 1.4;
-        var top = camH * speed + 16;
-        for (; hh < top; hh += 1.4) {
-          var y = 720 - (hh - camH * speed) * METER * 0.8;
-          var x = baseX + Math.sin(hh * 0.9 + t * 0.7 + phase) * 6;
-          ctx.fillStyle = color;
-          ctx.fillRect(x - w / 2, y - 1.4 * METER * 0.8, w, 1.4 * METER * 0.8 - 3);
-          ctx.fillStyle = 'rgba(255,255,255,.22)';
-          ctx.fillRect(x - w / 2 + 2, y - 1.4 * METER * 0.8, w * 0.28, 1.4 * METER * 0.8 - 3);
+      /* ---------------- per-frame scene updates ---------------- */
+      function updateStalk() {
+        var startIdx = Math.floor((camH - 5.5) / SEG);
+        for (var i = 0; i < SEG_N; i++) {
+          var h = (startIdx + i) * SEG;
+          var x0 = deflectAt(h), x1 = deflectAt(h + SEG);
+          var ang = -Math.atan2(x1 - x0, SEG);
+          var vis = h > -0.01;
+          var sg = segs[i];
+          sg.visible = vis;
+          if (vis) { sg.position.set((x0 + x1) / 2, h + SEG / 2, 0); sg.rotation.z = ang; }
+          var rr = rings[i];
+          rr.visible = vis;
+          if (vis) { rr.position.set(x0, h, 0); rr.rotation.z = ang; }
+        }
+        // leaves every 3 nodes
+        var firstCluster = Math.ceil(startIdx / 3) * 3;
+        for (var k = 0; k < CLUSTER_N; k++) {
+          var ci = firstCluster + k * 3;
+          var hh = ci * SEG;
+          var xl = deflectAt(hh);
+          var sl = Math.atan2(deflectAt(hh + 0.3) - xl, 0.3);
+          var dir = (Math.floor(ci / 3) % 2 === 0) ? 1 : -1;
+          var la = leaves[k * 2], lb = leaves[k * 2 + 1];
+          var lv = hh > 0.4;
+          la.visible = lv; lb.visible = lv;
+          if (!lv) continue;
+          var sway = Math.sin(animT * 2.2 + hh * 0.6) * 0.12;
+          la.position.set(xl + dir * 0.36, hh + 0.05, 0.02);
+          la.rotation.z = (dir > 0 ? 0.52 : -0.52) - sl + sway;
+          lb.position.set(xl + dir * 0.30, hh + 0.02, -0.02);
+          lb.rotation.z = (dir > 0 ? 0.22 : -0.22) - sl - sway * 0.7;
         }
       }
 
-      function drawBamboo(ctx) {
-        var h0 = Math.max(0, camH - 3);
-        var h1 = camH + 12.5;
-        // side leaves & nodes
-        var nodeStart = Math.floor(h0 * 2) / 2;
-        for (var h = nodeStart; h <= h1 + 0.5; h += 0.5) {
-          var y = sy(h);
-          if (y < -80 || y > 760) continue;
-          var x = sx(h);
-          var idx = Math.round(h * 2);
-          if (idx > 0 && idx % 3 === 0) {
-            var dir = (idx / 3) % 2 === 0 ? 1 : -1;
-            var sway = Math.sin(t * 2 + h) * 0.12;
-            leaf(ctx, x + dir * 15, y - 4, dir > 0 ? (-0.35 + sway) : (Math.PI + 0.35 - sway), 44, '#4CAF50');
-            leaf(ctx, x + dir * 15, y - 4, dir > 0 ? (0.28 + sway) : (Math.PI - 0.28 - sway), 36, '#6CC772');
-          }
+      function updatePanda() {
+        if (pandaFall.active) {
+          var slopeF = 0;
+          panda.position.set(pandaFall.x + pandaFall.vx * Math.max(0, fallT - 0.05), pandaFall.y + Math.max(0, pandaFall.vy * fallT - 4.9 * fallT * fallT), 0.34 + fallT * 0.8);
+          panda.rotation.z = -fallDir * Math.min(2.4, fallT * 5.5);
+          panda.rotation.x = fallT * 2.2;
+          armLP.rotation.z = -1.9; armRP.rotation.z = 0.2;
+          legLP.rotation.z = -0.5; legRP.rotation.z = 0.6;
+          return;
         }
-        // main stalk: polyline
-        ctx.save();
-        ctx.lineCap = 'round';
-        ctx.lineJoin = 'round';
-        ctx.beginPath();
-        var first = true;
-        for (var hh = h0; hh <= h1; hh += 0.2) {
-          var yy = sy(hh), xx = sx(hh);
-          if (first) { ctx.moveTo(xx, yy); first = false; } else ctx.lineTo(xx, yy);
-        }
-        ctx.strokeStyle = '#3E9B4F';
-        ctx.lineWidth = 34;
-        ctx.stroke();
-        ctx.strokeStyle = '#58B55F';
-        ctx.lineWidth = 28;
-        ctx.stroke();
-        ctx.strokeStyle = 'rgba(134,214,122,.85)';
-        ctx.lineWidth = 7;
-        ctx.stroke();
-        // node rings
-        for (var hn = nodeStart; hn <= h1 + 0.5; hn += 0.5) {
-          var yn = sy(hn);
-          if (yn < -30 || yn > 730) continue;
-          var xn = sx(hn);
-          U.fillRR(ctx, xn - 19, yn - 4, 38, 8, 4, '#2F8441');
-          U.fillRR(ctx, xn - 19, yn - 4, 38, 3, 1.5, '#7FD584');
-        }
-        ctx.restore();
+        var px = deflectAt(height);
+        var sl = slopeAt(height);
+        var bobY = climbAnim > 0 ? Math.sin((1 - climbAnim / 0.2) * Math.PI) * 0.16 : Math.sin(animT * 2.4) * 0.03;
+        var shx = shake > 0 ? Math.sin(animT * 70) * 0.05 * (shake / 0.55) : 0;
+        panda.position.set(px + shx, height + bobY, 0.34);
+        panda.rotation.z = -sl * 0.92;
+        panda.rotation.x = 0;
+        var step = climbAnim > 0 ? Math.sin((1 - climbAnim / 0.2) * Math.PI) : 0;
+        var raiseL = armL > 0 ? Math.sin((1 - armL / 0.2) * Math.PI) : 0;
+        var raiseR = armR > 0 ? Math.sin((1 - armR / 0.2) * Math.PI) : 0;
+        armLP.rotation.z = -0.55 - raiseL * 1.7;
+        armRP.rotation.z = 0.55 + raiseR * 1.7;
+        legLP.rotation.z = -0.18 + step * 0.45;
+        legRP.rotation.z = 0.18 - step * 0.45;
       }
 
-      function drawPanda(ctx) {
-        var px = sx(height) + (shake > 0 ? Math.sin(t * 70) * 5 : 0);
-        var py = sy(height) - 30 + Math.sin(t * 9) * (lastSide ? 1.6 : 0);
-        // shadow on stalk
+      function updateAmbient(dtR) {
+        // leaves
+        for (var i = 0; i < flutter.length; i++) {
+          var fm = flutter[i];
+          fm.position.y += fm.userData.vy * dtR;
+          fm.position.x += (fm.userData.vx + Math.sin(animT * 2 + fm.userData.ph) * 0.35) * dtR;
+          fm.rotation.z += dtR * 2.2;
+          fm.rotation.x = Math.sin(animT * 3 + fm.userData.ph) * 0.8;
+          if (fm.position.y > camH + 12) { fm.position.y = camH - 3; fm.position.x = U.rand(-5, 5); fm.position.z = U.rand(-2.5, 3.5); }
+          if (fm.position.y < camH - 4) fm.position.y = camH + 11;
+        }
+        // background bamboo sway
+        for (var b = 0; b < bgStalks.length; b++) {
+          bgStalks[b].rotation.z = Math.sin(animT * 0.6 + bgStalks[b].userData.phase) * 0.022;
+        }
+        for (var c = 0; c < clouds.length; c++) {
+          clouds[c].position.x += dtR * 0.5;
+          if (clouds[c].position.x > 34) clouds[c].position.x = -34;
+        }
+      }
+
+      var camX = 0, camRoll = 0;
+      function updateCamera(dtR) {
+        var targetX = deflectAt(camH + 1.2) * 0.7;
+        camX += (targetX - camX) * Math.min(1, dtR * 8);
+        var shx = shake > 0 ? Math.sin(animT * 64) * 0.12 * (shake / 0.55) : 0;
+        var shy = shake > 0 ? Math.cos(animT * 52) * 0.08 * (shake / 0.55) : 0;
+        camera.position.set(camX + shx, camH + 1.25 + shy, 6.2);
+        camRoll += (tilt * 0.1 - camRoll) * Math.min(1, dtR * 6);
+        camera.up.set(Math.sin(camRoll), 1, 0).normalize();
+        camera.lookAt(deflectAt(camH + 2.6) * 0.8, camH + 2.15, 0);
+        var wantFov = 56 + Math.min(7, Math.abs(tilt) * 7);
+        if (Math.abs(camera.fov - wantFov) > 0.05) { camera.fov += (wantFov - camera.fov) * Math.min(1, dtR * 6); camera.updateProjectionMatrix(); }
+        // sun light follows the panda for crisp nearby shadows
+        sunLight.position.set(camX + 4.5, camH + 9, 6);
+        sunLight.target.position.set(deflectAt(height), height, 0);
+      }
+
+      /* ---------------- 2D overlay ---------------- */
+      function drawBalanceBar(ctx) {
+        var cx = 240, y = 100, halfW = 148;
+        var bw = 356, by = 81, bh = 38, bx = cx - bw / 2;
+        U.fillRR(ctx, bx, by, bw, bh, 19, 'rgba(255,255,255,.88)');
+        U.strokeRR(ctx, bx + 0.75, by + 0.75, bw - 1.5, bh - 1.5, 18.5, 'rgba(46,139,79,.3)', 1.5);
+        var tx = cx - halfW, tw = halfW * 2, ty = y - 5, thh = 10;
+        U.fillRR(ctx, tx, ty, tw, thh, 5, 'rgba(46,139,79,.14)');
+        var safeW = tw * (WARN / LIMIT);
+        var warnW = tw * 0.82;
+        U.fillRR(ctx, cx - safeW / 2, ty, safeW, thh, 5, 'rgba(64,192,87,.5)');
         ctx.save();
-        ctx.globalAlpha = 0.18;
         ctx.beginPath();
-        ctx.ellipse(px, sy(height) + 6, 26, 8, 0, 0, Math.PI * 2);
-        ctx.fillStyle = '#0A3A1A';
-        ctx.fill();
+        ctx.rect(cx - warnW / 2, ty, (warnW - safeW) / 2, thh);
+        ctx.rect(cx + safeW / 2, ty, (warnW - safeW) / 2, thh);
+        ctx.clip();
+        ctx.fillStyle = 'rgba(250,176,5,.62)';
+        ctx.fillRect(cx - warnW / 2, ty, warnW, thh);
         ctx.restore();
-        ctx.save();
-        ctx.translate(px, py);
-        // legs
-        U.circle(ctx, -16, 30, 9, '#2B2B2B');
-        U.circle(ctx, 16, 30, 9, '#2B2B2B');
-        // body
-        U.circle(ctx, 0, 4, 29, '#FFFFFF');
-        // ears
-        U.circle(ctx, -25, -24, 9, '#2B2B2B');
-        U.circle(ctx, 25, -24, 9, '#2B2B2B');
-        U.circle(ctx, -25, -24, 4, '#4A4A4A');
-        U.circle(ctx, 25, -24, 4, '#4A4A4A');
-        // face
-        U.circle(ctx, 0, -6, 25, '#FFFFFF');
-        U.ellipse(ctx, -10, -9, 6.6, 8, '#2B2B2B');
-        U.ellipse(ctx, 10, -9, 6.6, 8, '#2B2B2B');
-        U.circle(ctx, -10.5, -9, 2.4, '#FFFFFF');
-        U.circle(ctx, 10.5, -9, 2.4, '#FFFFFF');
-        U.ellipse(ctx, 0, 3, 3.4, 2.4, '#2B2B2B');
-        U.circle(ctx, -19, 5, 4, 'rgba(255,170,170,.85)');
-        U.circle(ctx, 19, 5, 4, 'rgba(255,170,170,.85)');
-        // arms
-        var lExt = armL > 0 ? 12 + Math.sin((1 - armL / 0.18) * Math.PI) * 8 : 0;
-        var rExt = armR > 0 ? 12 + Math.sin((1 - armR / 0.18) * Math.PI) * 8 : 0;
-        ctx.strokeStyle = '#2B2B2B';
-        ctx.lineWidth = 10;
-        ctx.lineCap = 'round';
-        ctx.beginPath();
-        ctx.moveTo(-20, 0);
-        ctx.quadraticCurveTo(-36 - lExt, 4, -40 - lExt, -16 - lExt * 0.7);
-        ctx.stroke();
-        ctx.beginPath();
-        ctx.moveTo(20, 0);
-        ctx.quadraticCurveTo(36 + rExt, 4, 40 + rExt, -16 - rExt * 0.7);
-        ctx.stroke();
-        ctx.restore();
+        U.fillRR(ctx, tx, ty, (tw - warnW) / 2, thh, 5, 'rgba(240,62,62,.82)');
+        U.fillRR(ctx, tx + tw - (tw - warnW) / 2, ty, (tw - warnW) / 2, thh, 5, 'rgba(240,62,62,.82)');
+        ctx.fillStyle = 'rgba(46,139,79,.65)';
+        ctx.fillRect(cx - 1, ty - 1, 2, thh + 2);
+
+        var u = tilt / LIMIT;
+        var uc = U.clamp(u, -1, 1);
+        var mx = cx + uc * halfW;
+        var a = Math.abs(u);
+        var col = a < WARN / LIMIT ? '#2E9E52' : (a < 0.82 ? '#F59F00' : '#E03131');
+        if (a > 0.6) {
+          ctx.save();
+          ctx.globalAlpha = 0.22 + Math.sin(t * 18) * 0.16;
+          U.circle(ctx, u > 0 ? tx + tw - 6 : tx + 6, y, 24, '#FF4D4D');
+          ctx.restore();
+        }
+        U.circle(ctx, mx, y + 1.5, 11.5, 'rgba(0,0,0,.2)');
+        U.circle(ctx, mx, y, 10.5, col);
+        U.circle(ctx, mx, y, 4.2, '#FFFFFF');
+        U.text(ctx, '◀', tx - 12, y, { size: 12, color: '#B03636' });
+        U.text(ctx, '▶', tx + tw + 12, y, { size: 12, color: '#B03636' });
+        U.text(ctx, '기울기 ' + Math.round(tilt * 180 / Math.PI) + '°', cx, by + bh + 13, {
+          size: 11.5, color: a > 0.6 ? '#C92A2A' : '#3E7A52', weight: 800, font: '800 11.5px "Noto Sans KR", sans-serif'
+        });
       }
 
       function drawZones(ctx) {
-        var expect = lastSide === null ? null : (lastSide === 'L' ? 'R' : 'L');
         var y = 646, h = 56, lw = 214;
         var pulse = 0.5 + Math.sin(t * 7) * 0.5;
-        // left
-        drawZone(ctx, 16, y, lw, h, 'L', expect === 'L');
-        drawZone(ctx, W - 16 - lw, y, lw, h, 'R', expect === 'R');
-        function drawZone(ctx2, x, yy, w, hh, side, active) {
-          U.fillRR(ctx2, x, yy, w, hh, 20, active ? 'rgba(58,155,80,.96)' : 'rgba(255,255,255,.72)');
+        drawZone(16, 'L', armL > 0);
+        drawZone(W - 16 - lw, 'R', armR > 0);
+        function drawZone(x, side, active) {
+          var on = active || (tilt * (side === 'L' ? -1 : 1) > WARN * 0.5);
+          U.fillRR(ctx, x, y, lw, h, 20, active ? 'rgba(58,155,80,.96)' : 'rgba(255,255,255,.76)');
           if (active) {
-            ctx2.save();
-            ctx2.globalAlpha = 0.35 + pulse * 0.3;
-            U.strokeRR(ctx2, x - 3, yy - 3, w + 6, hh + 6, 22, '#2E8B4F', 3);
-            ctx2.restore();
+            ctx.save(); ctx.globalAlpha = 0.35 + pulse * 0.3;
+            U.strokeRR(ctx, x - 3, y - 3, lw + 6, h + 6, 22, '#2E8B4F', 3);
+            ctx.restore();
           } else {
-            U.strokeRR(ctx2, x, yy, w, hh, 20, 'rgba(62,155,79,.28)', 2);
+            U.strokeRR(ctx, x, y, lw, h, 20, 'rgba(62,155,79,.28)', 2);
           }
           var col = active ? '#FFFFFF' : '#5B6B54';
-          var cx = x + w / 2;
-          var label = side === 'L' ? '◀ 왼손' : '오른손 ▶';
+          var cx = x + lw / 2;
+          var label = side === 'L' ? '◀ 왼쪽' : '오른쪽 ▶';
           if (!isTouch) {
             var key = side === 'L' ? 'A' : 'D';
-            var kx = cx - 56;
-            U.fillRR(ctx2, kx - 19, yy + 13, 38, 30, 8, active ? 'rgba(255,255,255,.94)' : '#FFFFFF');
-            U.strokeRR(ctx2, kx - 19, yy + 14.5, 38, 30, 8, active ? '#2E8B4F' : 'rgba(62,155,79,.4)', 2);
-            U.text(ctx2, key, kx, yy + 29, { size: 17, color: active ? '#2E8B4F' : '#5B6B54', baseline: 'middle' });
-            U.text(ctx2, label, cx + 22, yy + 29, { size: 21, color: col });
+            var kx = cx - 50;
+            U.fillRR(ctx, kx - 19, y + 13, 38, 30, 8, active ? 'rgba(255,255,255,.94)' : '#FFFFFF');
+            U.strokeRR(ctx, kx - 19, y + 14.5, 38, 30, 8, active ? '#2E8B4F' : 'rgba(62,155,79,.4)', 2);
+            U.text(ctx, key, kx, y + 29, { size: 17, color: active ? '#2E8B4F' : '#5B6B54', baseline: 'middle' });
+            U.text(ctx, label, cx + 26, y + 29, { size: 20, color: col });
           } else {
-            U.text(ctx2, label, cx, yy + 29, { size: 22, color: col });
+            U.text(ctx, label, cx, y + 29, { size: 22, color: col });
           }
         }
+      }
+
+      function drawOverlay(ctx) {
+        // slip / danger vignette
+        var dangerA = Math.abs(tilt) > WARN ? 0.25 + (Math.abs(tilt) / LIMIT) * 0.4 + Math.sin(t * 16) * 0.08 : 0;
+        var va = Math.max(slipFlash * 0.55, dangerA);
+        if (va > 0.01) {
+          ctx.save();
+          ctx.globalAlpha = U.clamp(va, 0, 0.85);
+          var vg = ctx.createRadialGradient(W / 2, H / 2, 130, W / 2, H / 2, 430);
+          vg.addColorStop(0, 'rgba(232,83,47,0)');
+          vg.addColorStop(1, 'rgba(232,83,47,.8)');
+          ctx.fillStyle = vg;
+          ctx.fillRect(0, 0, W, H);
+          ctx.restore();
+        }
+
+        // height markers projected from the 3D stalk
+        var mStart = Math.max(0, Math.floor(camH) + 1);
+        for (var m = mStart; m <= camH + 11; m++) {
+          if (m % 2 !== 0 || m === 0) continue;
+          var pm = stage.project(deflectAt(m), m, 0);
+          if (pm.y < 170 || pm.y > 600) continue;
+          U.fillRR(ctx, 16, pm.y - 1, 36, 2, 1, 'rgba(46,139,79,.32)');
+          U.text(ctx, m + 'm', 56, pm.y, { size: 12, color: 'rgba(46,139,79,.85)', align: 'left', font: '800 12px "Noto Sans KR", sans-serif', weight: 800 });
+        }
+
+        drawBalanceBar(ctx);
+
+        if (combo >= 3 && !over) {
+          U.fillRR(ctx, 12, 14, 108, 30, 15, 'rgba(42,33,24,.78)');
+          U.text(ctx, '🔥 x' + combo, 66, 30, { size: 16, color: '#FFD43B' });
+        }
+
+        if (!climbed && !over && !falling) {
+          var a = 0.62 + Math.sin(t * 4) * 0.32;
+          U.text(ctx, isTouch ? '왼쪽 · 오른쪽 번갈아 탭해 균형 잡기!' : 'A · D 로 균형 잡으며 올라가기!', W / 2, 432, { size: 19, color: '#1F5E33', alpha: a });
+          U.text(ctx, '누른 쪽으로 기울어요 · 한쪽만 누르면 꺾여요', W / 2, 460, { size: 13.5, color: '#3E8B56', alpha: a * 0.95, weight: 800, font: '800 13.5px "Noto Sans KR", sans-serif' });
+        }
+        if (Math.abs(tilt) > WARN && !over && !falling) {
+          var wa = 0.65 + Math.sin(t * 16) * 0.35;
+          var leftSide = tilt < 0;
+          U.fillRR(ctx, W / 2 - 138, 144, 276, 34, 17, 'rgba(201,42,42,' + (0.78 + wa * 0.2) + ')');
+          U.text(ctx, leftSide ? '⚠ 왼쪽으로 쏠려요! D를 눌러 균형!' : '⚠ 오른쪽으로 쏠려요! A를 눌러 균형!', W / 2, 161, { size: 14.5, color: '#FFFFFF' });
+        }
+
+        for (var p = 0; p < pops.length; p++) {
+          var pp = pops[p];
+          U.text(ctx, pp.text, pp.x, pp.y, { size: pp.size, color: pp.color, alpha: U.clamp(pp.life / pp.max * 1.4, 0, 1), stroke: '#FFFFFF', strokeW: 5 });
+        }
+        parts.draw(ctx);
+        drawZones(ctx);
       }
 
       return {
         update: function (dt) {
-          t += dt;
-          if (over) { parts.update(dt); return; }
+          t += dt; animT += dt;
           armL = Math.max(0, armL - dt);
           armR = Math.max(0, armR - dt);
           shake = Math.max(0, shake - dt);
           slipFlash = Math.max(0, slipFlash - dt);
-          camH = U.damp(camH, Math.max(0, height - 3.3), 5, dt);
+          climbAnim = Math.max(0, climbAnim - dt);
+          warnCD -= dt;
+          camH = U.damp(camH, height, 5, dt);
+          if (falling) {
+            fallT += dt;
+            tiltVel += fallDir * 4.5 * dt;
+            tilt += tiltVel * dt;
+            tilt = U.clamp(tilt, -1.15, 1.15);
+            parts.update(dt);
+            for (var fp = pops.length - 1; fp >= 0; fp--) { pops[fp].life -= dt; pops[fp].y -= 42 * dt; if (pops[fp].life <= 0) pops.splice(fp, 1); }
+            if (fallT > 0.66) end();
+            return;
+          }
+          if (over) { parts.update(dt); return; }
 
-          if (climbed && lastSide !== null && t - lastTapT > 1.2) {
-            var slide = Math.min(4.6, 1.3 + (t - lastTapT - 1.2) * 2.6);
-            height = Math.max(0, height - slide * dt);
-            api.setScore(U.fmt1(height), 'm');
-            if (height <= 0) {
-              end('손을 놓쳐 스르륵…', '빠르게 번갈아 탭!');
-            } else if (Math.random() < dt * 14) {
-              parts.emit(sx(height) + U.rand(-14, 14), sy(height) + 20, { count: 1, colors: ['#9BE08E', '#DFF7D6'], speed: [10, 40], angle: [-Math.PI * 0.8, -Math.PI * 0.2], life: [0.3, 0.5], size: [2, 4], gravity: 60 });
-            }
+          // ---- balance physics ----
+          var f = hf();
+          var netK = 4.6 - 1.8 * f;                 // 복원(스프링) - 불안정(뒤집힌 진자) 합성 강성
+          var unst = 0.8 + 1.8 * f;                 // 높이 올라갈수록 중심이 불안정해진다
+          var stiff = Math.max(0.2, netK - unst);
+          var damp = 1.5 - 0.55 * f;
+          var windAmp = 0.32 + 1.15 * f;
+          var wind = (Math.sin(t * 0.9 + 0.4) * 0.6 + Math.sin(t * 1.9 + 1.7) * 0.35 + Math.sin(t * 3.1 + 0.7) * 0.15) * windAmp;
+          var acc = -stiff * tilt - damp * tiltVel + wind;
+          tiltVel += acc * dt;
+          tilt += tiltVel * dt;
+
+          if (Math.abs(tilt) > LIMIT) {
+            startFall();
+          } else if (Math.abs(tilt) > WARN) {
+            slipFlash = Math.max(slipFlash, 0.18 + (Math.abs(tilt) / LIMIT) * 0.2);
+            if (warnCD <= 0) { au.play('warn'); warnCD = 0.75; }
+            combo = 0;
+            setSub();
           }
-          // floating leaves
-          if (Math.random() < dt * 1.4) {
-            flakes.push({ x: U.rand(-20, W + 20), y: -10, vx: U.rand(-18, 18), vy: U.rand(24, 52), rot: U.rand(0, 6), vr: U.rand(-2, 2), s: U.rand(8, 15), col: U.pick(['#7FD584', '#A8E6A0', '#FFE38A']) });
-          }
-          for (var i = flakes.length - 1; i >= 0; i--) {
-            var f = flakes[i];
-            f.x += (f.vx + Math.sin(t * 2 + f.rot) * 22) * dt;
-            f.y += f.vy * dt;
-            f.rot += f.vr * dt;
-            if (f.y > H + 20) flakes.splice(i, 1);
-          }
-          for (var j = pops.length - 1; j >= 0; j--) {
-            var p = pops[j];
-            p.life -= dt;
-            p.y -= 42 * dt;
-            if (p.life <= 0) pops.splice(j, 1);
-          }
+          for (var j = pops.length - 1; j >= 0; j--) { pops[j].life -= dt; pops[j].y -= 42 * dt; if (pops[j].life <= 0) pops.splice(j, 1); }
           parts.update(dt);
         },
 
         draw: function (ctx) {
-          // sky
-          var sky = ctx.createLinearGradient(0, 0, 0, H);
-          sky.addColorStop(0, '#BCE7FF');
-          sky.addColorStop(0.55, '#E3F7F0');
-          sky.addColorStop(1, '#F4FBE4');
-          ctx.fillStyle = sky;
-          ctx.fillRect(0, 0, W, H);
-          // sun
-          ctx.save();
-          ctx.globalAlpha = 0.9;
-          U.circle(ctx, 372, 92, 54, 'rgba(255,236,160,.45)');
-          U.circle(ctx, 372, 92, 36, '#FFE07A');
-          ctx.restore();
-          // clouds
-          for (var c = 0; c < clouds.length; c++) {
-            var cl = clouds[c];
-            var cy = ((cl.y - camH * METER * 0.1) % 780 + 780) % 780 - 30;
-            drawCloud(ctx, ((cl.x + t * 6 * cl.s) % 520 + 520) % 520 - 40, cy, cl.s);
-          }
-          // hills
-          var hillOff = (camH * METER * 0.14) % 400;
-          ctx.save();
-          ctx.fillStyle = '#CDEFD2';
-          for (var hi = 0; hi < 4; hi++) {
-            ctx.beginPath();
-            ctx.ellipse(60 + hi * 190, 700 + hillOff * 0.4, 170, 120, 0, Math.PI, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.fillStyle = '#B7E6BF';
-          for (var hj = 0; hj < 4; hj++) {
-            ctx.beginPath();
-            ctx.ellipse(160 + hj * 190, 740 + hillOff * 0.4, 180, 130, 0, Math.PI, Math.PI * 2);
-            ctx.fill();
-          }
-          ctx.restore();
-          // background stalks
-          drawBgStalk(ctx, 64, 20, 'rgba(104,190,116,.42)', 0.4, 0.55);
-          drawBgStalk(ctx, 118, 14, 'rgba(126,206,134,.34)', 1.8, 0.45);
-          drawBgStalk(ctx, 382, 22, 'rgba(104,190,116,.4)', 2.6, 0.6);
-          drawBgStalk(ctx, 432, 13, 'rgba(126,206,134,.32)', 3.3, 0.42);
-
-          // ground at height 0
-          var gy = sy(0);
-          if (gy < H + 60) {
-            ctx.fillStyle = '#9ADBA2';
-            ctx.beginPath();
-            ctx.ellipse(240, gy + 44, 420, 70, 0, 0, Math.PI * 2);
-            ctx.fill();
-            ctx.fillStyle = '#B9EBBE';
-            ctx.beginPath();
-            ctx.ellipse(240, gy + 62, 420, 60, 0, 0, Math.PI * 2);
-            ctx.fill();
-          }
-
-          drawBamboo(ctx);
-
-          // height markers
-          var markStart = Math.floor(camH) + 1;
-          for (var m = markStart; m <= camH + 10; m++) {
-            if (m % 2 !== 0) continue;
-            var my = sy(m);
-            if (my < 40 || my > 600) continue;
-            U.fillRR(ctx, 18, my - 1, 46, 2, 1, 'rgba(46,139,79,.28)');
-            U.text(ctx, m + 'm', 70, my, { size: 12, color: 'rgba(46,139,79,.75)', align: 'left', font: '800 12px "Noto Sans KR", sans-serif', weight: 800 });
-          }
-
-          drawPanda(ctx);
-
-          // slip red vignette
-          if (slipFlash > 0) {
-            ctx.save();
-            ctx.globalAlpha = slipFlash * 0.55;
-            var vg = ctx.createRadialGradient(W / 2, H / 2, 120, W / 2, H / 2, 420);
-            vg.addColorStop(0, 'rgba(232,83,47,0)');
-            vg.addColorStop(1, 'rgba(232,83,47,.8)');
-            ctx.fillStyle = vg;
-            ctx.fillRect(0, 0, W, H);
-            ctx.restore();
-          }
-
-          // falling leaves
-          for (var k = 0; k < flakes.length; k++) {
-            var f = flakes[k];
-            ctx.save();
-            ctx.translate(f.x, f.y);
-            ctx.rotate(f.rot);
-            ctx.beginPath();
-            ctx.ellipse(0, 0, f.s, f.s * 0.4, 0, 0, Math.PI * 2);
-            ctx.fillStyle = f.col;
-            ctx.fill();
-            ctx.restore();
-          }
-
-          // combo badge
-          if (combo >= 3 && !over) {
-            U.fillRR(ctx, 16, 18, 112, 38, 19, 'rgba(42,33,24,.78)');
-            U.text(ctx, '🔥 x' + combo, 72, 38, { size: 19, color: '#FFD43B' });
-          }
-
-          // wait-for-start hint
-          if (!climbed && !over) {
-            var a = 0.55 + Math.sin(t * 4) * 0.35;
-            U.text(ctx, isTouch ? '왼손 → 오른손 번갈아 탭!' : 'A, D 번갈아 눌러 올라가기!', W / 2, 520, { size: 19, color: '#1F5E33', alpha: a });
-            U.text(ctx, '멈추면 미끄러져요', W / 2, 548, { size: 14, color: '#3E8B56', alpha: a * 0.9, weight: 800, font: '800 14px "Noto Sans KR", sans-serif' });
-          }
-
-          // pops
-          for (var p = 0; p < pops.length; p++) {
-            var pp = pops[p];
-            U.text(ctx, pp.text, pp.x, pp.y, { size: pp.size, color: pp.color, alpha: U.clamp(pp.life / pp.max * 1.4, 0, 1), stroke: '#FFFFFF', strokeW: 5 });
-          }
-
-          parts.draw(ctx);
-          drawZones(ctx);
+          if (disposed) return;
+          var now = performance.now();
+          var dtR = lastDraw ? Math.min(0.05, Math.max(0, (now - lastDraw) / 1000)) : 0.016;
+          lastDraw = now;
+          if (over) { animT += dtR; shake = Math.max(0, shake - dtR); }
+          updateStalk();
+          updatePanda();
+          updateAmbient(dtR);
+          updateCamera(dtR);
+          stage.render();
+          drawOverlay(ctx);
         },
 
-        down: function (x, y) { tap(x < W / 2 ? 'L' : 'R'); },
+        down: function (x) { tap(x < W / 2 ? 'L' : 'R'); },
         move: function () {},
         up: function () {},
-        key: function (code, down) {
-          if (!down) return true;
+        cancel: function () {},
+        blur: function () {},
+        key: function (code, down, repeat) {
+          if (!down || repeat) return true;
           if (code === 'KeyA' || code === 'ArrowLeft') tap('L');
           else if (code === 'KeyD' || code === 'ArrowRight') tap('R');
           return true;
         },
         forceEnd: function () { end('테스트 종료'); },
-        debug: function () { return { t: t, height: height, camH: camH, lastSide: lastSide, combo: combo, maxCombo: maxCombo, over: over, score: Math.round(height * 100) / 100, pops: pops.length }; },
-        destroy: function () { parts.clear(); }
+        debug: function () {
+          return {
+            t: t, height: height, camH: camH, tilt: tilt, tiltVel: tiltVel, tiltDeg: Math.round(tilt * 180 / Math.PI),
+            lastSide: lastSide, combo: combo, maxCombo: maxCombo, over: over, falling: falling,
+            score: Math.round(height * 100) / 100, pops: pops.length, webgl: true, limit: LIMIT, warn: WARN
+          };
+        },
+        destroy: function () {
+          disposed = true;
+          parts.clear();
+          stage.dispose();
+        }
       };
     }
   });

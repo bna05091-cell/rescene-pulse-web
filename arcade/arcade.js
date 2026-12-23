@@ -783,6 +783,7 @@
     var best = state.best[g.id];
     var plays = state.plays[g.id] || 0;
     var badges = '';
+    if (g.three3d) badges += '<span class="pill three-d">3D</span>';
     if (newest.indexOf(g.id) !== -1) badges += '<span class="pill new">NEW</span>';
     if (hot.indexOf(g.id) !== -1) badges += '<span class="pill hot">🔥 HOT</span>';
     var chips = (g.badges || []).map(function (b) { return '<span class="chip">' + U.esc(b) + '</span>'; }).join('');
@@ -1252,6 +1253,7 @@
     hudBar.classList.remove('show');
 
     currentAPI = makeAPI(def);
+    if (currentGame && currentGame.destroy) { try { currentGame.destroy(); } catch (e) {} }
     currentGame = null;
     try {
       currentGame = def.create(currentAPI) || {};

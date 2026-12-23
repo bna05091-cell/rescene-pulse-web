@@ -873,3 +873,9 @@ html[data-theme="dark"] .tab:hover{color:#fff}
 @media (max-width:760px){
   .card-rule{-webkit-line-clamp:3; display:-webkit-box}
 }
+
+/* ---- 3D (Three.js) upgrade: glass "3D" pill badge + GL canvas layer ---- */
+.pill.three-d{background:linear-gradient(135deg, rgba(103,65,217,.94), rgba(58,160,255,.94)); box-shadow:0 4px 12px rgba(80,90,230,.36), inset 0 1px 0 rgba(255,255,255,.35); letter-spacing:.06em}
+.canvas-wrap.has-gl{background:#0b0d18}
+.canvas-wrap.has-gl canvas.gl-canvas{display:block}
+html[data-theme="dark"] .corner-badges .pill.three-d{background:linear-gradient(135deg, rgba(124,92,255,.96), rgba(70,170,255,.94)); border-color:rgba(255,255,255,.3); box-shadow:0 4px 14px rgba(90,110,255,.45), inset 0 1px 0 rgba(255,255,255,.3)}

@@ -4,16 +4,18 @@
 
 ## 구성
 - `index.html` · `style.css` · `theme-init.js` · `arcade.js` — 포털, 플레이어 셸, 라이트/다크 리퀴드 글래스 테마, Web Audio 효과음, `LeaderboardService`
-- `games/*.js` — 9종 게임 모듈 (`QA.register`)
-  1. `bamboo` 🎋 흔들 대나무 오르기 — 좌/우 교대 탭(PC `A`/`D`, `←`/`→`)
-  2. `cart` 🛒 폭주 쇼핑카트 — 20초 타임어택, 누르고 가속(`W`/`↑`/`Space`) + `A`/`D`/드래그
+- `vendor/three.min.js` — Three.js r159 UMD 로컬 번들(668KB, CSP `script-src 'self'`용, CDN 미사용)
+- `games/three-stage.js` — 3D 게임 공용 스테이지 헬퍼(WebGL 캔버스 레이어, `renderer.dispose`/`forceContextLoss` 정리, WebGL 미지원 2D 폴백, 공용 머티리얼/캔버스 텍스처)
+- `games/*.js` — 9종 게임 모듈 (`QA.register`). `bamboo`·`exit`·`cart`·`burger` 4종은 Three.js 로우폴리 3D(`three3d: true`, 포털 카드에 `3D` 배지)
+  1. `bamboo` 🎋 흔들 대나무 오르기 — 3D 균형 물리: `A`/`←`·`D`/`→` 누른 쪽으로 대나무가 기울며 한 마디 상승, 한계(±40°) 넘으면 꺾여서 게임 오버
+  2. `cart` 🛒 폭주 쇼핑카트 — 3D 마트 코너링: 20초 타임어택, 누르고 가속(`W`/`↑`/`Space`) + `A`/`D`/드래그
   3. `ramen` 🍜 물선 딱! 컵라면 — 5라운드, 평균 오차 mm (낮을수록 1위)
   4. `cheese` 🧀 치즈스틱 끝장 늘이기 — 텐션 100%면 스냅 (`W`/`↑`/`Space`/길게 누르기)
   5. `bus` 🚌 막차 아슬아슬 슬라이딩 — 문 틈 통과 + 점프/슬라이드 (`A`/`D`, `Space`, `S`/`↓`)
   6. `toilet` 🧻 두루마리 휴지 끝장 풀기 — 10초, 아래로 쓸기(`S`/`↓`/`Space` 연타도 OK)
   7. `egg` 🍳 노른자 사수 계란 뒤집기 — 타이밍 스와이프/탭(`Space`/`W`/`↑`)
-  8. `burger` 🍔 흔들흔들 버거 타워 — 재료 타이밍 캐치(`Space`/클릭), 단위 층
-  9. `exit` 🏃 사람 피해서 출구까지! — 100m 복도 최단 시간(초, 낮을수록 1위), `A`/`D`, `W` 가속, `Space` 대시
+  8. `burger` 🍔 흔들흔들 버거 타워 — 3D 접시·꼬치 타워: 재료 타이밍 캐치(`Space`/클릭), 단위 층
+  9. `exit` 🏃 사람 피해서 출구까지! — 3D 지하철/쇼핑몰 복도 100m 최단 시간(초, 낮을수록 1위), `A`/`D`, `W` 가속, `Space` 대시
 
 ## 백엔드 (rescene-web-deploy/app.py)
 - `GET /arcade` → `/arcade/` 리다이렉트, `GET /arcade/` · `GET /arcade/<path>` — `send_from_directory` + 확장자 화이트리스트/경로 탈출 차단
