@@ -1,5 +1,7 @@
 import base64
+import hashlib
 import json
+import math
 import os
 import re
 import hmac
@@ -8,13 +10,14 @@ import sqlite3
 import time
 import unicodedata
 from html import escape as html_escape
-from flask import Flask, Response, g, jsonify, request, send_from_directory, session
+from flask import Flask, Response, g, jsonify, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
-ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or "rescene1234"
+# 보안: 평문 기본 비밀번호를 코드에 하드코딩하지 않음. (DB의 admin_password_hash 또는 서버 환경변수로만 인증)
+ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or ""
 app.config["SESSION_COOKIE_HTTPONLY"] = True
 app.config["SESSION_COOKIE_SAMESITE"] = "Lax"
 app.config["SESSION_COOKIE_SECURE"] = os.environ.get("COOKIE_SECURE", "1") == "1"
@@ -23,6 +26,30 @@ app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8MB 요청 크기 제한 (
 DATA_DIR = os.environ.get("DATA_DIR") or BASE_DIR
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "rescene.db")
+
+# ===== 1초겜 아케이드 (/arcade/) =====
+ARCADE_DIR = os.path.join(BASE_DIR, "arcade")
+ARCADE_MAX_ROWS = 10
+ARCADE_KEEP_ROWS = 200
+# 게임별 정렬 방향 화이트리스트: asc = 낮을수록 1위(오차 mm·완주 시간), desc = 높을수록 1위
+ARCADE_GAMES = {
+    "bamboo": "desc",
+    "cart": "desc",
+    "ramen": "asc",
+    "cheese": "desc",
+    "bus": "desc",
+    "toilet": "desc",
+    "egg": "desc",
+    "burger": "desc",
+    "exit": "asc",
+}
+ARCADE_ALLOWED_EXT = (".js", ".css", ".svg", ".png", ".jpg", ".jpeg", ".webp", ".ico", ".json", ".txt")
+ARCADE_CSP = (
+    "default-src 'self'; script-src 'self'; "
+    "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
+    "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
+    "object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+)
 
 
 # ===== 점검 모드(Maintenance Mode) =====
@@ -345,6 +372,209 @@ def serve_static_asset(filename):
     return ("Not Found", 404)
 
 
+# ===== 1초겜 아케이드: 정적 페이지 =====
+@app.get("/arcade")
+def arcade_redirect():
+    return redirect("/arcade/", code=301)
+
+
+@app.get("/arcade/")
+def arcade_index():
+    if not os.path.isfile(os.path.join(ARCADE_DIR, "index.html")):
+        return ("Arcade Not Found", 404)
+    resp = send_from_directory(ARCADE_DIR, "index.html")
+    resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    resp.headers["Content-Security-Policy"] = ARCADE_CSP
+    return resp
+
+
+@app.get("/arcade/<path:filename>")
+def arcade_static(filename):
+    safe = filename.replace("\\", "/")
+    parts = safe.split("/")
+    if not safe or safe.startswith("/") or any(p in ("", ".", "..") for p in parts):
+        return ("Not Found", 404)
+    if not safe.lower().endswith(ARCADE_ALLOWED_EXT):
+        return ("Not Found", 404)
+    full = os.path.realpath(os.path.join(ARCADE_DIR, *parts))
+    base = os.path.realpath(ARCADE_DIR)
+    if not (full == base or full.startswith(base + os.sep)) or not os.path.isfile(full):
+        return ("Not Found", 404)
+    resp = send_from_directory(ARCADE_DIR, safe)
+    resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    return resp
+
+
+# ===== 1초겜 아케이드: SQLite 기록판 API =====
+def _arcade_clean_text(raw, maxlen: int) -> str:
+    """사용자 입력 정리: 제어문자·HTML 꺾쇠 제거, 공백 정리, 길이 제한."""
+    s = str(raw if raw is not None else "")
+    s = "".join(ch for ch in s if ch >= " " and ch != "\x7f")
+    s = s.replace("<", "").replace(">", "").strip()
+    s = re.sub(r"\s+", " ", s)
+    return s[:maxlen]
+
+
+def _arcade_valid_score(raw):
+    """숫자 점수 검증: bool/NaN/Infinity/음수/과대값 차단. 유효하면 float, 아니면 None."""
+    if isinstance(raw, bool) or raw is None:
+        return None
+    if isinstance(raw, (int, float)):
+        v = float(raw)
+    elif isinstance(raw, str):
+        t = raw.strip()
+        if not re.fullmatch(r"\d{1,7}(\.\d{1,4})?", t):
+            return None
+        v = float(t)
+    else:
+        return None
+    if not math.isfinite(v) or v < 0 or v > 1_000_000:
+        return None
+    return round(v, 4)
+
+
+def _arcade_row(row) -> dict:
+    return {
+        "id": row["id"],
+        "game_id": row["game_id"],
+        "nickname": row["nickname"],
+        "score": row["score"],
+        "metric_display": row["metric_display"],
+        "detail": row["detail"] or "",
+        "created_at": row["created_at"],
+    }
+
+
+def _arcade_top(conn, game_id: str, limit: int = ARCADE_MAX_ROWS):
+    order = "ASC" if ARCADE_GAMES.get(game_id) == "asc" else "DESC"
+    return conn.execute(
+        "SELECT * FROM arcade_scores WHERE game_id = ? "
+        "ORDER BY score " + order + ", created_at ASC, id ASC LIMIT ?",
+        (game_id, limit),
+    ).fetchall()
+
+
+def _arcade_client_hash() -> str:
+    raw = (_client_key() + "|" + get_uid()).encode("utf-8", "ignore")
+    return hashlib.sha256(raw).hexdigest()[:24]
+
+
+@app.get("/api/arcade/scores")
+def arcade_get_scores():
+    game = (request.args.get("game") or "").strip()
+    with get_db() as conn:
+        if game:
+            if game not in ARCADE_GAMES:
+                return jsonify(ok=False, error="알 수 없는 게임이에요."), 400
+            resp = jsonify(
+                ok=True, game=game, order=ARCADE_GAMES[game], max=ARCADE_MAX_ROWS,
+                scores=[_arcade_row(r) for r in _arcade_top(conn, game)],
+            )
+        else:
+            games = {gid: [_arcade_row(r) for r in _arcade_top(conn, gid)] for gid in ARCADE_GAMES}
+            resp = jsonify(ok=True, games=games, orders=ARCADE_GAMES, max=ARCADE_MAX_ROWS, server_time=int(time.time()))
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/arcade/scores")
+def arcade_submit_score():
+    body = request.get_json(silent=True) or {}
+    game_id = str(body.get("game_id") or "").strip()
+    if game_id not in ARCADE_GAMES:
+        return jsonify(ok=False, error="알 수 없는 게임이에요."), 400
+    nick = _arcade_clean_text(body.get("nickname"), 12)
+    if not nick:
+        return jsonify(ok=False, error="닉네임을 1~12자로 입력해 주세요."), 400
+    if is_blocked_text(nick):
+        return jsonify(ok=False, error="사용할 수 없는 표현이 들어 있어요."), 400
+    score = _arcade_valid_score(body.get("score"))
+    if score is None:
+        return jsonify(ok=False, error="점수가 올바르지 않아요."), 400
+    display = _arcade_clean_text(body.get("metric_display"), 24)
+    if not display:
+        return jsonify(ok=False, error="기록 표시값이 필요해요."), 400
+    detail = _arcade_clean_text(body.get("detail"), 80)
+    now = int(time.time())
+    client_hash = _arcade_client_hash()
+    order = ARCADE_GAMES[game_id]
+    order_sql = "ASC" if order == "asc" else "DESC"
+    with get_db() as conn:
+        recent = conn.execute(
+            "SELECT COUNT(*) AS c FROM arcade_scores WHERE ip_hash = ? AND created_at > ?",
+            (client_hash, now - 60),
+        ).fetchone()["c"]
+        if recent >= 12:
+            return jsonify(ok=False, error="등록이 너무 빨라요. 잠시 후 다시 시도해 주세요."), 429
+        dup = conn.execute(
+            "SELECT id FROM arcade_scores WHERE ip_hash = ? AND game_id = ? AND score = ? AND created_at > ? LIMIT 1",
+            (client_hash, game_id, score, now - 20),
+        ).fetchone()
+        if dup:
+            return jsonify(ok=False, error="방금 같은 기록을 등록했어요."), 409
+        cur = conn.execute(
+            "INSERT INTO arcade_scores (game_id, nickname, score, metric_display, detail, ip_hash, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (game_id, nick, score, display, detail, client_hash, now),
+        )
+        new_id = cur.lastrowid
+        conn.execute(
+            "DELETE FROM arcade_scores WHERE game_id = ? AND id NOT IN ("
+            "SELECT id FROM arcade_scores WHERE game_id = ? ORDER BY score " + order_sql + ", created_at ASC, id ASC LIMIT ?)",
+            (game_id, game_id, ARCADE_KEEP_ROWS),
+        )
+        conn.commit()
+        rows = [_arcade_row(r) for r in _arcade_top(conn, game_id, ARCADE_MAX_ROWS)]
+        rank = None
+        for i, r in enumerate(rows):
+            if r["id"] == new_id:
+                rank = i + 1
+                break
+        if rank is None:
+            better_sql = "score < ?" if order == "asc" else "score > ?"
+            cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM arcade_scores WHERE game_id = ? AND (" + better_sql + " OR (score = ? AND (created_at < ? OR (created_at = ? AND id < ?))))",
+                (game_id, score, score, now, now, new_id),
+            ).fetchone()["c"]
+            rank = cnt + 1
+    resp = jsonify(ok=True, id=new_id, rank=rank, rank_in_top=any(r["id"] == new_id for r in rows), game_id=game_id, order=order, scores=rows, max=ARCADE_MAX_ROWS)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.delete("/api/arcade/scores/<int:score_id>")
+def arcade_delete_score(score_id):
+    if not is_owner():
+        return jsonify(ok=False, error="관리자만 삭제할 수 있어요."), 403
+    with get_db() as conn:
+        row = conn.execute("SELECT game_id FROM arcade_scores WHERE id = ?", (score_id,)).fetchone()
+        if row is None:
+            return jsonify(ok=False, error="이미 삭제된 기록이에요."), 404
+        conn.execute("DELETE FROM arcade_scores WHERE id = ?", (score_id,))
+        conn.commit()
+        game_id = row["game_id"]
+        scores = [_arcade_row(r) for r in _arcade_top(conn, game_id)]
+    return jsonify(ok=True, game_id=game_id, scores=scores)
+
+
+@app.post("/api/arcade/scores/clear")
+def arcade_clear_scores():
+    if not is_owner():
+        return jsonify(ok=False, error="관리자만 초기화할 수 있어요."), 403
+    body = request.get_json(silent=True) or {}
+    game_id = str(body.get("game_id") or "").strip()
+    with get_db() as conn:
+        if game_id:
+            if game_id not in ARCADE_GAMES:
+                return jsonify(ok=False, error="알 수 없는 게임이에요."), 400
+            cur = conn.execute("DELETE FROM arcade_scores WHERE game_id = ?", (game_id,))
+        else:
+            cur = conn.execute("DELETE FROM arcade_scores")
+        conn.commit()
+        removed = cur.rowcount
+    return jsonify(ok=True, removed=removed, game_id=game_id or None)
+
+
 def get_uid() -> str:
     return getattr(g, "uid", "anon")
 
@@ -606,6 +836,26 @@ def get_db():
         )
         """
     )
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS arcade_scores (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            game_id TEXT NOT NULL,
+            nickname TEXT NOT NULL,
+            score REAL NOT NULL,
+            metric_display TEXT NOT NULL,
+            detail TEXT NOT NULL DEFAULT '',
+            ip_hash TEXT NOT NULL DEFAULT '',
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_arcade_scores_game ON arcade_scores (game_id, score)"
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_arcade_scores_ip ON arcade_scores (ip_hash, created_at)"
+    )
     return conn
 
 
@@ -622,7 +872,7 @@ def _verify_admin_password(conn, pw: str) -> bool:
     srow = conn.execute("SELECT value FROM settings WHERE key = 'admin_password_hash'").fetchone()
     if srow and srow["value"]:
         return check_password_hash(srow["value"], pw)
-    return hmac.compare_digest(pw, ADMIN_PASSWORD)
+    return bool(ADMIN_PASSWORD) and hmac.compare_digest(pw, ADMIN_PASSWORD)
 
 def is_owner() -> bool:
     return bool(session.get("is_admin"))

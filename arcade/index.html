@@ -1,0 +1,221 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>1초겜 아케이드 · QUICK ARCADE</title>
+<meta name="description" content="한 판 1초, 중독은 1분. 손가락 하나로 즐기는 오리지널 미니게임 8종 아케이드. 탭하면 바로 시작, 최고기록은 이 기기에 저장돼요.">
+<meta name="theme-color" content="#FBF6EC">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; object-src 'none'; base-uri 'self'; form-action 'none'">
+<meta property="og:title" content="1초겜 아케이드 · QUICK ARCADE">
+<meta property="og:description" content="한 판 1초, 중독은 1분. 손가락 하나로 즐기는 오리지널 미니게임 8종.">
+<meta property="og:type" content="website">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='16' fill='%23FF6B4A'/%3E%3Cpath d='M36 10 15 36h14l-3 18 23-28H35z' fill='%23FFF8E7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Jua&family=Noto+Sans+KR:wght@400;500;700;800;900&display=swap" rel="stylesheet">
+<script src="theme-init.js"></script>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div id="app">
+
+  <header class="topbar" id="topbar">
+    <div class="topbar-inner">
+      <a class="brand" href="#" id="brandHome" aria-label="1초겜 아케이드 홈">
+        <span class="logo" aria-hidden="true">
+          <svg viewBox="0 0 40 40" width="36" height="36"><rect width="40" height="40" rx="12" fill="#FF6B4A"/><path d="M22.5 6 10 22.5h8.4L16.8 34 30 17.2h-8.6z" fill="#FFF8E7"/></svg>
+        </span>
+        <span class="brand-text">
+          <strong>1초겜 아케이드</strong>
+          <em>QUICK ARCADE</em>
+        </span>
+      </a>
+      <div class="top-actions">
+        <label class="search" for="searchInput">
+          <svg viewBox="0 0 24 24" width="17" height="17" aria-hidden="true"><circle cx="11" cy="11" r="6.5" fill="none" stroke="currentColor" stroke-width="2.2"/><path d="m16 16 4.5 4.5" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg>
+          <input id="searchInput" type="search" placeholder="검색" autocomplete="off" enterkeyhint="search" aria-label="게임 검색">
+          <button type="button" id="searchClear" class="search-clear" hidden aria-label="검색어 지우기">✕</button>
+        </label>
+        <button type="button" id="themeToggle" class="icon-btn theme-btn" aria-label="다크 모드로 전환" aria-pressed="false" title="다크 모드">
+          <span class="th-sun" aria-hidden="true">☀️</span><span class="th-moon" aria-hidden="true">🌙</span>
+        </button>
+        <button type="button" id="soundToggle" class="icon-btn" aria-label="소리 끄기" aria-pressed="true">
+          <span class="snd-on" aria-hidden="true">🔊</span><span class="snd-off" aria-hidden="true">🔇</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <main class="wrap">
+    <section class="hero">
+      <div class="hero-copy">
+        <p class="eyebrow"><span class="spark">⚡</span> 한 판 1초, 중독은 1분</p>
+        <h1>손가락 하나로 바로 즐기는 <span>초단편 아케이드</span></h1>
+        <p class="hero-sub">룰 설명은 딱 한 줄. 카드를 탭하면 0.1초 만에 시작하고, 최고기록은 이 기기에 차곡차곡 쌓여요.</p>
+      </div>
+      <div class="hero-stats" aria-label="내 아케이드 현황">
+        <div class="stat"><span class="stat-num" id="statGames">9</span><span class="stat-lbl">게임</span></div>
+        <div class="stat"><span class="stat-num" id="statPlays">0</span><span class="stat-lbl">내 플레이</span></div>
+        <div class="stat"><span class="stat-num" id="statRecords">0</span><span class="stat-lbl">보유 기록</span></div>
+      </div>
+    </section>
+
+    <nav class="tabs" id="tabs" role="tablist" aria-label="게임 정렬">
+      <button type="button" class="tab active" data-sort="all" role="tab" aria-selected="true">전체</button>
+      <button type="button" class="tab" data-sort="new" role="tab" aria-selected="false">최신</button>
+      <button type="button" class="tab" data-sort="hot" role="tab" aria-selected="false">인기</button>
+      <button type="button" class="tab" data-sort="best" role="tab" aria-selected="false">최고기록</button>
+      <button type="button" class="tab tab-hall" data-sort="hall" role="tab" aria-selected="false">🏆 기록판</button>
+    </nav>
+
+    <section class="grid" id="gameGrid" aria-live="polite"></section>
+
+    <section class="hall" id="hall" hidden aria-label="명예의 전당 기록판">
+      <div class="hall-head">
+        <div>
+          <h2 class="hall-title"><span class="trophy" aria-hidden="true">🏆</span> 명예의 전당 · 기록판</h2>
+          <p class="hall-sub" id="hallSub">게임별 TOP 10. 기록은 서버에 저장되어 모든 방문자와 함께 봐요. 게임이 끝나고 TOP 10에 들면 닉네임을 남길 수 있어요.</p>
+        </div>
+      </div>
+      <div class="hall-chips" id="hallChips" role="tablist" aria-label="게임별 기록판"></div>
+      <div class="hall-body" id="hallBody"></div>
+    </section>
+
+    <div class="empty" id="emptyState" hidden>
+      <div class="empty-emoji" id="emptyEmoji">🔍</div>
+      <p class="empty-title" id="emptyTitle">검색 결과가 없어요</p>
+      <p class="empty-sub" id="emptySub">다른 검색어로 찾아보거나 전체 탭으로 돌아가 보세요.</p>
+      <button type="button" class="btn-line" id="emptyReset">전체 게임 보기</button>
+    </div>
+
+    <footer class="foot">
+      <p class="foot-brand">1초겜 아케이드 <span>QUICK ARCADE</span></p>
+      <p class="foot-small">모든 게임과 그래픽, 효과음은 이 사이트를 위해 직접 만든 오리지널 콘텐츠예요. 기록판은 서버(SQLite)에 저장되어 모든 방문자와 공유되고, 내 플레이 횟수는 이 브라우저에만 저장됩니다.</p>
+      <p class="foot-links"><button type="button" id="adminOpen" class="foot-link">🔐 관리자</button></p>
+    </footer>
+  </main>
+
+  <section id="player" class="player" hidden aria-hidden="true" role="dialog" aria-modal="true" aria-labelledby="pTitle">
+    <div class="player-bg" id="playerBg" aria-hidden="true"></div>
+    <div class="player-top">
+      <button type="button" id="pBack" class="glass-btn" aria-label="목록으로 돌아가기">
+        <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden="true"><path d="M15 5l-7 7 7 7" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <span>목록</span>
+      </button>
+      <div class="p-title-wrap">
+        <span class="p-emoji" id="pEmoji" aria-hidden="true">🎮</span>
+        <h2 id="pTitle">게임</h2>
+      </div>
+      <div class="p-top-right">
+        <button type="button" id="pRank" class="glass-btn rank-btn" aria-label="이 게임 기록판 보기">
+          <span aria-hidden="true">🏆</span><b>랭킹</b>
+        </button>
+        <button type="button" id="pSound" class="glass-btn icon-only" aria-label="소리 끄기" aria-pressed="true">
+          <span class="snd-on" aria-hidden="true">🔊</span><span class="snd-off" aria-hidden="true">🔇</span>
+        </button>
+      </div>
+    </div>
+
+    <div class="player-stage">
+      <div class="hud" id="hud">
+        <div class="hud-left">
+          <span class="hud-label" id="pLabel">점수</span>
+          <div class="hud-score"><b id="pScore">0</b><small id="pUnit"></small></div>
+        </div>
+        <div class="hud-mid"><span id="pSub"></span></div>
+        <div class="hud-right"><span class="hud-best-label">최고</span><b id="pBest">—</b></div>
+        <div class="hud-bar" id="hudBar"><i id="pProgress"></i></div>
+      </div>
+
+      <div class="canvas-wrap" id="canvasWrap">
+        <canvas id="gameCanvas" width="480" height="720" aria-label="게임 화면"></canvas>
+        <div class="rule-banner" id="ruleBanner" aria-hidden="true"><span id="ruleBannerText"></span></div>
+        <div class="overlay" id="overlay" hidden>
+          <div class="result-card" id="resultCard" role="document">
+            <div class="confetti" id="confetti" aria-hidden="true"></div>
+            <div class="result-emoji" id="rEmoji">🎮</div>
+            <p class="result-kicker" id="rKicker">RESULT</p>
+            <div class="result-score"><span id="rScore">0</span><small id="rUnit"></small></div>
+            <p class="result-headline" id="rHeadline"></p>
+            <p class="result-detail" id="rDetail"></p>
+            <div class="result-record" id="rRecord"></div>
+            <div class="rank-form" id="rankForm" hidden>
+              <p class="rank-form-title" id="rankFormTitle">🏆 TOP 10 진입! 기록판에 이름을 남겨요</p>
+              <div class="rank-form-row">
+                <input id="rankNick" type="text" maxlength="12" placeholder="닉네임" autocomplete="nickname" enterkeyhint="done" aria-label="기록판에 남길 닉네임">
+                <button type="button" class="btn primary small" id="btnRankSubmit">등록</button>
+              </div>
+              <button type="button" class="rank-skip" id="btnRankSkip">건너뛰기</button>
+              <p class="admin-err" id="rankErr" aria-live="polite" style="margin-top:4px"></p>
+            </div>
+            <div class="rank-done" id="rankDone" hidden></div>
+            <div class="result-actions">
+              <button type="button" class="btn primary" id="btnRetry">
+                <span>다시 하기</span>
+                <small>0.1초 재시작</small>
+              </button>
+              <button type="button" class="btn ghost" id="btnList">목록으로</button>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="player-hint" id="pHint"></div>
+      </div>
+
+    <aside class="player-rail rail-left" id="railLeft" aria-hidden="true">
+      <div class="rail-card">
+        <span class="rail-emoji" id="railEmoji">🎮</span>
+        <h3 id="railTitle">게임</h3>
+        <p class="rail-sub" id="railSub"></p>
+        <div class="rail-rule" id="railRule"></div>
+        <div class="rail-keys" id="railKeys"></div>
+      </div>
+    </aside>
+    <aside class="player-rail rail-right" id="railRight" aria-hidden="true">
+      <div class="rail-card">
+        <h4><span aria-hidden="true">🏆</span> TOP 5</h4>
+        <div class="rail-rank" id="railRank"></div>
+        <p class="rail-note" id="railNote"></p>
+      </div>
+    </aside>
+
+    <div class="sheet" id="rankSheet" hidden>
+      <div class="sheet-card" role="dialog" aria-modal="true" aria-labelledby="rankSheetTitle">
+        <div class="sheet-head">
+          <h3 id="rankSheetTitle">🏆 기록판</h3>
+          <button type="button" class="sheet-close" id="rankSheetClose" aria-label="닫기">✕</button>
+        </div>
+        <div class="sheet-body" id="rankSheetBody"></div>
+        <div class="sheet-foot">
+          <button type="button" class="btn primary" id="rankSheetResume"><span>계속하기</span></button>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <div class="modal" id="adminModal" hidden>
+    <div class="modal-card" role="dialog" aria-modal="true" aria-labelledby="adminTitle">
+      <div class="modal-head">
+        <h3 id="adminTitle">🔐 관리자</h3>
+        <button type="button" class="modal-close" id="adminClose" aria-label="관리자 창 닫기">✕</button>
+      </div>
+      <div class="modal-body" id="adminBody"></div>
+    </div>
+  </div>
+
+</div>
+
+<script src="arcade.js"></script>
+<script src="games/bamboo.js"></script>
+<script src="games/cart.js"></script>
+<script src="games/ramen.js"></script>
+<script src="games/cheese.js"></script>
+<script src="games/bus.js"></script>
+<script src="games/toilet.js"></script>
+<script src="games/egg.js"></script>
+<script src="games/burger.js"></script>
+<script src="games/exit.js"></script>
+</body>
+</html>
