@@ -3300,10 +3300,487 @@
     .tabs { position: sticky; top: 12px; z-index: 820; }
   }
 
+  /* =====================================================================
+     🎄 CHRISTMAS · WINTER EDITION 2026
+     - 60fps snow canvas + ❄️ toggle, red/green/gold fairy-light garland,
+       Christmas tree SVG, D-day badge, frost caps, splash & chat confetti
+     ===================================================================== */
+
+  /* --- 1. Snow canvas (below sticky tabs/dock/modals, above page content) --- */
+  #rp-snow-canvas {
+    position: fixed;
+    inset: 0;
+    width: 100vw;
+    height: 100vh;
+    display: block;
+    pointer-events: none;
+    z-index: 90;
+  }
+  html[data-snow="off"] #rp-snow-canvas { display: none; }
+
+  /* Snow ON/OFF toggle — sits left of the ☀️/🌙 theme toggle, same liquid glass */
+  #snow-toggle {
+    right: calc(14px + 44px + 8px);
+    z-index: 951;
+    padding: 0 11px;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.25s ease, background 0.25s ease;
+  }
+  #snow-toggle .snow-ico {
+    display: inline-block;
+    font-size: 15px;
+    line-height: 1;
+    transition: opacity 0.25s ease, transform 0.45s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  html[data-snow="off"] #snow-toggle { opacity: 0.58; }
+  html[data-snow="off"] #snow-toggle .snow-ico { opacity: 0.55; transform: rotate(75deg) scale(0.86); }
+  #snow-toggle:active { transform: scale(0.92) rotate(-12deg); }
+
+  /* --- 2. Hero Christmas badge row + mini tree (mobile) + corner tree (PC) --- */
+  .rp-xmas-herobar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 8px;
+    position: relative;
+    z-index: 4;
+    margin: 18px 0 4px;
+  }
+  .rp-xmas-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 6px 14px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.92), rgba(255, 243, 226, 0.78));
+    border: 1px solid rgba(209, 158, 78, 0.55);
+    box-shadow: 0 4px 14px rgba(196, 140, 60, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.95);
+    color: #9a2b2b;
+    font-size: 12px;
+    font-weight: 800;
+    letter-spacing: 0.04em;
+    line-height: 1.2;
+    white-space: nowrap;
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+  .rp-xmas-badge .rp-xmas-dot {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #e53935;
+    box-shadow: 0 0 8px rgba(229, 57, 53, 0.85);
+    animation: rpBulbTwinkle 2.2s ease-in-out infinite;
+    flex-shrink: 0;
+  }
+  .rp-xmas-badge .rp-xmas-dot.g { background: #16a34a; box-shadow: 0 0 8px rgba(22, 163, 74, 0.8); animation-delay: -0.9s; }
+  html[data-theme="dark"] .rp-xmas-badge {
+    background: linear-gradient(135deg, rgba(74, 26, 34, 0.78), rgba(30, 22, 50, 0.74));
+    border-color: rgba(255, 186, 122, 0.48);
+    color: #ffe0ae;
+    box-shadow: 0 0 20px rgba(255, 120, 90, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.2);
+  }
+  .rp-tree-mini {
+    display: inline-flex;
+    width: 30px;
+    height: 40px;
+    flex-shrink: 0;
+    filter: drop-shadow(0 3px 6px rgba(10, 40, 24, 0.25));
+  }
+  .rp-tree-mini .rp-tree-svg { width: 100%; height: 100%; }
+  .rp-tree-corner {
+    position: absolute;
+    top: 30px;
+    right: 18px;
+    width: clamp(84px, 8vw, 120px);
+    z-index: 2;
+    pointer-events: none;
+    display: none;
+  }
+  @media (min-width: 1024px) {
+    .rp-tree-corner { display: block; }
+    .rp-tree-mini { display: none; }
+    .rp-xmas-herobar { margin: 22px 0 2px; }
+  }
+
+  /* --- 3. Red / Green / Gold / Ice fairy-light garland --- */
+  .rp-xmas-garland {
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 62px;
+    pointer-events: none;
+    z-index: 3;
+    overflow: hidden;
+  }
+  .rp-garland-wire {
+    position: absolute;
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    overflow: visible;
+  }
+  .rp-garland-wire path {
+    fill: none;
+    stroke: rgba(140, 118, 86, 0.5);
+    stroke-width: 1.6;
+    vector-effect: non-scaling-stroke;
+  }
+  html[data-theme="dark"] .rp-garland-wire path { stroke: rgba(210, 196, 160, 0.34); }
+  .rp-bulb {
+    position: absolute;
+    width: 10px;
+    height: 14px;
+    border-radius: 48% 48% 46% 46%;
+    background: radial-gradient(circle at 38% 30%, #fff 0%, var(--bulb) 42%, var(--bulb-deep) 100%);
+    box-shadow:
+      0 0 5px var(--bulb-glow),
+      0 0 12px var(--bulb-glow),
+      0 0 22px var(--bulb-glow),
+      inset 0 -2px 2px rgba(0, 0, 0, 0.18);
+    transform: translate(-50%, -50%) rotate(var(--tilt, 0deg));
+    animation: rpBulbTwinkle var(--dur, 2.6s) ease-in-out var(--d, 0s) infinite;
+    will-change: opacity, filter;
+  }
+  .rp-bulb::before {
+    content: "";
+    position: absolute;
+    top: -4.5px;
+    left: 50%;
+    width: 5px;
+    height: 5px;
+    transform: translateX(-50%);
+    border-radius: 2px;
+    background: linear-gradient(180deg, #8f8574, #5c5548);
+  }
+  .rp-bulb--red { --bulb: #ff3b5c; --bulb-deep: #d21f3c; --bulb-glow: rgba(255, 59, 92, 0.68); }
+  .rp-bulb--green { --bulb: #2ecc71; --bulb-deep: #12924a; --bulb-glow: rgba(46, 204, 113, 0.62); }
+  .rp-bulb--gold { --bulb: #ffd166; --bulb-deep: #e09a24; --bulb-glow: rgba(255, 200, 90, 0.7); }
+  .rp-bulb--ice { --bulb: #eaf6ff; --bulb-deep: #a9cdf2; --bulb-glow: rgba(175, 215, 255, 0.78); }
+  html[data-theme="dark"] .rp-bulb {
+    box-shadow:
+      0 0 6px var(--bulb-glow),
+      0 0 16px var(--bulb-glow),
+      0 0 30px var(--bulb-glow),
+      inset 0 -2px 2px rgba(0, 0, 0, 0.25);
+  }
+  @keyframes rpBulbTwinkle {
+    0%, 100% { opacity: 0.7; filter: brightness(0.9); }
+    50% { opacity: 1; filter: brightness(1.32); }
+  }
+
+  /* --- 4. Christmas tree SVG --- */
+  .rp-tree-svg {
+    display: block;
+    width: 100%;
+    height: auto;
+    overflow: visible;
+    filter: drop-shadow(0 6px 10px rgba(8, 30, 20, 0.26)) drop-shadow(0 0 10px rgba(255, 209, 102, 0.26));
+  }
+  .rp-tree-svg .rp-star {
+    animation: rpTreeStar 2.4s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  .rp-tree-svg .rp-orn {
+    animation: rpOrnTwinkle 2.8s ease-in-out infinite;
+    transform-box: fill-box;
+    transform-origin: center;
+  }
+  @keyframes rpTreeStar {
+    0%, 100% { transform: scale(1); opacity: 0.94; }
+    50% { transform: scale(1.18); opacity: 1; }
+  }
+  @keyframes rpOrnTwinkle {
+    0%, 100% { opacity: 0.68; }
+    50% { opacity: 1; }
+  }
+
+  /* --- 5. Warm gold / frost rim accents on hero, tabs & frosted cards --- */
+  .hero {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.98),
+      0 24px 56px rgba(34, 62, 122, 0.16),
+      0 0 0 1px rgba(209, 158, 78, 0.14),
+      0 0 46px rgba(255, 214, 150, 0.16) !important;
+  }
+  html[data-theme="dark"] .hero {
+    box-shadow:
+      inset 0 1px 0 rgba(255, 255, 255, 0.26),
+      0 22px 52px rgba(0, 0, 0, 0.45),
+      0 0 0 1px rgba(255, 209, 102, 0.18),
+      0 0 56px rgba(255, 150, 90, 0.12) !important;
+  }
+  .tabs {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 28px rgba(34, 58, 108, 0.08), 0 0 0 1px rgba(209, 158, 78, 0.12);
+  }
+  html[data-theme="dark"] .tabs {
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 12px 30px rgba(0, 0, 0, 0.35), 0 0 0 1px rgba(255, 209, 102, 0.14);
+  }
+  .song-item, .member-card, .news-card, .rp-today-strip, .cal-card, .day-detail {
+    position: relative;
+  }
+  .song-item::before,
+  .member-card::before,
+  .news-card::before,
+  .rp-today-strip::before,
+  .cal-card::before,
+  .day-detail::before {
+    content: "";
+    position: absolute;
+    left: 0;
+    right: 0;
+    top: 0;
+    height: 9px;
+    border-radius: inherit;
+    pointer-events: none;
+    background: linear-gradient(180deg, rgba(255, 255, 255, 0.82) 0%, rgba(255, 255, 255, 0.24) 45%, rgba(255, 255, 255, 0) 100%);
+    opacity: 0.75;
+  }
+  html[data-theme="dark"] .song-item::before,
+  html[data-theme="dark"] .member-card::before,
+  html[data-theme="dark"] .news-card::before,
+  html[data-theme="dark"] .rp-today-strip::before,
+  html[data-theme="dark"] .cal-card::before,
+  html[data-theme="dark"] .day-detail::before {
+    background: linear-gradient(180deg, rgba(214, 234, 255, 0.24) 0%, rgba(214, 234, 255, 0.07) 45%, rgba(214, 234, 255, 0) 100%);
+    opacity: 1;
+  }
+
+  /* --- 6. Opening splash winter edition --- */
+  .rp-splash {
+    background: radial-gradient(circle at 50% 38%, #234a8e 0%, #142a56 54%, #090f22 100%) !important;
+  }
+  .rp-splash-ambient {
+    position: absolute;
+    inset: 0;
+    pointer-events: none;
+    background:
+      radial-gradient(ellipse 46% 42% at 16% 18%, rgba(255, 209, 102, 0.16), transparent 70%),
+      radial-gradient(ellipse 50% 46% at 84% 82%, rgba(229, 57, 53, 0.17), transparent 72%),
+      radial-gradient(ellipse 44% 40% at 82% 16%, rgba(46, 204, 113, 0.13), transparent 70%),
+      radial-gradient(ellipse 60% 50% at 50% 50%, rgba(140, 190, 255, 0.1), transparent 75%);
+  }
+  .rp-splash-snow {
+    position: absolute;
+    inset: 0;
+    overflow: hidden;
+    pointer-events: none;
+    z-index: 0;
+  }
+  .rp-sp-flake {
+    position: absolute;
+    top: -12px;
+    width: var(--s, 4px);
+    height: var(--s, 4px);
+    border-radius: 50%;
+    background: radial-gradient(circle, #fff 0%, rgba(222, 238, 255, 0.9) 45%, rgba(190, 215, 255, 0) 72%);
+    box-shadow: 0 0 8px rgba(200, 225, 255, 0.6);
+    opacity: 0.78;
+    animation: rpSpFlakeFall var(--dur, 6s) linear var(--delay, 0s) infinite;
+    will-change: transform, opacity;
+  }
+  @keyframes rpSpFlakeFall {
+    0% { transform: translate3d(0, -10px, 0); opacity: 0; }
+    12% { opacity: 0.85; }
+    85% { opacity: 0.7; }
+    100% { transform: translate3d(var(--drift, 20px), 108vh, 0); opacity: 0; }
+  }
+  .rp-splash-logo {
+    background: linear-gradient(180deg, #ffffff 0%, #fbeccb 48%, #e9c377 100%) !important;
+    -webkit-background-clip: text !important;
+    background-clip: text !important;
+    color: transparent !important;
+    filter: drop-shadow(0 0 22px rgba(255, 209, 102, 0.55)) drop-shadow(0 0 56px rgba(120, 170, 255, 0.32)) !important;
+  }
+  .rp-splash-sub { color: #e8f1ff; }
+  .rp-splash-xmas {
+    position: relative;
+    z-index: 1;
+    margin-top: 12px;
+    font-size: 10.5px;
+    font-weight: 700;
+    letter-spacing: 0.34em;
+    color: #ffe6b0;
+    text-shadow: 0 0 14px rgba(255, 209, 102, 0.55);
+    text-align: center;
+    padding: 0 14px;
+  }
+  .rp-splash-tree {
+    position: relative;
+    z-index: 1;
+    width: clamp(66px, 7vw, 96px);
+    margin-top: 14px;
+    filter: drop-shadow(0 0 16px rgba(255, 209, 102, 0.45));
+    animation: rpSplashTreeIn 0.8s cubic-bezier(0.22, 1, 0.36, 1) 0.15s both;
+  }
+  @keyframes rpSplashTreeIn {
+    0% { opacity: 0; transform: translateY(10px) scale(0.9); }
+    100% { opacity: 1; transform: translateY(0) scale(1); }
+  }
+  @media (min-width: 1024px) {
+    .rp-splash-xmas { font-size: 12px; letter-spacing: 0.42em; margin-top: 16px; }
+    .rp-splash-tree { width: clamp(88px, 8vw, 122px); margin-top: 18px; }
+    .rp-splash::after { display: none; }
+  }
+
+  /* --- 7. Christmas chat celebration banner + snowflake confetti --- */
+  .rp-xmas-banner {
+    position: fixed;
+    top: 72px;
+    left: 50%;
+    z-index: 100002;
+    pointer-events: none;
+    padding: 11px 24px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #b91c3a 0%, #d4384f 46%, #d9a441 100%);
+    color: #fff;
+    font-size: 15px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    box-shadow: 0 10px 28px rgba(185, 28, 58, 0.42), 0 0 22px rgba(255, 209, 102, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    white-space: nowrap;
+    animation: rpBdayBanner 4.6s ease forwards;
+  }
+  .rp-xmas-flake {
+    position: absolute;
+    top: -34px;
+    line-height: 1;
+    animation: rpConfettiRain var(--dur) cubic-bezier(0.22, 0.61, 0.36, 1) var(--delay) forwards;
+    will-change: transform, opacity;
+    filter: drop-shadow(0 0 6px var(--glow, rgba(255, 255, 255, 0.7)));
+  }
+  .rp-xmas-dotdot {
+    position: absolute;
+    top: -24px;
+    border-radius: 50%;
+    animation: rpConfettiRain var(--dur) cubic-bezier(0.22, 0.61, 0.36, 1) var(--delay) forwards;
+    will-change: transform, opacity;
+    box-shadow: 0 0 8px var(--glow, rgba(255, 209, 102, 0.7));
+  }
+
+  /* --- 8. Christmas photo frames (gallery / user photo cards) --- */
+  .gal-card {
+    position: relative;
+    padding: 4px !important;
+    border: 0 !important;
+    border-radius: 18px !important;
+    background: linear-gradient(135deg, #d92b45 0%, #ffd166 18%, #1fa85d 38%, #ffd166 58%, #e53935 78%, #16a34a 100%) !important;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.55),
+      0 10px 24px rgba(150, 36, 56, 0.16),
+      0 0 18px rgba(255, 209, 102, 0.22) !important;
+    overflow: hidden;
+  }
+  .gal-card .gal-photo {
+    position: relative;
+    z-index: 1;
+    display: block;
+    border-radius: 14px 14px 4px 4px;
+    overflow: hidden;
+    background: var(--surface-solid);
+  }
+  .gal-card > img,
+  .gal-card .gal-photo img {
+    display: block;
+    width: 100%;
+    border-radius: 0 !important;
+  }
+  .gal-card .gal-foot {
+    position: relative;
+    z-index: 1;
+    background: var(--surface-solid);
+    border-radius: 4px 4px 13px 13px;
+    padding: 8px 10px !important;
+  }
+  .gal-card::after,
+  .photocard::after {
+    content: "❄";
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    z-index: 3;
+    width: 22px;
+    height: 22px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 12px;
+    line-height: 1;
+    color: #fff;
+    border-radius: 50%;
+    background: radial-gradient(circle at 35% 30%, #ff6b7f, #c81e3e 78%);
+    box-shadow: 0 0 10px rgba(255, 209, 102, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    pointer-events: none;
+  }
+  .gal-card:nth-child(4n + 2)::after {
+    content: "✦";
+    color: #fff8dc;
+    background: radial-gradient(circle at 35% 30%, #34d17c, #13884a 78%);
+  }
+  .gal-card:nth-child(4n + 4)::after {
+    content: "❅";
+    background: radial-gradient(circle at 35% 30%, #ffd97a, #cc8a1f 78%);
+  }
+  .gal-card:hover {
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.6),
+      0 16px 34px rgba(150, 36, 56, 0.22),
+      0 0 26px rgba(255, 209, 102, 0.34) !important;
+  }
+  html[data-theme="dark"] .gal-card {
+    background: linear-gradient(135deg, #ff3b5c 0%, #ffd166 18%, #2ecc71 38%, #ffd166 58%, #ff3b5c 78%, #2ecc71 100%) !important;
+    box-shadow:
+      0 0 0 1px rgba(255, 255, 255, 0.16),
+      0 12px 28px rgba(0, 0, 0, 0.46),
+      0 0 24px rgba(255, 120, 90, 0.26) !important;
+  }
+  html[data-theme="dark"] .gal-card::after {
+    box-shadow: 0 0 14px rgba(255, 209, 102, 0.8), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+  }
+  /* Legacy photocard class (future user photo cards) */
+  .photocard {
+    position: relative;
+    border: 3px solid transparent !important;
+    background:
+      linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box,
+      linear-gradient(135deg, #d92b45, #ffd166 25%, #1fa85d 50%, #ffd166 75%, #d92b45) border-box !important;
+    box-shadow: 0 12px 30px rgba(150, 36, 56, 0.18), 0 0 20px rgba(255, 209, 102, 0.22) !important;
+  }
+  html[data-theme="dark"] .photocard {
+    background:
+      linear-gradient(var(--surface-solid), var(--surface-solid)) padding-box,
+      linear-gradient(135deg, #ff3b5c, #ffd166 25%, #2ecc71 50%, #ffd166 75%, #ff3b5c) border-box !important;
+  }
+
 </style>
 </head>
 <body>
-<div id="rp-splash-static" class="rp-splash"><div class="rp-splash-logo">RESCENE</div><div class="rp-splash-sub">PULSE · REMINE ARCHIVE</div></div>
+<div id="rp-splash-static" class="rp-splash">
+  <div class="rp-splash-ambient" aria-hidden="true"></div>
+  <div class="rp-splash-snow" aria-hidden="true">
+    <span class="rp-sp-flake" style="left:5%;--s:3px;--dur:5.4s;--delay:-1.1s;--drift:16px"></span>
+    <span class="rp-sp-flake" style="left:13%;--s:5px;--dur:6.8s;--delay:-3.4s;--drift:-22px"></span>
+    <span class="rp-sp-flake" style="left:22%;--s:2px;--dur:4.6s;--delay:-0.4s;--drift:12px"></span>
+    <span class="rp-sp-flake" style="left:31%;--s:4px;--dur:7.2s;--delay:-5.1s;--drift:-18px"></span>
+    <span class="rp-sp-flake" style="left:39%;--s:3px;--dur:5.8s;--delay:-2.6s;--drift:20px"></span>
+    <span class="rp-sp-flake" style="left:47%;--s:6px;--dur:8.1s;--delay:-6.3s;--drift:-14px"></span>
+    <span class="rp-sp-flake" style="left:55%;--s:3px;--dur:5s;--delay:-3.9s;--drift:18px"></span>
+    <span class="rp-sp-flake" style="left:63%;--s:4px;--dur:6.6s;--delay:-0.8s;--drift:-20px"></span>
+    <span class="rp-sp-flake" style="left:71%;--s:2px;--dur:4.9s;--delay:-2.2s;--drift:14px"></span>
+    <span class="rp-sp-flake" style="left:79%;--s:5px;--dur:7.4s;--delay:-4.7s;--drift:-16px"></span>
+    <span class="rp-sp-flake" style="left:87%;--s:3px;--dur:6s;--delay:-1.7s;--drift:22px"></span>
+    <span class="rp-sp-flake" style="left:94%;--s:4px;--dur:6.9s;--delay:-5.6s;--drift:-12px"></span>
+    <span class="rp-sp-flake" style="left:17%;--s:2px;--dur:4.2s;--delay:-1.9s;--drift:10px;opacity:.6"></span>
+    <span class="rp-sp-flake" style="left:58%;--s:2px;--dur:4.4s;--delay:-3.1s;--drift:-12px;opacity:.6"></span>
+    <span class="rp-sp-flake" style="left:83%;--s:2px;--dur:4.1s;--delay:-0.6s;--drift:10px;opacity:.6"></span>
+  </div>
+  <div class="rp-splash-logo">RESCENE</div>
+  <div class="rp-splash-sub">PULSE · REMINE ARCHIVE</div>
+  <div class="rp-splash-xmas">❄ MERRY CHRISTMAS · WINTER EDITION ❄</div>
+  <div class="rp-splash-tree" id="rp-splash-tree" aria-hidden="true"></div>
+</div>
+<canvas id="rp-snow-canvas" aria-hidden="true"></canvas>
 <script>
 (() => {
   const ART_MAP = {"love attack": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "uhuh": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/e6/7c/f3e67cb1-c445-6906-fa76-a16b8f7c9b17/8804775349089.jpg/600x600bb.jpg", "deja vu": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/600x600bb.jpg", "with": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "runaway": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6c/94/62/6c946232-183b-9e28-01c8-d630b41ca3a8/888272179019_Cover.jpg/600x600bb.jpg", "bloom": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "pinball": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/5e/a3/475ea39f-cd39-e71b-e6d5-2c49443f0b1e/ANTCD-A0000018807.jpg/600x600bb.jpg", "glow up": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "pretty girl": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/44/70/65/44706599-2480-efab-7cfe-564b5e254b25/888272184075_Cover.jpg/600x600bb.jpg", "yoyo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/e6/7c/f3e67cb1-c445-6906-fa76-a16b8f7c9b17/8804775349089.jpg/600x600bb.jpg", "heart drop": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "bambambam": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/c9/3b/e6c93b9e-3057-542f-e5b4-dae0453990da/8800303189066.jpg/600x600bb.jpg", "busy boy": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/04/87/f4/0487f448-50a5-59d6-fdb5-21e440d969f7/191953518954.jpg/600x600bb.jpg", "inside out": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "finest thing": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "new world": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "crash": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "in my lotion": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "hello xo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "counting star": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/53/86/fb5386eb-f9df-0eca-ef1b-85d127125e96/cover_KM0020027_1.jpg/600x600bb.jpg", "love echo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "glow up (english version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e9/ad/09/e9ad0942-5e90-b4ae-56e9-9be8cb9fd5c5/cover_KM0021298_1.jpg/600x600bb.jpg", "going on": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "mood": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/600x600bb.jpg", "lucky you": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "dragon": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "love frequency": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e5/d2/98/e5d29818-0491-0d4e-2c27-a5d6215fcaa4/cover_KM0023424_1.jpg/600x600bb.jpg", "higher": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/81/d1/69/81d16984-853d-7e9f-edca-86068ffa21a2/820200309990.jpg/600x600bb.jpg", "cotton candy": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "mvp": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "magic (from \"hexed\"/korean single version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c1/c0/1d/c1c01d4d-0ead-a921-616d-1b176df98d02/26UM1IM49024.rgb.jpg/600x600bb.jpg", "busy boy (galantis remix)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/00/14/d5/0014d5a7-218a-8450-7fbd-f297944346b3/191953521718.jpg/600x600bb.jpg", "meme": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "deja vu (sped up version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/1c/68/361c688a-8bf3-d67f-6b92-469587b1449c/cover_KM0023168_1.jpg/600x600bb.jpg", "counting star (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/53/86/fb5386eb-f9df-0eca-ef1b-85d127125e96/cover_KM0020027_1.jpg/600x600bb.jpg", "bambambam (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c1/4b/95/c14b95a9-1bc8-a4a4-4c02-f9c3d428aaef/8800303114402.jpg/600x600bb.jpg", "love frequency (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e5/d2/98/e5d29818-0491-0d4e-2c27-a5d6215fcaa4/cover_KM0023424_1.jpg/600x600bb.jpg", "mood (sped up version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/1c/68/361c688a-8bf3-d67f-6b92-469587b1449c/cover_KM0023168_1.jpg/600x600bb.jpg", "yoyo (japanese version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3c/bb/bb/3cbbbb58-c8fb-2cc5-7a8d-0062ec6ad5f6/198830999783.jpg/600x600bb.jpg", "uhuh (japanese version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e8/e1/04/e8e104aa-8be7-49f5-4d1f-0a80fe233496/5034644290539.jpg/600x600bb.jpg", "busy boy (inst.)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/04/87/f4/0487f448-50a5-59d6-fdb5-21e440d969f7/191953518954.jpg/600x600bb.jpg"};
@@ -4589,7 +5066,7 @@
       const card = document.createElement("div");
       card.className = "gal-card";
       const delBtn = isAdmin ? `<button class="gal-del" type="button">삭제</button>` : "";
-      card.innerHTML = `<img src="${item.src}" alt="사진 ${idx + 1}" /><div class="gal-foot"><span>#${idx + 1}</span><div class="gal-btns"><a class="gal-save" href="${item.src}" download="${item.name}">저장</a>${delBtn}</div></div>`;
+      card.innerHTML = `<div class="gal-photo"><img src="${item.src}" alt="사진 ${idx + 1}" /></div><div class="gal-foot"><span>#${idx + 1}</span><div class="gal-btns"><a class="gal-save" href="${item.src}" download="${item.name}">저장</a>${delBtn}</div></div>`;
       const btn = card.querySelector(".gal-del");
       if (btn) {
         btn.addEventListener("click", async () => {
@@ -5246,6 +5723,8 @@
         renderChat();
         if (/생일|생축|hbd|happy\s*birthday/i.test(rawText)) {
           window.__rpLaunchFireworks?.("🎉 생일 축하해요!! 🎂");
+        } else if (/크리스마스|메리\s*크리스마스|산타|성탄절|merry\s*christmas|x-?mas/i.test(rawText)) {
+          window.__rpLaunchXmasFireworks?.("🎄 메리 크리스마스! ❄");
         }
       } catch {
         chatWarn.textContent = "잠시 후 다시 시도해 주세요.";
@@ -6141,6 +6620,7 @@
 
 
 <button class="theme-toggle" id="theme-toggle" type="button" aria-label="다크모드 전환">🌙</button>
+<button class="theme-toggle" id="snow-toggle" type="button" aria-label="눈 내리기 효과 끄기" aria-pressed="true" title="눈 내리기 끄기"><span class="snow-ico" aria-hidden="true">❄️</span></button>
 <script>
 (() => {
   // ===== Dark Mode Toggle (persisted) =====
@@ -6995,6 +7475,438 @@
       sync();
     });
   }
+})();
+</script>
+
+<script>
+(() => {
+  /* =====================================================================
+     🎄 CHRISTMAS · WINTER EDITION 2026
+     ===================================================================== */
+  const rootEl = document.documentElement;
+
+  /* ---------- Christmas tree SVG (shared builder) ---------- */
+  function buildTreeSVG(uid) {
+    return `<svg class="rp-tree-svg" viewBox="0 0 120 150" role="img" aria-label="크리스마스 트리">
+      <defs>
+        <linearGradient id="${uid}-tg" x1="0" y1="0" x2="1" y2="1">
+          <stop offset="0%" stop-color="#22a35a"/>
+          <stop offset="52%" stop-color="#127a43"/>
+          <stop offset="100%" stop-color="#0a5430"/>
+        </linearGradient>
+        <linearGradient id="${uid}-sg" x1="0" y1="0" x2="0" y2="1">
+          <stop offset="0%" stop-color="#fff8dc"/>
+          <stop offset="50%" stop-color="#ffd166"/>
+          <stop offset="100%" stop-color="#f0a830"/>
+        </linearGradient>
+        <radialGradient id="${uid}-gl" cx="50%" cy="50%" r="50%">
+          <stop offset="0%" stop-color="#fff6d8" stop-opacity="0.92"/>
+          <stop offset="100%" stop-color="#ffd166" stop-opacity="0"/>
+        </radialGradient>
+      </defs>
+      <ellipse cx="60" cy="141" rx="42" ry="5" fill="rgba(12,40,26,0.18)"/>
+      <rect x="55" y="119" width="10" height="15" rx="2" fill="#6b4630"/>
+      <path d="M60 30 L82 63 Q85 68 79 68 L41 68 Q35 68 38 63 Z" fill="url(#${uid}-tg)"/>
+      <path d="M60 47 L93 92 Q96 97 90 97 L30 97 Q24 97 27 92 Z" fill="url(#${uid}-tg)"/>
+      <path d="M60 70 L104 121 Q108 128 101 128 L19 128 Q12 128 16 121 Z" fill="url(#${uid}-tg)"/>
+      <path d="M39 67 Q60 72 81 67" fill="none" stroke="#ffffff" stroke-opacity="0.42" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M29 96 Q60 102 91 96" fill="none" stroke="#ffffff" stroke-opacity="0.38" stroke-width="1.5" stroke-linecap="round"/>
+      <path d="M18 127 Q60 133 102 127" fill="none" stroke="#ffffff" stroke-opacity="0.34" stroke-width="1.5" stroke-linecap="round"/>
+      <g fill="#ffe9a8">
+        <circle cx="52" cy="60" r="1.5"/>
+        <circle cx="68" cy="61" r="1.5"/>
+        <circle cx="44" cy="89" r="1.5"/>
+        <circle cx="74" cy="91" r="1.5"/>
+        <circle cx="34" cy="116" r="1.5"/>
+        <circle cx="84" cy="118" r="1.5"/>
+      </g>
+      <g stroke="rgba(255,255,255,0.55)" stroke-width="0.7">
+        <circle class="rp-orn" cx="50" cy="57" r="3.1" fill="#e53935" style="animation-delay:-0.2s"/>
+        <circle class="rp-orn" cx="70" cy="60" r="2.7" fill="#ffd166" style="animation-delay:-1.1s"/>
+        <circle class="rp-orn" cx="43" cy="86" r="3" fill="#ffd166" style="animation-delay:-1.9s"/>
+        <circle class="rp-orn" cx="63" cy="88" r="3.3" fill="#e53935" style="animation-delay:-0.7s"/>
+        <circle class="rp-orn" cx="80" cy="93" r="2.5" fill="#dff3ff" style="animation-delay:-2.3s"/>
+        <circle class="rp-orn" cx="35" cy="115" r="2.9" fill="#dff3ff" style="animation-delay:-1.4s"/>
+        <circle class="rp-orn" cx="52" cy="117" r="3.4" fill="#e53935" style="animation-delay:-0.4s"/>
+        <circle class="rp-orn" cx="73" cy="113" r="3.1" fill="#ffd166" style="animation-delay:-1.6s"/>
+        <circle class="rp-orn" cx="90" cy="120" r="2.4" fill="#e53935" style="animation-delay:-2.6s"/>
+        <circle class="rp-orn" cx="60" cy="101" r="2.6" fill="#ffd166" style="animation-delay:-0.9s"/>
+      </g>
+      <g>
+        <rect x="30" y="123" width="22" height="16" rx="3" fill="#e53935"/>
+        <rect x="38.5" y="123" width="5" height="16" fill="#ffd166"/>
+        <rect x="30" y="129" width="22" height="3.6" fill="#ffd166"/>
+        <circle cx="37" cy="123" r="2.4" fill="#ffd166"/>
+        <circle cx="43" cy="123" r="2.4" fill="#ffd166"/>
+        <rect x="69" y="126" width="19" height="14" rx="3" fill="#16a34a"/>
+        <rect x="75.5" y="126" width="4" height="14" fill="#fff3c4"/>
+        <rect x="69" y="131.5" width="19" height="3.2" fill="#fff3c4"/>
+      </g>
+      <g class="rp-star">
+        <circle cx="60" cy="17" r="16" fill="url(#${uid}-gl)"/>
+        <path d="M60 6 L62.7 13.28 L70.46 13.6 L64.37 18.42 L66.47 25.9 L60 21.6 L53.53 25.9 L55.63 18.42 L49.54 13.6 L57.3 13.28 Z" fill="url(#${uid}-sg)" stroke="#fff8e0" stroke-width="0.6"/>
+      </g>
+    </svg>`;
+  }
+
+  /* ---------- Splash tree (fill ASAP so it shows during the 1.7s splash) ---------- */
+  const splashTreeEl = document.getElementById("rp-splash-tree");
+  if (splashTreeEl) splashTreeEl.innerHTML = buildTreeSVG("tsplash");
+
+  /* ---------- Seoul date helpers + D-day badge ---------- */
+  function seoulDate() {
+    try {
+      const parts = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Seoul", year: "numeric", month: "2-digit", day: "2-digit" }).formatToParts(new Date());
+      const m = {};
+      parts.forEach((p) => { m[p.type] = p.value; });
+      return new Date(Number(m.year), Number(m.month) - 1, Number(m.day));
+    } catch {
+      const d = new Date();
+      return new Date(d.getFullYear(), d.getMonth(), d.getDate());
+    }
+  }
+  function xmasBadgeText() {
+    const now = seoulDate();
+    const mo = now.getMonth() + 1;
+    const d = now.getDate();
+    if (mo === 12 && d <= 25) {
+      const days = 25 - d;
+      return days === 0 ? "🎄 Merry Christmas!" : "🎄 Christmas D-" + days;
+    }
+    if ((mo === 12 && d > 25) || mo === 1 || mo === 2) return "❄ Winter Edition · RESCENE";
+    return "";
+  }
+
+  /* ---------- Hero: badge bar + mini tree + corner tree ---------- */
+  const hero = document.querySelector(".hero");
+  const heroInner = document.querySelector(".hero > div");
+  if (hero && heroInner && !heroInner.querySelector(".rp-xmas-herobar")) {
+    const bar = document.createElement("div");
+    bar.className = "rp-xmas-herobar";
+    bar.innerHTML = `<span class="rp-xmas-badge" id="rp-xmas-badge"><span class="rp-xmas-dot"></span><span class="rp-xmas-dot g"></span><span id="rp-xmas-badge-txt"></span></span><span class="rp-tree-mini" aria-hidden="true">${buildTreeSVG("tmini")}</span>`;
+    const txt = xmasBadgeText();
+    if (txt) bar.querySelector("#rp-xmas-badge-txt").textContent = txt;
+    else bar.querySelector("#rp-xmas-badge").style.display = "none";
+    heroInner.prepend(bar);
+  }
+  if (hero && !hero.querySelector(".rp-tree-corner")) {
+    const wrap = document.createElement("div");
+    wrap.className = "rp-tree-corner";
+    wrap.setAttribute("aria-hidden", "true");
+    wrap.innerHTML = buildTreeSVG("tcorner");
+    hero.appendChild(wrap);
+  }
+
+  /* ---------- Red / green / gold / ice fairy-light garland ---------- */
+  function renderGarland() {
+    if (!hero) return;
+    let garland = hero.querySelector(".rp-xmas-garland");
+    if (!garland) {
+      garland = document.createElement("div");
+      garland.className = "rp-xmas-garland";
+      garland.setAttribute("aria-hidden", "true");
+      garland.innerHTML = '<svg class="rp-garland-wire" viewBox="0 0 100 100" preserveAspectRatio="none"><path d="M0,8 Q50,50 100,8" vector-effect="non-scaling-stroke"/></svg>';
+      hero.prepend(garland);
+    }
+    const vw = window.innerWidth || 1200;
+    const H = vw < 640 ? 46 : 62;
+    garland.style.height = H + "px";
+    const n = vw < 640 ? 12 : vw < 1024 ? 16 : 20;
+    const colors = ["red", "gold", "green", "ice", "red", "green", "gold"];
+    garland.querySelectorAll(".rp-bulb").forEach((el) => el.remove());
+    const frag = document.createDocumentFragment();
+    for (let i = 0; i < n; i++) {
+      const t = (i + 0.6) / (n + 0.2);
+      const y = ((8 + 84 * t * (1 - t)) / 100) * H;
+      const b = document.createElement("span");
+      b.className = "rp-bulb rp-bulb--" + colors[i % colors.length];
+      b.style.left = (t * 100).toFixed(2) + "%";
+      b.style.top = y.toFixed(1) + "px";
+      b.style.setProperty("--d", (-(i * 0.37) % 2.8).toFixed(2) + "s");
+      b.style.setProperty("--dur", (2.2 + (i % 4) * 0.35).toFixed(2) + "s");
+      b.style.setProperty("--tilt", ((t - 0.5) * 28).toFixed(1) + "deg");
+      frag.appendChild(b);
+    }
+    garland.appendChild(frag);
+  }
+  renderGarland();
+
+  /* ---------- 60fps Snow Canvas ---------- */
+  const snowCanvas = document.getElementById("rp-snow-canvas");
+  const snowToggle = document.getElementById("snow-toggle");
+  const ctx = snowCanvas ? snowCanvas.getContext("2d") : null;
+  const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  const SNOW_KEY = "rescene_snow_on";
+  let snowOn = (() => { try { return localStorage.getItem(SNOW_KEY) !== "0"; } catch { return true; } })();
+  let snowActive = false, snowRaf = 0, snowLast = 0, snowPaused = false;
+  let sw = 0, sh = 0, dpr = 1, flakes = [];
+
+  function applySnowPref() {
+    rootEl.setAttribute("data-snow", snowOn ? "on" : "off");
+    if (snowToggle) {
+      snowToggle.setAttribute("aria-pressed", snowOn ? "true" : "false");
+      snowToggle.setAttribute("aria-label", snowOn ? "눈 내리기 효과 끄기" : "눈 내리기 효과 켜기");
+      snowToggle.title = snowOn ? "눈 내리기 끄기" : "눈 내리기 켜기";
+    }
+  }
+
+  function makeSoftSprite(dark) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g2 = c.getContext("2d");
+    const g = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (dark) {
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(0.24, "rgba(238,247,255,0.96)");
+      g.addColorStop(0.5, "rgba(170,215,255,0.5)");
+      g.addColorStop(0.82, "rgba(140,190,255,0.12)");
+      g.addColorStop(1, "rgba(140,190,255,0)");
+    } else {
+      g.addColorStop(0, "rgba(255,255,255,1)");
+      g.addColorStop(0.26, "rgba(238,246,255,0.95)");
+      g.addColorStop(0.48, "rgba(160,196,244,0.62)");
+      g.addColorStop(0.78, "rgba(176,166,226,0.24)");
+      g.addColorStop(1, "rgba(160,190,240,0)");
+    }
+    g2.fillStyle = g;
+    g2.beginPath();
+    g2.arc(32, 32, 32, 0, Math.PI * 2);
+    g2.fill();
+    if (!dark) {
+      g2.strokeStyle = "rgba(120,155,215,0.28)";
+      g2.lineWidth = 2;
+      g2.beginPath();
+      g2.arc(32, 32, 12, 0, Math.PI * 2);
+      g2.stroke();
+    }
+    return c;
+  }
+
+  function makeStarSprite(dark) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g2 = c.getContext("2d");
+    const glow = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (dark) {
+      glow.addColorStop(0, "rgba(220,240,255,0.95)");
+      glow.addColorStop(0.35, "rgba(160,205,255,0.42)");
+      glow.addColorStop(1, "rgba(150,200,255,0)");
+    } else {
+      glow.addColorStop(0, "rgba(190,215,250,0.8)");
+      glow.addColorStop(0.4, "rgba(160,190,240,0.32)");
+      glow.addColorStop(1, "rgba(160,190,240,0)");
+    }
+    g2.fillStyle = glow;
+    g2.fillRect(0, 0, 64, 64);
+    g2.save();
+    g2.translate(32, 32);
+    g2.fillStyle = dark ? "rgba(250,253,255,0.98)" : "rgba(255,255,255,0.98)";
+    g2.strokeStyle = dark ? "rgba(200,230,255,0.5)" : "rgba(130,165,225,0.5)";
+    g2.lineWidth = 1.5;
+    g2.beginPath();
+    for (let i = 0; i < 8; i++) {
+      const r = i % 2 === 0 ? 21 : 5;
+      const a = (Math.PI / 4) * i - Math.PI / 2;
+      const x = Math.cos(a) * r, y = Math.sin(a) * r;
+      if (i === 0) g2.moveTo(x, y); else g2.lineTo(x, y);
+    }
+    g2.closePath();
+    g2.fill();
+    g2.stroke();
+    g2.restore();
+    return c;
+  }
+
+  function makeBokehSprite(dark) {
+    const c = document.createElement("canvas");
+    c.width = c.height = 64;
+    const g2 = c.getContext("2d");
+    const g = g2.createRadialGradient(32, 32, 0, 32, 32, 32);
+    if (dark) {
+      g.addColorStop(0, "rgba(230,244,255,0.75)");
+      g.addColorStop(0.35, "rgba(170,215,255,0.34)");
+      g.addColorStop(0.7, "rgba(140,190,255,0.1)");
+      g.addColorStop(1, "rgba(140,190,255,0)");
+    } else {
+      g.addColorStop(0, "rgba(255,255,255,0.9)");
+      g.addColorStop(0.35, "rgba(210,228,252,0.55)");
+      g.addColorStop(0.7, "rgba(190,190,240,0.18)");
+      g.addColorStop(1, "rgba(180,200,245,0)");
+    }
+    g2.fillStyle = g;
+    g2.beginPath();
+    g2.arc(32, 32, 32, 0, Math.PI * 2);
+    g2.fill();
+    return c;
+  }
+
+  const spritesLight = { soft: makeSoftSprite(false), star: makeStarSprite(false), bokeh: makeBokehSprite(false) };
+  const spritesDark = { soft: makeSoftSprite(true), star: makeStarSprite(true), bokeh: makeBokehSprite(true) };
+
+  function createFlakes() {
+    const count = sw >= 1024 ? 84 : sw >= 640 ? 56 : 40;
+    flakes = [];
+    for (let i = 0; i < count; i++) {
+      const depth = Math.random();
+      const isBokeh = i % 9 === 0;
+      const isStar = !isBokeh && i % 7 === 0;
+      flakes.push({
+        x: Math.random() * sw,
+        y: Math.random() * sh,
+        r: isBokeh ? 13 + Math.random() * 16 : (isStar ? 2.8 : 1.5) + depth * 2.6,
+        speed: isBokeh ? 8 + depth * 12 : isStar ? 14 + depth * 28 : 18 + depth * 42,
+        drift: isBokeh ? 8 : 10 + Math.random() * 26,
+        driftPhase: Math.random() * Math.PI * 2,
+        driftFreq: 0.35 + Math.random() * 0.55,
+        alpha: isBokeh ? 0.16 + Math.random() * 0.14 : 0.56 + depth * 0.38,
+        twinkle: isStar || Math.random() < 0.45,
+        twPhase: Math.random() * Math.PI * 2,
+        twSpeed: 1.1 + Math.random() * 2.1,
+        kind: isBokeh ? "bokeh" : isStar ? "star" : "soft",
+      });
+    }
+  }
+
+  function resizeSnow() {
+    if (!snowCanvas || !ctx) return;
+    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    sw = Math.max(1, window.innerWidth);
+    sh = Math.max(1, window.innerHeight);
+    snowCanvas.width = Math.round(sw * dpr);
+    snowCanvas.height = Math.round(sh * dpr);
+    snowCanvas.style.width = sw + "px";
+    snowCanvas.style.height = sh + "px";
+    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    createFlakes();
+  }
+
+  function drawSnow(now) {
+    if (!ctx || !snowActive) return;
+    if (!snowLast) snowLast = now;
+    const dt = Math.min(0.05, (now - snowLast) / 1000);
+    snowLast = now;
+    const dark = rootEl.getAttribute("data-theme") === "dark";
+    const sprites = dark ? spritesDark : spritesLight;
+    const t = now / 1000;
+    ctx.clearRect(0, 0, sw, sh);
+    for (let i = 0; i < flakes.length; i++) {
+      const f = flakes[i];
+      f.y += f.speed * dt;
+      if (f.y > sh + 40) { f.y = -40; f.x = Math.random() * sw; }
+      let x = f.x + Math.sin(t * f.driftFreq + f.driftPhase) * f.drift;
+      x = ((x % sw) + sw) % sw;
+      let a = f.alpha;
+      if (f.twinkle) a *= 0.6 + 0.4 * (0.5 + 0.5 * Math.sin(t * f.twSpeed + f.twPhase));
+      const size = f.kind === "bokeh" ? f.r * 4 : f.kind === "star" ? f.r * 6.6 : f.r * 7;
+      ctx.globalAlpha = Math.max(0, Math.min(1, a));
+      if (f.kind === "star") {
+        ctx.save();
+        ctx.translate(x, f.y);
+        ctx.rotate(Math.sin(t * 0.5 + f.twPhase) * 0.4);
+        ctx.drawImage(sprites.star, -size / 2, -size / 2, size, size);
+        ctx.restore();
+      } else {
+        ctx.drawImage(f.kind === "bokeh" ? sprites.bokeh : sprites.soft, x - size / 2, f.y - size / 2, size, size);
+      }
+    }
+    ctx.globalAlpha = 1;
+    snowRaf = requestAnimationFrame(drawSnow);
+  }
+
+  function startSnow() {
+    if (!snowCanvas || !ctx) return;
+    if (reduceMotion && reduceMotion.matches) { ctx.clearRect(0, 0, sw, sh); return; }
+    if (!snowOn || snowActive) return;
+    snowActive = true;
+    snowLast = 0;
+    cancelAnimationFrame(snowRaf);
+    snowRaf = requestAnimationFrame(drawSnow);
+  }
+
+  function stopSnow() {
+    snowActive = false;
+    cancelAnimationFrame(snowRaf);
+    snowRaf = 0;
+    if (ctx) ctx.clearRect(0, 0, sw, sh);
+  }
+
+  applySnowPref();
+  resizeSnow();
+  startSnow();
+
+  snowToggle?.addEventListener("click", () => {
+    snowOn = !snowOn;
+    try { localStorage.setItem(SNOW_KEY, snowOn ? "1" : "0"); } catch {}
+    applySnowPref();
+    if (snowOn) startSnow(); else stopSnow();
+  });
+
+  document.addEventListener("visibilitychange", () => {
+    if (document.hidden) {
+      if (snowActive) { snowPaused = true; stopSnow(); }
+    } else if (snowPaused) {
+      snowPaused = false;
+      startSnow();
+    }
+  });
+
+  try {
+    reduceMotion?.addEventListener?.("change", () => {
+      if (reduceMotion.matches) stopSnow();
+      else if (snowOn) startSnow();
+    });
+  } catch {}
+
+  let resizeTimer = 0;
+  window.addEventListener("resize", () => {
+    clearTimeout(resizeTimer);
+    resizeTimer = setTimeout(() => {
+      resizeSnow();
+      renderGarland();
+      if (snowOn && !document.hidden) startSnow();
+    }, 120);
+  }, { passive: true });
+
+  /* ---------- Chat Christmas celebration (snowflakes + gold/red dots) ---------- */
+  window.__rpLaunchXmasFireworks = (label) => {
+    const layer = document.createElement("div");
+    layer.className = "rp-fw-layer";
+    const flakeGlyphs = ["❄", "❅", "❆", "✦"];
+    const flakeColors = ["#ffffff", "#dff1ff", "#ffe9b0", "#ffd166", "#ffb3c0", "#bfe8c9"];
+    const dotColors = ["#e53935", "#ff3b5c", "#16a34a", "#2ecc71", "#ffd166", "#fff3c4"];
+    for (let i = 0; i < 72; i++) {
+      const isDot = i % 3 === 0;
+      const p = document.createElement("span");
+      if (isDot) {
+        const d = 5 + Math.random() * 6;
+        p.className = "rp-xmas-dotdot";
+        p.style.width = d.toFixed(0) + "px";
+        p.style.height = d.toFixed(0) + "px";
+        const col = dotColors[i % dotColors.length];
+        p.style.background = col;
+        p.style.setProperty("--glow", col);
+      } else {
+        p.className = "rp-xmas-flake";
+        p.textContent = flakeGlyphs[i % flakeGlyphs.length];
+        const col = flakeColors[i % flakeColors.length];
+        p.style.color = col;
+        p.style.fontSize = (13 + Math.random() * 16).toFixed(0) + "px";
+        p.style.setProperty("--glow", col);
+      }
+      p.style.left = (Math.random() * 100).toFixed(1) + "%";
+      p.style.setProperty("--drift", (Math.random() * 150 - 75).toFixed(0) + "px");
+      p.style.setProperty("--rot", (Math.random() * 720 - 360).toFixed(0) + "deg");
+      p.style.setProperty("--dur", (3.4 + Math.random() * 2).toFixed(2) + "s");
+      p.style.setProperty("--delay", (Math.random() * 0.9).toFixed(2) + "s");
+      layer.appendChild(p);
+    }
+    const banner = document.createElement("div");
+    banner.className = "rp-xmas-banner";
+    banner.textContent = label || "🎄 메리 크리스마스! ❄";
+    document.body.appendChild(layer);
+    document.body.appendChild(banner);
+    setTimeout(() => { layer.remove(); banner.remove(); }, 6500);
+  };
 })();
 </script>
 </body>
