@@ -3417,7 +3417,7 @@
      shrink the absolute garland / corner tree (they are direct div children). */
   .hero > .rp-xmas-garland {
     max-width: none !important;
-    width: 100% !important;
+    width: auto !important;
     margin: 0 !important;
   }
   .hero > .rp-tree-corner {
@@ -7623,6 +7623,16 @@
     const vw = window.innerWidth || 1200;
     const H = vw < 640 ? 46 : 62;
     garland.style.height = H + "px";
+    // Keep the mobile/tablet garland clear of the fixed ❄️/☀️ toggle pills at top-right
+    if (vw < 1024) {
+      const tb = document.getElementById("snow-toggle");
+      const hb = hero.getBoundingClientRect();
+      const rb = tb ? tb.getBoundingClientRect() : null;
+      const inset = rb && rb.width ? Math.max(0, Math.ceil(hb.right - rb.left + 6)) : 0;
+      garland.style.right = inset + "px";
+    } else {
+      garland.style.right = "0px";
+    }
     const n = vw < 640 ? 12 : vw < 1024 ? 16 : 20;
     const colors = ["red", "gold", "green", "ice", "red", "green", "gold"];
     garland.querySelectorAll(".rp-bulb").forEach((el) => el.remove());
@@ -7675,22 +7685,16 @@
       g.addColorStop(1, "rgba(140,190,255,0)");
     } else {
       g.addColorStop(0, "rgba(255,255,255,1)");
-      g.addColorStop(0.26, "rgba(238,246,255,0.95)");
-      g.addColorStop(0.48, "rgba(160,196,244,0.62)");
-      g.addColorStop(0.78, "rgba(176,166,226,0.24)");
+      g.addColorStop(0.2, "rgba(255,255,255,0.98)");
+      g.addColorStop(0.38, "rgba(204,226,255,0.82)");
+      g.addColorStop(0.6, "rgba(172,198,245,0.36)");
+      g.addColorStop(0.82, "rgba(170,175,235,0.1)");
       g.addColorStop(1, "rgba(160,190,240,0)");
     }
     g2.fillStyle = g;
     g2.beginPath();
     g2.arc(32, 32, 32, 0, Math.PI * 2);
     g2.fill();
-    if (!dark) {
-      g2.strokeStyle = "rgba(120,155,215,0.28)";
-      g2.lineWidth = 2;
-      g2.beginPath();
-      g2.arc(32, 32, 12, 0, Math.PI * 2);
-      g2.stroke();
-    }
     return c;
   }
 
@@ -7740,10 +7744,10 @@
       g.addColorStop(0.7, "rgba(140,190,255,0.1)");
       g.addColorStop(1, "rgba(140,190,255,0)");
     } else {
-      g.addColorStop(0, "rgba(255,255,255,0.9)");
-      g.addColorStop(0.35, "rgba(210,228,252,0.55)");
-      g.addColorStop(0.7, "rgba(190,190,240,0.18)");
-      g.addColorStop(1, "rgba(180,200,245,0)");
+      g.addColorStop(0, "rgba(255,255,255,0.88)");
+      g.addColorStop(0.3, "rgba(236,245,255,0.5)");
+      g.addColorStop(0.62, "rgba(206,222,250,0.18)");
+      g.addColorStop(1, "rgba(190,205,245,0)");
     }
     g2.fillStyle = g;
     g2.beginPath();
