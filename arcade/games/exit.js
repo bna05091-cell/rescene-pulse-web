@@ -33,7 +33,7 @@
     title: '사람 피해서 출구까지!',
     emoji: '🏃',
     subtitle: '복도 인파를 뚫고 최단 시간 탈출!',
-    rule: '걷는 사람·폰 좀비·짐 카트·뛰어드는 행인을 좌우로 피해 EXIT까지! 30초 안에 도착하면 완주 시간 기록!',
+    rule: '사람·폰 좀비·짐 카트를 좌우로 피해 EXIT까지! 30초 안에 도착하면 기록!',
     badges: ['↔️ 좌우 회피', '⚡ 대시', '⏱ 타임어택'],
     hintPC: '<kbd>A</kbd><kbd>D</kbd>/<kbd>←</kbd><kbd>→</kbd> 이동 · <kbd>W</kbd>/<kbd>↑</kbd> 가속 · <kbd>Space</kbd> 순간 대시',
     hintTouch: '좌우 드래그로 이동 · 위로 스와이프 또는 ⚡대시 버튼!',
