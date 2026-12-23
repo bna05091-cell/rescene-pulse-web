@@ -868,3 +868,8 @@ html[data-theme="dark"] .tab:hover{color:#fff}
 @media (max-width:390px){
   .search{width:108px}
 }
+
+/* mobile: allow the one-sentence rule to show up to 3 lines on narrow 2-col cards */
+@media (max-width:760px){
+  .card-rule{-webkit-line-clamp:3; display:-webkit-box}
+}
