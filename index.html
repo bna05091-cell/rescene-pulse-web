@@ -7334,6 +7334,141 @@
 </script>
 
 
+<style id="rp-maintenance-admin-style">
+  #mt-mode-bar {
+    display: none; align-items: center; gap: 10px; flex-wrap: wrap;
+    margin: 0 0 12px; padding: 9px 12px 9px 14px;
+    border-radius: 16px;
+    background: linear-gradient(135deg, rgba(255,244,229,0.96), rgba(255,236,210,0.92));
+    border: 1px solid rgba(214,140,38,0.42);
+    box-shadow: 0 8px 22px rgba(150,95,20,0.14);
+    color: #6b3d08; font-size: 12.5px; font-weight: 700; line-height: 1.45;
+    backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px);
+  }
+  #mt-mode-bar .mt-bar-dot { width: 9px; height: 9px; border-radius: 50%; background: #ff9f1a; box-shadow: 0 0 0 4px rgba(255,159,26,0.22); flex: 0 0 auto; animation: mtBarPulse 1.8s ease-in-out infinite; }
+  @keyframes mtBarPulse { 0%,100% { box-shadow: 0 0 0 3px rgba(255,159,26,0.18); } 50% { box-shadow: 0 0 0 6px rgba(255,159,26,0.06); } }
+  #mt-mode-bar .mt-bar-text { flex: 1 1 180px; min-width: 0; }
+  #mt-mode-bar .mt-bar-text em { font-style: normal; font-weight: 600; opacity: 0.82; }
+  #mt-mode-bar .mt-bar-off {
+    flex: 0 0 auto; border: 0; cursor: pointer;
+    padding: 6px 13px; border-radius: 999px;
+    background: linear-gradient(135deg, #ff9f1a, #e07b00); color: #fff;
+    font-size: 11.5px; font-weight: 800; letter-spacing: 0.01em;
+    box-shadow: 0 4px 12px rgba(224,123,0,0.32);
+  }
+  #mt-mode-bar .mt-bar-off:active { transform: scale(0.97); }
+  #admin-maint-ctrl { display: none; align-items: center; gap: 6px; margin: 8px 0 0 6px; vertical-align: middle; flex-wrap: wrap; }
+  #mt-status-badge { display: inline-flex; align-items: center; padding: 5px 11px; border-radius: 999px; font-size: 11px; font-weight: 800; border: 1px solid transparent; }
+  #mt-status-badge.is-off { background: rgba(232, 250, 238, 0.96); border-color: rgba(47,158,68,0.34); color: #1c7a36; }
+  #mt-status-badge.is-on { background: rgba(255, 244, 229, 0.97); border-color: rgba(214,140,38,0.45); color: #a35a00; }
+  #mt-toggle-btn { padding: 5px 12px; border-radius: 999px; border: 1px solid rgba(214,140,38,0.42); background: rgba(255,255,255,0.94); color: #7a4a08; font-size: 11px; font-weight: 700; cursor: pointer; }
+  #mt-toggle-btn:hover { background: #fff7ea; }
+  #mt-toggle-btn:disabled, #mt-mode-bar .mt-bar-off:disabled { opacity: 0.6; cursor: default; }
+  html[data-theme="dark"] #mt-mode-bar, body.dark-mode #mt-mode-bar { background: linear-gradient(135deg, rgba(74,45,10,0.92), rgba(50,31,9,0.92)); border-color: rgba(255,178,72,0.45); color: #ffe0b0; box-shadow: 0 8px 22px rgba(0,0,0,0.35); }
+  html[data-theme="dark"] #mt-status-badge.is-off, body.dark-mode #mt-status-badge.is-off { background: rgba(18, 58, 30, 0.9); border-color: rgba(84, 200, 120, 0.4); color: #8ff0a8; }
+  html[data-theme="dark"] #mt-status-badge.is-on, body.dark-mode #mt-status-badge.is-on { background: rgba(74,45,10,0.92); border-color: rgba(255,178,72,0.5); color: #ffcf85; }
+  html[data-theme="dark"] #mt-toggle-btn, body.dark-mode #mt-toggle-btn { background: rgba(30, 34, 58, 0.92); border-color: rgba(255,178,72,0.45); color: #ffd79c; }
+  @media (max-width: 480px) { #mt-mode-bar { font-size: 12px; padding: 8px 10px 8px 12px; } }
+  /* 우상단 테마/눈 토글 버튼과 겹치지 않도록: 좁은 화면에서는 토글 아래로 내리고, 넓은 화면에서는 중앙 1180px로 제한 */
+  @media (max-width: 1023px) { #mt-mode-bar { margin-top: 74px; } }
+  @media (min-width: 1024px) and (max-width: 1407px) { #mt-mode-bar { margin-top: 56px; } }
+  @media (min-width: 1408px) { #mt-mode-bar { max-width: 1180px; margin-left: auto; margin-right: auto; } }
+</style>
+
+<script>
+(() => {
+  // ===== 🛠️ 점검 모드 (관리자 전용 토글 + 상태 배지 + 상단 안내 바) =====
+  const wrapEl = document.querySelector(".wrap");
+  if (!wrapEl) return;
+
+  const bar = document.createElement("div");
+  bar.id = "mt-mode-bar";
+  bar.setAttribute("role", "status");
+  bar.setAttribute("aria-live", "polite");
+  bar.innerHTML =
+    '<span class="mt-bar-dot" aria-hidden="true"></span>' +
+    '<span class="mt-bar-text">🟠 현재 점검 모드 ON <em>(일반 방문자에겐 점검 화면 표시 중)</em></span>' +
+    '<button type="button" class="mt-bar-off" id="mt-bar-off">지금 끄기</button>';
+  wrapEl.insertBefore(bar, wrapEl.firstChild);
+
+  const ctrl = document.createElement("span");
+  ctrl.id = "admin-maint-ctrl";
+  ctrl.innerHTML =
+    '<span id="mt-status-badge" class="is-off">🟢 운영 중</span>' +
+    '<button id="mt-toggle-btn" type="button" aria-pressed="false">🛠️ 점검 모드 켜기</button>';
+
+  const anchor = document.getElementById("admin-auth-btn");
+  if (anchor && anchor.parentNode) {
+    anchor.insertAdjacentElement("afterend", ctrl);
+  } else {
+    const p = document.querySelector(".footer-note") || document.body;
+    p.appendChild(ctrl);
+  }
+
+  const badge = document.getElementById("mt-status-badge");
+  const toggleBtn = document.getElementById("mt-toggle-btn");
+  const barOff = document.getElementById("mt-bar-off");
+
+  let mtAdmin = false;
+  let mtEnabled = false;
+
+  function renderMaintUI() {
+    ctrl.style.display = mtAdmin ? "inline-flex" : "none";
+    bar.style.display = (mtAdmin && mtEnabled) ? "flex" : "none";
+    badge.textContent = mtEnabled ? "🟠 점검 중" : "🟢 운영 중";
+    badge.className = mtEnabled ? "is-on" : "is-off";
+    toggleBtn.textContent = mtEnabled ? "🛠️ 점검 모드 끄기" : "🛠️ 점검 모드 켜기";
+    toggleBtn.setAttribute("aria-pressed", mtEnabled ? "true" : "false");
+  }
+
+  async function syncMaint() {
+    try {
+      const r = await fetch("/api/me", { cache: "no-store" });
+      if (r.ok) {
+        const d = await r.json();
+        mtAdmin = Boolean(d.is_owner);
+        if (typeof d.maintenance === "boolean") mtEnabled = d.maintenance;
+      }
+    } catch {}
+    renderMaintUI();
+  }
+
+  async function setMaint(enabled) {
+    if (enabled && !window.confirm("점검 모드를 켤까요?\n일반 방문자는 사이트 대신 '점검중입니다. 빠른 시일내에 찾아뵙겠습니다.' 점검 화면만 보게 됩니다.")) return;
+    toggleBtn.disabled = true;
+    barOff.disabled = true;
+    try {
+      const r = await fetch("/api/maintenance", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ enabled })
+      });
+      const d = await r.json().catch(() => ({}));
+      if (r.ok && d.ok) {
+        mtEnabled = Boolean(d.enabled);
+        renderMaintUI();
+      } else {
+        window.alert(d.error || "점검 모드 변경에 실패했어요.");
+      }
+    } catch {
+      window.alert("서버와 연결하지 못했어요.");
+    }
+    toggleBtn.disabled = false;
+    barOff.disabled = false;
+  }
+
+  toggleBtn.addEventListener("click", () => setMaint(!mtEnabled));
+  barOff.addEventListener("click", () => setMaint(false));
+
+  syncMaint();
+  document.getElementById("admin-auth-btn")?.addEventListener("click", () => setTimeout(syncMaint, 900));
+  document.getElementById("admin-login-form")?.addEventListener("submit", () => setTimeout(syncMaint, 900));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncMaint(); });
+})();
+</script>
+
+
 <script>
 (() => {
   const galPanel = document.getElementById("panel-gallery");

@@ -7,6 +7,7 @@ import secrets
 import sqlite3
 import time
 import unicodedata
+from html import escape as html_escape
 from flask import Flask, Response, g, jsonify, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
 
@@ -22,6 +23,263 @@ app.config["MAX_CONTENT_LENGTH"] = 8 * 1024 * 1024  # 8MB 요청 크기 제한 (
 DATA_DIR = os.environ.get("DATA_DIR") or BASE_DIR
 os.makedirs(DATA_DIR, exist_ok=True)
 DB_PATH = os.path.join(DATA_DIR, "rescene.db")
+
+
+# ===== 점검 모드(Maintenance Mode) =====
+MAINTENANCE_DEFAULT_MESSAGE = "점검중입니다. 빠른 시일내에 찾아뵙겠습니다."
+# 점검 중에도 항상 허용하는 경로 (관리자 로그인/상태 확인 + 점검 안내 페이지 리소스)
+MAINTENANCE_EXEMPT_PATHS = {
+    "/api/admin/login",
+    "/api/admin/logout",
+    "/api/admin/password",
+    "/api/me",
+    "/api/maintenance",
+    "/api/health",
+}
+MAINTENANCE_EXEMPT_STATIC = {"/bgm.mp3", "/hero-bg.jpg", "/minami.jpg"}
+
+
+def _get_setting(conn, key, default=""):
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    if row is None or row["value"] is None:
+        return default
+    return row["value"]
+
+
+def _set_setting(conn, key, value):
+    conn.execute(
+        """
+        INSERT INTO settings (key, value) VALUES (?, ?)
+        ON CONFLICT(key) DO UPDATE SET value = excluded.value
+        """,
+        (key, str(value)),
+    )
+
+
+def get_maintenance_state():
+    """(enabled: bool, message: str) — DB 조회 실패 시 안전하게 OFF."""
+    try:
+        with get_db() as conn:
+            enabled = _get_setting(conn, "maintenance_mode", "0") == "1"
+            message = (_get_setting(conn, "maintenance_message", "") or "").strip() or MAINTENANCE_DEFAULT_MESSAGE
+        return enabled, message
+    except Exception:
+        return False, MAINTENANCE_DEFAULT_MESSAGE
+
+
+def _maintenance_html(message: str) -> str:
+    msg = (message or "").strip() or MAINTENANCE_DEFAULT_MESSAGE
+    extra = ""
+    if msg != MAINTENANCE_DEFAULT_MESSAGE:
+        extra = '<p class="mt-extra">' + html_escape(msg) + "</p>"
+    return _MAINTENANCE_TEMPLATE.replace("__EXTRA__", extra)
+
+
+def _maintenance_response(message: str):
+    resp = Response(_maintenance_html(message), status=503, mimetype="text/html")
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Pragma"] = "no-cache"
+    resp.headers["Expires"] = "0"
+    resp.headers["Retry-After"] = "300"
+    return resp
+
+
+_MAINTENANCE_TEMPLATE = """<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<meta name="robots" content="noindex,nofollow" />
+<meta name="theme-color" content="#070b1d" />
+<title>점검 중 · RESCENE · PULSE</title>
+<style>
+  :root { --gold: #e9c780; --gold-2: #fbe7bd; --ink: #eef2ff; --soft: #aebadf; }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; padding: 0; min-height: 100%; }
+  body {
+    min-height: 100vh; min-height: 100dvh;
+    display: flex; align-items: center; justify-content: center;
+    padding: 28px 18px calc(28px + env(safe-area-inset-bottom));
+    font-family: "Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif;
+    color: var(--ink);
+    background: #070b1d;
+    overflow-x: hidden;
+    position: relative;
+  }
+  body::before {
+    content: ""; position: fixed; inset: -40px;
+    background: url("/hero-bg.jpg") center 24% / cover no-repeat;
+    filter: blur(14px) saturate(1.15) brightness(0.42);
+    transform: scale(1.08);
+    opacity: 0.55;
+    z-index: 0;
+  }
+  body::after {
+    content: ""; position: fixed; inset: 0; z-index: 1; pointer-events: none;
+    background:
+      radial-gradient(900px 520px at 12% 8%, rgba(108, 120, 255, 0.30), transparent 60%),
+      radial-gradient(760px 460px at 88% 92%, rgba(233, 199, 128, 0.16), transparent 62%),
+      linear-gradient(165deg, rgba(7, 11, 29, 0.86) 0%, rgba(13, 19, 48, 0.78) 48%, rgba(9, 12, 30, 0.90) 100%);
+  }
+  .mt-aurora { position: fixed; inset: 0; z-index: 1; pointer-events: none; overflow: hidden; }
+  .mt-aurora span { position: absolute; border-radius: 50%; filter: blur(70px); opacity: 0.5; animation: mtFloat 14s ease-in-out infinite alternate; }
+  .mt-aurora .a1 { width: 340px; height: 340px; left: -90px; top: -60px; background: rgba(96, 116, 255, 0.55); }
+  .mt-aurora .a2 { width: 300px; height: 300px; right: -80px; bottom: -70px; background: rgba(240, 200, 130, 0.34); animation-delay: -5s; }
+  @keyframes mtFloat { from { transform: translate3d(0, 0, 0) scale(1); } to { transform: translate3d(24px, 18px, 0) scale(1.08); } }
+  .mt-card {
+    position: relative; z-index: 2;
+    width: 100%; max-width: 470px;
+    padding: 38px 28px 26px;
+    text-align: center;
+    border-radius: 30px;
+    background: linear-gradient(160deg, rgba(24, 32, 72, 0.72), rgba(12, 17, 42, 0.66));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 30px 90px rgba(2, 6, 20, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.18), 0 0 0 1px rgba(233, 199, 128, 0.08);
+    backdrop-filter: blur(26px) saturate(150%);
+    -webkit-backdrop-filter: blur(26px) saturate(150%);
+    animation: mtRise 0.8s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  }
+  @keyframes mtRise { from { opacity: 0; transform: translateY(16px) scale(0.98); } to { opacity: 1; transform: none; } }
+  .mt-card::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(120deg, rgba(255, 255, 255, 0.16) 0%, rgba(255, 255, 255, 0.02) 28%, transparent 52%);
+    mix-blend-mode: screen;
+  }
+  .mt-brand {
+    display: inline-flex; align-items: center; gap: 8px;
+    font-size: 11px; font-weight: 800; letter-spacing: 0.34em;
+    padding: 7px 14px 7px 16px; border-radius: 999px;
+    border: 1px solid rgba(233, 199, 128, 0.32); background: rgba(233, 199, 128, 0.08);
+    color: var(--gold-2);
+  }
+  .mt-brand i { display: inline-block; width: 5px; height: 5px; border-radius: 50%; background: var(--gold); box-shadow: 0 0 10px var(--gold); }
+  .mt-icon {
+    width: 76px; height: 76px; margin: 22px auto 16px;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 34px; border-radius: 50%;
+    background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.28), rgba(255, 255, 255, 0.04) 62%);
+    border: 1px solid rgba(255, 255, 255, 0.2);
+    box-shadow: 0 12px 34px rgba(0, 0, 0, 0.35), 0 0 36px rgba(233, 199, 128, 0.22), inset 0 1px 0 rgba(255, 255, 255, 0.3);
+    animation: mtBob 3.6s ease-in-out infinite;
+  }
+  @keyframes mtBob { 0%, 100% { transform: translateY(0) rotate(-3deg); } 50% { transform: translateY(-6px) rotate(3deg); } }
+  .mt-title {
+    margin: 0;
+    font-size: clamp(19px, 5.4vw, 24px); line-height: 1.55; font-weight: 800; letter-spacing: -0.01em;
+    word-break: keep-all;
+    color: #f4f7ff;
+    text-shadow: 0 8px 26px rgba(120, 140, 255, 0.28);
+  }
+  .mt-extra { margin: 12px auto 0; max-width: 330px; font-size: 13px; line-height: 1.65; color: var(--soft); word-break: keep-all; }
+  .mt-bar { width: 180px; height: 4px; margin: 22px auto 0; border-radius: 999px; background: rgba(255, 255, 255, 0.1); overflow: hidden; }
+  .mt-bar span { display: block; width: 42%; height: 100%; border-radius: inherit; background: linear-gradient(90deg, transparent, var(--gold-2), var(--gold), transparent); animation: mtSweep 2.2s ease-in-out infinite; }
+  @keyframes mtSweep { 0% { transform: translateX(-110%); } 100% { transform: translateX(350%); } }
+  .mt-note { margin: 14px 0 0; font-size: 12px; color: #8e9cc8; letter-spacing: 0.02em; line-height: 1.6; word-break: keep-all; }
+  .mt-foot { margin-top: 26px; padding-top: 16px; border-top: 1px solid rgba(255, 255, 255, 0.08); display: flex; flex-direction: column; align-items: center; gap: 10px; }
+  .mt-copy { font-size: 10.5px; letter-spacing: 0.12em; color: #6f7cab; }
+  .mt-admin-open {
+    border: 1px solid rgba(255, 255, 255, 0.12); background: rgba(255, 255, 255, 0.04);
+    color: #93a1cf; font-size: 11px; font-weight: 600; letter-spacing: 0.06em;
+    padding: 6px 14px; border-radius: 999px; cursor: pointer; transition: 0.25s;
+  }
+  .mt-admin-open:hover { color: #dfe6ff; border-color: rgba(233, 199, 128, 0.4); background: rgba(233, 199, 128, 0.08); }
+  .mt-modal {
+    position: fixed; inset: 0; z-index: 10; display: none; align-items: center; justify-content: center;
+    padding: 18px; background: rgba(4, 7, 20, 0.66);
+    backdrop-filter: blur(6px); -webkit-backdrop-filter: blur(6px);
+  }
+  .mt-modal.open { display: flex; }
+  .mt-modal form {
+    width: 100%; max-width: 320px; border-radius: 22px; padding: 20px;
+    display: flex; flex-direction: column; gap: 10px;
+    background: linear-gradient(160deg, rgba(26, 34, 76, 0.96), rgba(13, 18, 44, 0.96));
+    border: 1px solid rgba(255, 255, 255, 0.16);
+    box-shadow: 0 24px 70px rgba(0, 0, 0, 0.55);
+  }
+  .mt-modal h2 { margin: 0 0 2px; font-size: 14px; font-weight: 800; color: #f1f4ff; letter-spacing: 0.02em; }
+  .mt-modal input { width: 100%; padding: 11px 13px; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.18); background: rgba(255, 255, 255, 0.07); color: #fff; font-size: 14px; outline: none; }
+  .mt-modal input:focus { border-color: rgba(233, 199, 128, 0.65); box-shadow: 0 0 0 3px rgba(233, 199, 128, 0.14); }
+  .mt-msg { min-height: 16px; font-size: 12px; color: #ffb4c0; }
+  .mt-modal-actions { display: flex; gap: 8px; }
+  .mt-btn { flex: 1; padding: 10px; border-radius: 12px; font-size: 13px; font-weight: 700; cursor: pointer; border: 1px solid rgba(255, 255, 255, 0.14); background: rgba(255, 255, 255, 0.06); color: #cfd7f6; }
+  .mt-btn-primary { border: 0; background: linear-gradient(135deg, #f3d492, #d9a95a); color: #1d1606; }
+  @media (max-width: 420px) {
+    .mt-card { padding: 32px 20px 22px; border-radius: 26px; }
+    .mt-icon { width: 66px; height: 66px; font-size: 30px; }
+  }
+  @media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; } }
+</style>
+</head>
+<body>
+  <div class="mt-aurora" aria-hidden="true"><span class="a1"></span><span class="a2"></span></div>
+  <main class="mt-card" role="main">
+    <div class="mt-brand"><i></i>RESCENE · PULSE</div>
+    <div class="mt-icon" aria-hidden="true">🛠️</div>
+    <h1 class="mt-title">점검중입니다. 빠른 시일내에 찾아뵙겠습니다.</h1>
+    __EXTRA__
+    <div class="mt-bar" aria-hidden="true"><span></span></div>
+    <p class="mt-note">더 나은 모습으로 돌아오기 위해 사이트를 정리하고 있어요. 잠시 후 새로고침해 주세요.</p>
+    <div class="mt-foot">
+      <div class="mt-copy">© RESCENE · PULSE — FAN ARCHIVE</div>
+      <button type="button" class="mt-admin-open" id="mt-admin-open">관리자 접속</button>
+    </div>
+  </main>
+  <div class="mt-modal" id="mt-admin-modal" role="dialog" aria-modal="true" aria-labelledby="mt-admin-title">
+    <form id="mt-admin-form" autocomplete="off">
+      <h2 id="mt-admin-title">👑 관리자 접속</h2>
+      <input id="mt-admin-pw" type="password" placeholder="관리자 비밀번호" autocomplete="current-password" />
+      <div class="mt-msg" id="mt-admin-msg" role="alert"></div>
+      <div class="mt-modal-actions">
+        <button type="button" class="mt-btn" id="mt-admin-cancel">취소</button>
+        <button type="submit" class="mt-btn mt-btn-primary">로그인</button>
+      </div>
+    </form>
+  </div>
+  <script>
+    (function () {
+      var openBtn = document.getElementById("mt-admin-open");
+      var modal = document.getElementById("mt-admin-modal");
+      var form = document.getElementById("mt-admin-form");
+      var pw = document.getElementById("mt-admin-pw");
+      var msg = document.getElementById("mt-admin-msg");
+      var cancel = document.getElementById("mt-admin-cancel");
+      function close() { modal.classList.remove("open"); pw.value = ""; msg.textContent = ""; }
+      openBtn.addEventListener("click", function () {
+        msg.textContent = "";
+        modal.classList.add("open");
+        setTimeout(function () { pw.focus(); }, 60);
+      });
+      cancel.addEventListener("click", close);
+      modal.addEventListener("click", function (e) { if (e.target === modal) close(); });
+      document.addEventListener("keydown", function (e) { if (e.key === "Escape") close(); });
+      form.addEventListener("submit", function (e) {
+        e.preventDefault();
+        msg.textContent = "";
+        fetch("/api/admin/login", {
+          method: "POST",
+          credentials: "same-origin",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: pw.value || "" })
+        }).then(function (res) {
+          return res.json().catch(function () { return {}; }).then(function (data) {
+            if (res.ok && data.ok) {
+              msg.style.color = "#b8ffcf";
+              msg.textContent = "로그인됐어요. 잠시만요…";
+              location.reload();
+            } else {
+              msg.style.color = "#ffb4c0";
+              msg.textContent = (data && data.error) || "비밀번호가 맞지 않아요.";
+            }
+          });
+        }).catch(function () {
+          msg.textContent = "서버와 연결하지 못했어요.";
+        });
+      });
+    })();
+  </script>
+</body>
+</html>
+"""
 
 
 @app.before_request
@@ -52,9 +310,32 @@ def save_visitor_cookie(resp):
     return resp
 
 
+@app.before_request
+def enforce_maintenance():
+    """점검 모드 ON이면 관리자를 제외한 모든 요청을 점검 화면/503 JSON으로 차단."""
+    path = request.path or "/"
+    if path in MAINTENANCE_EXEMPT_PATHS or path in MAINTENANCE_EXEMPT_STATIC:
+        return None
+    enabled, message = get_maintenance_state()
+    if not enabled:
+        return None
+    if is_owner():
+        return None
+    if path.startswith("/api/"):
+        resp = jsonify(ok=False, error=MAINTENANCE_DEFAULT_MESSAGE, maintenance=True)
+        resp.status_code = 503
+        resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+        resp.headers["Retry-After"] = "300"
+        return resp
+    return _maintenance_response(message)
+
+
 @app.get("/")
 def serve_index():
-    return send_from_directory(BASE_DIR, "index.html")
+    resp = send_from_directory(BASE_DIR, "index.html")
+    # 점검 모드를 켜고 끄는 즉시 반영되도록 메인 문서는 캐시하지 않음
+    resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    return resp
 
 
 @app.get("/<path:filename>")
@@ -446,7 +727,49 @@ def load():
 
 @app.get("/api/me")
 def me():
-    return jsonify(role="owner" if is_owner() else "member", is_owner=is_owner())
+    enabled, message = get_maintenance_state()
+    return jsonify(
+        role="owner" if is_owner() else "member",
+        is_owner=is_owner(),
+        maintenance=enabled,
+        maintenance_message=message,
+    )
+
+
+@app.get("/api/health")
+def health():
+    enabled, _ = get_maintenance_state()
+    return jsonify(ok=True, maintenance=enabled, time=int(time.time()))
+
+
+@app.get("/api/maintenance")
+def get_maintenance():
+    enabled, message = get_maintenance_state()
+    return jsonify(ok=True, enabled=enabled, message=message, is_owner=is_owner())
+
+
+@app.post("/api/maintenance")
+def set_maintenance():
+    if not is_owner():
+        return jsonify(ok=False, error="관리자만 점검 모드를 바꿀 수 있어요."), 403
+    body = request.get_json(silent=True) or {}
+    raw = body.get("enabled")
+    if isinstance(raw, bool):
+        enabled = raw
+    elif isinstance(raw, (int, float)):
+        enabled = bool(raw)
+    elif isinstance(raw, str):
+        enabled = raw.strip().lower() in ("1", "true", "on", "yes")
+    else:
+        return jsonify(ok=False, error="enabled 값이 필요해요."), 400
+    with get_db() as conn:
+        _set_setting(conn, "maintenance_mode", "1" if enabled else "0")
+        if "message" in body:
+            msg = str(body.get("message") or "").strip()[:200]
+            _set_setting(conn, "maintenance_message", msg or MAINTENANCE_DEFAULT_MESSAGE)
+        conn.commit()
+        message = (_get_setting(conn, "maintenance_message", "") or "").strip() or MAINTENANCE_DEFAULT_MESSAGE
+    return jsonify(ok=True, enabled=enabled, message=message)
 
 
 @app.post("/api/chat")
