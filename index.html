@@ -3413,6 +3413,18 @@
     z-index: 3;
     overflow: hidden;
   }
+  /* The desktop rule `.hero > div { max-width:900px; margin:0 auto }` must not
+     shrink the absolute garland / corner tree (they are direct div children). */
+  .hero > .rp-xmas-garland {
+    max-width: none !important;
+    width: 100% !important;
+    margin: 0 !important;
+  }
+  .hero > .rp-tree-corner {
+    max-width: none !important;
+    width: clamp(84px, 8vw, 120px) !important;
+    margin: 0 !important;
+  }
   .rp-garland-wire {
     position: absolute;
     inset: 0;
