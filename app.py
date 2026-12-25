@@ -62,6 +62,8 @@ MAINTENANCE_EXEMPT_PATHS = {
     "/api/me",
     "/api/maintenance",
     "/api/health",
+    "/robots.txt",
+    "/sitemap.xml",
 }
 MAINTENANCE_EXEMPT_STATIC = {"/bgm.mp3", "/hero-bg.jpg", "/minami.jpg"}
 
@@ -370,6 +372,48 @@ def serve_static_asset(filename):
     if filename in ("bgm.mp3", "hero-bg.jpg", "minami.jpg"):
         return send_from_directory(BASE_DIR, filename)
     return ("Not Found", 404)
+
+
+# ===== 검색엔진(SEO): robots.txt · sitemap.xml =====
+SITE_ORIGIN = "https://ji1313.pythonanywhere.com"
+SITEMAP_LASTMOD = "2026-12-25"
+
+
+@app.get("/robots.txt")
+def robots_txt():
+    body = (
+        "User-agent: *\n"
+        "Allow: /\n"
+        "Disallow: /api/\n"
+        f"Sitemap: {SITE_ORIGIN}/sitemap.xml\n"
+    )
+    resp = Response(body, mimetype="text/plain")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
+
+
+@app.get("/sitemap.xml")
+def sitemap_xml():
+    body = (
+        '<?xml version="1.0" encoding="UTF-8"?>\n'
+        '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
+        "  <url>\n"
+        f"    <loc>{SITE_ORIGIN}/</loc>\n"
+        f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
+        "    <changefreq>daily</changefreq>\n"
+        "    <priority>1.0</priority>\n"
+        "  </url>\n"
+        "  <url>\n"
+        f"    <loc>{SITE_ORIGIN}/arcade/</loc>\n"
+        f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
+        "    <changefreq>weekly</changefreq>\n"
+        "    <priority>0.8</priority>\n"
+        "  </url>\n"
+        "</urlset>\n"
+    )
+    resp = Response(body, mimetype="application/xml")
+    resp.headers["Cache-Control"] = "public, max-age=3600"
+    return resp
 
 
 # ===== 1초겜 아케이드: 정적 페이지 =====
