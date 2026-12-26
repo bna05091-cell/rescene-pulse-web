@@ -65,7 +65,17 @@ MAINTENANCE_EXEMPT_PATHS = {
     "/robots.txt",
     "/sitemap.xml",
 }
-MAINTENANCE_EXEMPT_STATIC = {"/bgm.mp3", "/hero-bg.jpg", "/minami.jpg"}
+MAINTENANCE_EXEMPT_STATIC = {
+    "/bgm.mp3",
+    "/hero-bg.jpg",
+    "/minami.jpg",
+    "/favicon.ico",
+    "/favicon-48x48.png",
+    "/icon-192.png",
+    "/apple-touch-icon.png",
+}
+# 파비콘·홈화면 아이콘 정적 파일 (serve_static_asset 허용 목록)
+ICON_STATIC_FILES = {"favicon.ico", "favicon-48x48.png", "icon-192.png", "apple-touch-icon.png"}
 
 
 def _get_setting(conn, key, default=""):
@@ -371,6 +381,10 @@ def serve_index():
 def serve_static_asset(filename):
     if filename in ("bgm.mp3", "hero-bg.jpg", "minami.jpg"):
         return send_from_directory(BASE_DIR, filename)
+    if filename in ICON_STATIC_FILES:
+        resp = send_from_directory(BASE_DIR, filename)
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
     return ("Not Found", 404)
 
 
