@@ -9000,5 +9000,320 @@
   };
 })();
 </script>
+
+<style id="rp-visits-admin-style">
+  /* ===== 📊 관리자 전용 일별 접속자 통계 카드 ===== */
+  #rp-visits-admin {
+    display: none;
+    position: relative;
+    margin: 12px auto 0;
+    max-width: 640px;
+    padding: 13px 13px 11px;
+    border-radius: 20px;
+    text-align: left;
+    color: #1f2a44;
+    background:
+      radial-gradient(120% 85% at 0% 0%, rgba(255,255,255,0.92), rgba(255,255,255,0) 58%),
+      linear-gradient(155deg, rgba(255,255,255,0.86), rgba(232,242,255,0.74));
+    border: 1px solid rgba(63,107,216,0.22);
+    box-shadow: 0 10px 28px rgba(40,70,130,0.12), inset 0 1px 0 rgba(255,255,255,0.92);
+    backdrop-filter: blur(16px) saturate(140%);
+    -webkit-backdrop-filter: blur(16px) saturate(140%);
+    overflow: hidden;
+  }
+  #rp-visits-admin::before {
+    content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+    background: linear-gradient(120deg, rgba(255,255,255,0.34) 0%, rgba(255,255,255,0.04) 30%, transparent 55%);
+  }
+  #rp-visits-admin > * { position: relative; }
+  #rp-visits-admin .rp-vis-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 0 2px 10px; }
+  #rp-visits-admin .rp-vis-title { display: flex; align-items: baseline; flex-wrap: wrap; gap: 3px 6px; min-width: 0; font-size: 13px; font-weight: 800; letter-spacing: 0.01em; color: #1f2a44; }
+  #rp-visits-admin .rp-vis-title em { font-style: normal; font-size: 10.5px; font-weight: 700; color: #7182a6; letter-spacing: 0; }
+  #rp-visits-admin .rp-vis-refresh {
+    flex: 0 0 auto; height: 30px; padding: 0 12px; border-radius: 999px; cursor: pointer;
+    border: 1px solid rgba(63,107,216,0.3); background: rgba(255,255,255,0.9); color: #2f55b8;
+    font-family: inherit; font-size: 11.5px; font-weight: 800; letter-spacing: 0.01em;
+    box-shadow: 0 3px 10px rgba(47,85,184,0.12); white-space: nowrap;
+  }
+  #rp-visits-admin .rp-vis-refresh:hover { background: #fff; }
+  #rp-visits-admin .rp-vis-refresh:active { transform: scale(0.97); }
+  #rp-visits-admin .rp-vis-refresh:disabled { opacity: 0.6; cursor: default; }
+  #rp-visits-admin .rp-vis-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  #rp-visits-admin .rp-vis-box {
+    min-width: 0; padding: 9px 10px 8px; border-radius: 14px;
+    background: linear-gradient(160deg, rgba(255,255,255,0.95), rgba(238,245,255,0.82));
+    border: 1px solid rgba(63,107,216,0.16);
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.9), 0 3px 10px rgba(48,86,158,0.06);
+  }
+  #rp-visits-admin .rp-vis-box.is-accent {
+    border-color: rgba(123,102,204,0.3);
+    background: linear-gradient(160deg, rgba(246,242,255,0.96), rgba(232,241,255,0.84));
+  }
+  #rp-visits-admin .rp-vis-label { display: block; font-size: 10.5px; font-weight: 700; color: #6b7c9f; letter-spacing: 0.02em; line-height: 1.3; }
+  #rp-visits-admin .rp-vis-num { display: block; margin-top: 2px; font-size: 21px; font-weight: 800; line-height: 1.2; color: #1b2844; letter-spacing: -0.01em; font-variant-numeric: tabular-nums; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #rp-visits-admin .rp-vis-box.is-accent .rp-vis-num { color: #2f55b8; }
+  #rp-visits-admin .rp-vis-sub { display: block; margin-top: 2px; font-size: 10px; font-weight: 600; color: #7d8bab; line-height: 1.35; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; font-variant-numeric: tabular-nums; }
+  #rp-visits-admin .rp-vis-chart-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 12px 2px 5px; font-size: 11px; font-weight: 800; color: #3c4a6b; letter-spacing: 0.01em; }
+  #rp-visits-admin .rp-vis-range { flex: 0 0 auto; font-size: 10px; font-weight: 700; color: #8792ab; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #rp-visits-admin .rp-vis-chart {
+    display: flex; align-items: flex-end; gap: 3px;
+    padding: 6px 4px 5px; border-radius: 14px;
+    background: rgba(255,255,255,0.55);
+    border: 1px solid rgba(63,107,216,0.12);
+  }
+  #rp-visits-admin .rp-vb-col {
+    flex: 1 1 0; min-width: 0;
+    display: flex; flex-direction: column; align-items: center; justify-content: flex-end; gap: 2px;
+    padding: 2px 0 3px; border-radius: 9px;
+  }
+  #rp-visits-admin .rp-vb-col.is-today { background: linear-gradient(180deg, rgba(123,102,204,0.13), rgba(63,107,216,0.07)); }
+  #rp-visits-admin .rp-vb-val { font-size: 8.5px; font-weight: 800; line-height: 1; color: #51617f; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  #rp-visits-admin .rp-vb-val.is-wide { font-size: 7px; letter-spacing: -0.04em; }
+  #rp-visits-admin .rp-vb-col.is-zero .rp-vb-val { color: #a3aec4; font-weight: 700; }
+  #rp-visits-admin .rp-vb-col.is-today .rp-vb-val { color: #2f55b8; }
+  #rp-visits-admin .rp-vb-track { width: 100%; height: 56px; display: flex; align-items: flex-end; justify-content: center; }
+  #rp-visits-admin .rp-vb-bar { display: block; width: 76%; max-width: 20px; min-height: 3px; border-radius: 5px 5px 3px 3px; background: linear-gradient(180deg, #a6bff5, #7396e2); box-shadow: inset 0 1px 0 rgba(255,255,255,0.45); transition: height 0.35s ease; }
+  #rp-visits-admin .rp-vb-col.is-zero .rp-vb-bar { background: rgba(120,140,190,0.24); box-shadow: none; }
+  #rp-visits-admin .rp-vb-col.is-today .rp-vb-bar { background: linear-gradient(180deg, #8c7ae6, #3f6bd8); box-shadow: 0 0 10px rgba(63,107,216,0.32); }
+  #rp-visits-admin .rp-vb-date { font-size: 8.5px; font-weight: 700; line-height: 1; color: #7a88a6; font-variant-numeric: tabular-nums; white-space: nowrap; letter-spacing: -0.02em; }
+  #rp-visits-admin .rp-vb-date .rp-vb-md { display: none; }
+  #rp-visits-admin .rp-vb-col.is-today .rp-vb-date { color: #2f55b8; }
+  #rp-visits-admin .rp-vis-note { margin: 9px 2px 0; font-size: 10.5px; font-weight: 600; line-height: 1.5; color: #7b89a8; word-break: keep-all; }
+  #rp-visits-admin .rp-vis-msg { display: none; margin-top: 8px; padding: 7px 10px; border-radius: 10px; font-size: 11px; font-weight: 700; line-height: 1.4; text-align: center; background: rgba(235,244,255,0.95); border: 1px solid rgba(63,107,216,0.2); color: #2f55b8; }
+  #rp-visits-admin .rp-vis-msg.is-error { background: rgba(255,238,236,0.97); border-color: rgba(200,50,74,0.3); color: #b3263c; }
+
+  @media (min-width: 480px) {
+    #rp-visits-admin .rp-vb-date .rp-vb-md { display: inline; }
+  }
+  @media (min-width: 640px) {
+    #rp-visits-admin { padding: 15px 16px 13px; }
+    #rp-visits-admin .rp-vis-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+    #rp-visits-admin .rp-vis-num { font-size: 23px; }
+    #rp-visits-admin .rp-vb-val { font-size: 9.5px; }
+    #rp-visits-admin .rp-vb-date { font-size: 9.5px; }
+    #rp-visits-admin .rp-vb-track { height: 64px; }
+  }
+  @media (max-width: 400px) {
+    #rp-visits-admin .rp-vis-chart { gap: 2px; padding: 6px 3px 5px; }
+    #rp-visits-admin .rp-vb-val { font-size: 8px; }
+    #rp-visits-admin .rp-vb-date { font-size: 8px; }
+  }
+
+  html[data-theme="dark"] #rp-visits-admin, body.dark-mode #rp-visits-admin {
+    color: #e9eeff;
+    background:
+      radial-gradient(120% 85% at 0% 0%, rgba(78,98,190,0.32), rgba(0,0,0,0) 58%),
+      linear-gradient(155deg, rgba(22,26,48,0.92), rgba(15,19,40,0.88));
+    border-color: rgba(120,140,220,0.38);
+    box-shadow: 0 10px 26px rgba(0,0,0,0.42), inset 0 1px 0 rgba(255,255,255,0.08);
+  }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-title, body.dark-mode #rp-visits-admin .rp-vis-title { color: #eef2ff; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-title em, body.dark-mode #rp-visits-admin .rp-vis-title em { color: #98a5c8; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-refresh, body.dark-mode #rp-visits-admin .rp-vis-refresh { background: rgba(30,34,58,0.92); border-color: rgba(120,140,220,0.42); color: #c7d5ff; box-shadow: none; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-box, body.dark-mode #rp-visits-admin .rp-vis-box { background: linear-gradient(160deg, rgba(34,41,76,0.9), rgba(20,25,52,0.86)); border-color: rgba(120,140,220,0.26); box-shadow: inset 0 1px 0 rgba(255,255,255,0.06); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-box.is-accent, body.dark-mode #rp-visits-admin .rp-vis-box.is-accent { background: linear-gradient(160deg, rgba(50,44,98,0.9), rgba(24,30,66,0.88)); border-color: rgba(150,128,235,0.42); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-label, body.dark-mode #rp-visits-admin .rp-vis-label { color: #9dabd0; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-num, body.dark-mode #rp-visits-admin .rp-vis-num { color: #f1f5ff; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-box.is-accent .rp-vis-num, body.dark-mode #rp-visits-admin .rp-vis-box.is-accent .rp-vis-num { color: #b9c9ff; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-sub, body.dark-mode #rp-visits-admin .rp-vis-sub { color: #8f9cc0; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-chart-head, body.dark-mode #rp-visits-admin .rp-vis-chart-head { color: #c9d4f5; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-range, body.dark-mode #rp-visits-admin .rp-vis-range { color: #8f9cc0; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-chart, body.dark-mode #rp-visits-admin .rp-vis-chart { background: rgba(10,14,32,0.55); border-color: rgba(120,140,220,0.2); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-col.is-today, body.dark-mode #rp-visits-admin .rp-vb-col.is-today { background: linear-gradient(180deg, rgba(140,122,230,0.24), rgba(63,107,216,0.12)); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-val, body.dark-mode #rp-visits-admin .rp-vb-val { color: #b7c4e6; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-col.is-zero .rp-vb-val, body.dark-mode #rp-visits-admin .rp-vb-col.is-zero .rp-vb-val { color: #6f7cab; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-col.is-today .rp-vb-val, body.dark-mode #rp-visits-admin .rp-vb-col.is-today .rp-vb-val { color: #cfdcff; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-bar, body.dark-mode #rp-visits-admin .rp-vb-bar { background: linear-gradient(180deg, #7f9ae6, #4a6fcf); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-col.is-zero .rp-vb-bar, body.dark-mode #rp-visits-admin .rp-vb-col.is-zero .rp-vb-bar { background: rgba(130,150,210,0.24); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-col.is-today .rp-vb-bar, body.dark-mode #rp-visits-admin .rp-vb-col.is-today .rp-vb-bar { background: linear-gradient(180deg, #a898ff, #5c86ee); box-shadow: 0 0 12px rgba(124,150,255,0.45); }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-date, body.dark-mode #rp-visits-admin .rp-vb-date { color: #8f9cc0; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vb-col.is-today .rp-vb-date, body.dark-mode #rp-visits-admin .rp-vb-col.is-today .rp-vb-date { color: #cfdcff; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-note, body.dark-mode #rp-visits-admin .rp-vis-note { color: #98a5c8; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-msg, body.dark-mode #rp-visits-admin .rp-vis-msg { background: rgba(24,36,74,0.9); border-color: rgba(120,140,220,0.35); color: #c7d5ff; }
+  html[data-theme="dark"] #rp-visits-admin .rp-vis-msg.is-error, body.dark-mode #rp-visits-admin .rp-vis-msg.is-error { background: rgba(70,22,30,0.92); border-color: rgba(230,90,110,0.45); color: #ffb3be; }
+  @media (prefers-reduced-motion: reduce) { #rp-visits-admin .rp-vb-bar { transition: none; } }
+</style>
+
+<script>
+(() => {
+  // ===== 📊 관리자 전용 일별 접속자 통계 카드 =====
+  const footerNote = document.querySelector(".footer-note");
+  if (!footerNote) return;
+
+  const card = document.createElement("section");
+  card.id = "rp-visits-admin";
+  card.setAttribute("aria-label", "관리자 전용 접속자 통계");
+  card.innerHTML =
+    '<div class="rp-vis-head">' +
+      '<div class="rp-vis-title"><span>📊 접속자 통계</span><em>(관리자 전용 · 봇 제외)</em></div>' +
+      '<button type="button" class="rp-vis-refresh" id="rp-vis-refresh">↻ 새로고침</button>' +
+    '</div>' +
+    '<div class="rp-vis-grid">' +
+      '<div class="rp-vis-box"><span class="rp-vis-label">오늘 방문자</span><strong class="rp-vis-num" id="rp-vis-today-uv">–</strong><span class="rp-vis-sub">사이트+1초겜 합산</span></div>' +
+      '<div class="rp-vis-box is-accent"><span class="rp-vis-label">오늘 조회수</span><strong class="rp-vis-num" id="rp-vis-today-pv">–</strong><span class="rp-vis-sub" id="rp-vis-today-pv-sub">메인 – · 1초겜 –</span></div>' +
+      '<div class="rp-vis-box"><span class="rp-vis-label">어제 방문자</span><strong class="rp-vis-num" id="rp-vis-yday-uv">–</strong><span class="rp-vis-sub" id="rp-vis-yday-sub">어제 조회수 –</span></div>' +
+      '<div class="rp-vis-box"><span class="rp-vis-label">14일 조회수</span><strong class="rp-vis-num" id="rp-vis-14d-pv">–</strong><span class="rp-vis-sub" id="rp-vis-14d-sub">방문자 연인원 –</span></div>' +
+    '</div>' +
+    '<div class="rp-vis-chart-head"><span>최근 14일 방문자</span><span class="rp-vis-range" id="rp-vis-range"></span></div>' +
+    '<div class="rp-vis-chart" id="rp-vis-chart" role="img" aria-label="최근 14일 일별 방문자 막대그래프"></div>' +
+    '<p class="rp-vis-note" id="rp-vis-note">IP 원본은 저장하지 않으며, 관리자·검색봇 접속은 제외돼요.</p>' +
+    '<div class="rp-vis-msg" id="rp-vis-msg" role="status" aria-live="polite"></div>';
+
+  // 점검 멘트 편집기 바로 아래(없으면 푸터 바로 아래)에 배치
+  const anchor = document.getElementById("admin-maint-editor") || footerNote;
+  if (anchor === footerNote) footerNote.insertAdjacentElement("afterend", card);
+  else anchor.insertAdjacentElement("afterend", card);
+
+  const $ = (id) => document.getElementById(id);
+  const refreshBtn = $("rp-vis-refresh");
+  const chartEl = $("rp-vis-chart");
+  const msgEl = $("rp-vis-msg");
+
+  let visBusy = false;
+
+  function fmt(n) {
+    const v = Number(n);
+    return Number.isFinite(v) ? v.toLocaleString("ko-KR") : "0";
+  }
+
+  function showMsg(text, isError) {
+    if (!text) { msgEl.style.display = "none"; msgEl.textContent = ""; msgEl.className = "rp-vis-msg"; return; }
+    msgEl.textContent = text;
+    msgEl.className = "rp-vis-msg" + (isError ? " is-error" : "");
+    msgEl.style.display = "block";
+  }
+
+  function mmdd(day) {
+    const p = String(day || "").split("-");
+    return p.length === 3 ? (p[1] + "/" + p[2]) : String(day || "");
+  }
+
+  function renderVisits(d) {
+    const today = (d && d.today) || { uv: 0, pv: 0, site_pv: 0, arcade_pv: 0 };
+    const yday = (d && d.yesterday) || { uv: 0, pv: 0 };
+    $("rp-vis-today-uv").textContent = fmt(today.uv) + "명";
+    $("rp-vis-today-pv").textContent = fmt(today.pv) + "회";
+    $("rp-vis-today-pv-sub").textContent = "메인 " + fmt(today.site_pv) + " · 1초겜 " + fmt(today.arcade_pv);
+    $("rp-vis-yday-uv").textContent = fmt(yday.uv) + "명";
+    $("rp-vis-yday-sub").textContent = "어제 조회수 " + fmt(yday.pv) + "회";
+    $("rp-vis-14d-pv").textContent = fmt(d && d.sum_14d_pv) + "회";
+    $("rp-vis-14d-sub").textContent = "방문자 연인원 " + fmt(d && d.sum_14d_uv) + "명";
+
+    const days = Array.isArray(d && d.days) ? d.days : [];
+    if (days.length) {
+      $("rp-vis-range").textContent = mmdd(days[0].day) + " – " + mmdd(days[days.length - 1].day);
+    }
+    const maxUv = Math.max(1, ...days.map((x) => Number(x.uv) || 0));
+    chartEl.innerHTML = "";
+    days.forEach((x, idx) => {
+      const uv = Number(x.uv) || 0;
+      const isToday = idx === days.length - 1;
+      const col = document.createElement("div");
+      col.className = "rp-vb-col" + (uv === 0 ? " is-zero" : "") + (isToday ? " is-today" : "");
+      col.title = (x.day || "") + " · " + fmt(uv) + "명 · 조회 " + fmt(x.pv) + "회";
+
+      const val = document.createElement("span");
+      val.className = "rp-vb-val" + (fmt(uv).length >= 3 ? " is-wide" : "");
+      val.textContent = fmt(uv) + "명";
+
+      const track = document.createElement("div");
+      track.className = "rp-vb-track";
+      const bar = document.createElement("span");
+      bar.className = "rp-vb-bar";
+      bar.style.height = uv > 0 ? Math.max(8, Math.round((uv / maxUv) * 100)) + "%" : "3px";
+      track.appendChild(bar);
+
+      const date = document.createElement("span");
+      date.className = "rp-vb-date";
+      const md = document.createElement("span");
+      md.className = "rp-vb-md";
+      md.textContent = mmdd(x.day).slice(0, 3);
+      date.appendChild(md);
+      date.appendChild(document.createTextNode(mmdd(x.day).slice(3)));
+
+      col.appendChild(val);
+      col.appendChild(track);
+      col.appendChild(date);
+      chartEl.appendChild(col);
+    });
+    chartEl.setAttribute("aria-label", "최근 14일 일별 방문자 막대그래프. 오늘 " + fmt(today.uv) + "명");
+
+    if (d && d.note) {
+      const noteEl = $("rp-vis-note");
+      noteEl.textContent = "IP 원본은 저장하지 않으며, 관리자·검색봇 접속은 제외돼요. ";
+      const notePart = document.createElement("span");
+      notePart.style.whiteSpace = "nowrap";
+      notePart.textContent = "(" + d.note + ")";
+      noteEl.appendChild(notePart);
+    }
+  }
+
+  function setLoading(on) {
+    refreshBtn.disabled = on;
+    refreshBtn.textContent = on ? "불러오는 중…" : "↻ 새로고침";
+  }
+
+  async function loadVisits() {
+    if (visBusy) return;
+    visBusy = true;
+    setLoading(true);
+    try {
+      const res = await fetch("/api/admin/visits", { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 403) {
+        // 관리자 세션이 아니면 카드를 즉시 숨김
+        card.style.display = "none";
+        return;
+      }
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) throw new Error((d && d.error) || "통계를 불러오지 못했어요.");
+      renderVisits(d);
+      showMsg("");
+    } catch (err) {
+      showMsg((err && err.message) ? err.message : "통계를 불러오지 못했어요.", true);
+    } finally {
+      visBusy = false;
+      setLoading(false);
+    }
+  }
+
+  async function syncVisitsAdmin() {
+    let admin = false;
+    try {
+      const r = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
+      if (r.ok) {
+        const d = await r.json();
+        admin = Boolean(d && d.is_owner);
+      }
+    } catch {}
+    if (!admin) {
+      card.style.display = "none";
+      showMsg("");
+      return;
+    }
+    card.style.display = "block";
+    await loadVisits();
+  }
+
+  refreshBtn.addEventListener("click", loadVisits);
+
+  const authBtn = document.getElementById("admin-auth-btn");
+  if (authBtn) {
+    authBtn.addEventListener("click", () => {
+      // 로그아웃 클릭 순간 카드를 즉시 숨김 (실제 로그아웃은 기존 핸들러가 처리)
+      if (String(authBtn.textContent || "").includes("로그아웃")) {
+        card.style.display = "none";
+        showMsg("");
+      }
+      setTimeout(syncVisitsAdmin, 900);
+    });
+  }
+  document.getElementById("admin-login-form")?.addEventListener("submit", () => setTimeout(syncVisitsAdmin, 900));
+  document.addEventListener("visibilitychange", () => {
+    if (document.visibilityState === "visible") syncVisitsAdmin();
+  });
+
+  syncVisitsAdmin();
+})();
+</script>
 </body>
 </html>

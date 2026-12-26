@@ -9,6 +9,7 @@ import secrets
 import sqlite3
 import time
 import unicodedata
+from datetime import datetime, timedelta, timezone
 from html import escape as html_escape
 from flask import Flask, Response, g, jsonify, redirect, request, send_from_directory, session
 from werkzeug.security import check_password_hash, generate_password_hash
@@ -50,6 +51,18 @@ ARCADE_CSP = (
     "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
     "object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
 )
+
+
+# ===== 관리자 전용 일별 접속자 통계 (daily_visits) =====
+# 한국시간(KST, UTC+9) 고정 오프셋 — 한국은 서머타임이 없어 표준 라이브러리만으로 안전
+KST = timezone(timedelta(hours=9))
+# 집계에서 제외할 봇/프리뷰 크롤러 User-Agent 조각 (대소문자 무시)
+VISIT_BOT_MARKERS = (
+    "bot", "spider", "crawl", "slurp", "curl/", "python-requests", "headless",
+    "lighthouse", "facebookexternalhit", "kakaotalk-scrap", "discordbot",
+    "slackbot", "whatsapp",
+)
+VISIT_RECENT_DAYS = 14
 
 
 # ===== 점검 모드(Maintenance Mode) =====
@@ -374,6 +387,8 @@ def serve_index():
     resp = send_from_directory(BASE_DIR, "index.html")
     # 점검 모드를 켜고 끄는 즉시 반영되도록 메인 문서는 캐시하지 않음
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    if resp.status_code == 200:
+        _record_visit("site")
     return resp
 
 
@@ -443,6 +458,8 @@ def arcade_index():
     resp = send_from_directory(ARCADE_DIR, "index.html")
     resp.headers["Cache-Control"] = "no-cache, must-revalidate"
     resp.headers["Content-Security-Policy"] = ARCADE_CSP
+    if resp.status_code == 200:
+        _record_visit("arcade")
     return resp
 
 
@@ -914,6 +931,21 @@ def get_db():
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_arcade_scores_ip ON arcade_scores (ip_hash, created_at)"
     )
+    # 관리자 전용 일별 접속자 통계: 방문자 1명(IP+UA 해시)당 하루 1행, 원본 IP는 저장하지 않음
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS daily_visits (
+            day TEXT NOT NULL,
+            visitor_hash TEXT NOT NULL,
+            site_pv INTEGER NOT NULL DEFAULT 0,
+            arcade_pv INTEGER NOT NULL DEFAULT 0,
+            PRIMARY KEY (day, visitor_hash)
+        )
+        """
+    )
+    conn.execute(
+        "CREATE INDEX IF NOT EXISTS idx_daily_visits_day ON daily_visits (day)"
+    )
     return conn
 
 
@@ -921,6 +953,66 @@ def _client_key() -> str:
     fwd = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
     ip = fwd or (request.remote_addr or "unknown")
     return ip
+
+
+def _kst_today() -> str:
+    """한국시간(KST) 기준 오늘 날짜 YYYY-MM-DD."""
+    return datetime.now(KST).strftime("%Y-%m-%d")
+
+
+def _is_bot_user_agent(ua: str) -> bool:
+    """User-Agent가 비어 있거나 봇·프리뷰 크롤러면 True."""
+    if not ua or not ua.strip():
+        return True
+    low = ua.lower()
+    return any(marker in low for marker in VISIT_BOT_MARKERS)
+
+
+def _visitor_hash(day: str, ip: str, ua: str) -> str:
+    """일별 salt(서버 secret_key + 날짜)를 섞은 SHA-256 해시.
+
+    - 원본 IP/UA는 DB에 저장하지 않음.
+    - 날짜가 salt에 들어가므로 같은 사람이라도 날짜 간에 같은 해시로 묶이지 않음.
+    """
+    raw = "daily_visits|{key}|{day}|{ip}|{ua}".format(
+        key=app.secret_key, day=day, ip=ip, ua=ua
+    )
+    return hashlib.sha256(raw.encode("utf-8", "ignore")).hexdigest()
+
+
+def _record_visit(scope: str) -> None:
+    """페이지 방문을 daily_visits에 누적. 실패해도 페이지 응답은 절대 깨지지 않음."""
+    try:
+        if scope not in ("site", "arcade"):
+            return
+        # 관리자 세션은 통계에서 제외
+        if is_owner():
+            return
+        ua = (request.headers.get("User-Agent") or "").strip()
+        if _is_bot_user_agent(ua):
+            return
+        day = _kst_today()
+        vh = _visitor_hash(day, _client_key(), ua)
+        site_add = 1 if scope == "site" else 0
+        arcade_add = 1 if scope == "arcade" else 0
+        with get_db() as conn:
+            conn.execute(
+                """
+                INSERT INTO daily_visits (day, visitor_hash, site_pv, arcade_pv)
+                VALUES (?, ?, ?, ?)
+                ON CONFLICT(day, visitor_hash) DO UPDATE SET
+                    site_pv = site_pv + excluded.site_pv,
+                    arcade_pv = arcade_pv + excluded.arcade_pv
+                """,
+                (day, vh, site_add, arcade_add),
+            )
+            conn.commit()
+    except Exception:
+        # 통계 기록 실패가 페이지 제공을 막지 않도록 조용히 로그만 남김
+        try:
+            app.logger.exception("daily visit record failed (scope=%s)", scope)
+        except Exception:
+            pass
 
 
 
@@ -1054,6 +1146,74 @@ def health():
 def get_maintenance():
     enabled, message = get_maintenance_state()
     return jsonify(ok=True, enabled=enabled, message=message, is_owner=is_owner())
+
+
+@app.get("/api/admin/visits")
+def admin_visits():
+    """관리자 전용: 한국시간 기준 오늘·어제·최근 14일 일별 접속자(UV) 및 조회수(PV)."""
+    if not is_owner():
+        return jsonify(ok=False, error="관리자만 볼 수 있어요."), 403
+
+    now_kst = datetime.now(KST)
+    today_date = now_kst.date()
+    today = today_date.isoformat()
+    yesterday = (today_date - timedelta(days=1)).isoformat()
+    start_date = today_date - timedelta(days=VISIT_RECENT_DAYS - 1)
+    start = start_date.isoformat()
+
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT day, COUNT(*) AS uv, "
+            "COALESCE(SUM(site_pv), 0) AS site_pv, "
+            "COALESCE(SUM(arcade_pv), 0) AS arcade_pv, "
+            "COALESCE(SUM(site_pv + arcade_pv), 0) AS pv "
+            "FROM daily_visits WHERE day >= ? AND day <= ? GROUP BY day",
+            (start, today),
+        ).fetchall()
+        total_row = conn.execute(
+            "SELECT COALESCE(SUM(site_pv + arcade_pv), 0) AS total FROM daily_visits"
+        ).fetchone()
+        first_row = conn.execute("SELECT MIN(day) AS first_day FROM daily_visits").fetchone()
+
+    by_day = {r["day"]: r for r in rows}
+
+    def _entry(day: str) -> dict:
+        r = by_day.get(day)
+        if r is None:
+            return {"day": day, "uv": 0, "pv": 0, "site_pv": 0, "arcade_pv": 0}
+        return {
+            "day": day,
+            "uv": int(r["uv"]),
+            "pv": int(r["pv"]),
+            "site_pv": int(r["site_pv"]),
+            "arcade_pv": int(r["arcade_pv"]),
+        }
+
+    days = [_entry((start_date + timedelta(days=i)).isoformat()) for i in range(VISIT_RECENT_DAYS)]
+    today_entry = _entry(today)
+    yesterday_entry = _entry(yesterday)
+    sum_14d_uv = sum(d["uv"] for d in days)
+    sum_14d_pv = sum(d["pv"] for d in days)
+    first_day = (first_row["first_day"] if first_row and first_row["first_day"] else None) or today
+    if first_day == today:
+        note = "오늘부터 집계 시작"
+    else:
+        note = first_day + "부터 집계 시작"
+
+    resp = jsonify(
+        ok=True,
+        today=today_entry,
+        yesterday=yesterday_entry,
+        days=days,
+        sum_14d_uv=int(sum_14d_uv),
+        sum_14d_pv=int(sum_14d_pv),
+        total_all_pv=int(total_row["total"] if total_row else 0),
+        first_day=first_day,
+        note=note,
+        generated_at=now_kst.isoformat(timespec="seconds"),
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 @app.post("/api/maintenance")
