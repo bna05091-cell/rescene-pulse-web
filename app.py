@@ -1152,7 +1152,10 @@ def get_maintenance():
 def admin_visits():
     """관리자 전용: 한국시간 기준 오늘·어제·최근 14일 일별 접속자(UV) 및 조회수(PV)."""
     if not is_owner():
-        return jsonify(ok=False, error="관리자만 볼 수 있어요."), 403
+        resp = jsonify(ok=False, error="관리자만 볼 수 있어요.")
+        resp.status_code = 403
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
 
     now_kst = datetime.now(KST)
     today_date = now_kst.date()
