@@ -8734,9 +8734,12 @@
   const snowToggle = document.getElementById("snow-toggle");
   const ctx = snowCanvas ? snowCanvas.getContext("2d") : null;
   const reduceMotion = window.matchMedia ? window.matchMedia("(prefers-reduced-motion: reduce)") : null;
+  // Perf: lighter snow rendering on phones/tablets (same look, fewer pixels & frames)
+  const snowMobileMQ = window.matchMedia ? window.matchMedia("(max-width: 768px), (hover: none) and (pointer: coarse)") : null;
+  const isSnowMobile = () => !!(snowMobileMQ && snowMobileMQ.matches);
   const SNOW_KEY = "rescene_snow_on";
   let snowOn = (() => { try { return localStorage.getItem(SNOW_KEY) !== "0"; } catch { return true; } })();
-  let snowActive = false, snowRaf = 0, snowLast = 0, snowPaused = false;
+  let snowActive = false, snowRaf = 0, snowLast = 0, snowLastDraw = 0, snowPaused = false;
   let sw = 0, sh = 0, dpr = 1, flakes = [];
 
   function applySnowPref() {
@@ -8836,7 +8839,7 @@
   const spritesDark = { soft: makeSoftSprite(true), star: makeStarSprite(true), bokeh: makeBokehSprite(true) };
 
   function createFlakes() {
-    const count = sw >= 1024 ? 84 : sw >= 640 ? 56 : 40;
+    const count = isSnowMobile() ? (sw >= 640 ? 30 : 24) : (sw >= 1024 ? 84 : sw >= 640 ? 56 : 40);
     flakes = [];
     for (let i = 0; i < count; i++) {
       const depth = Math.random();
@@ -8861,7 +8864,7 @@
 
   function resizeSnow() {
     if (!snowCanvas || !ctx) return;
-    dpr = Math.min(window.devicePixelRatio || 1, 2);
+    dpr = Math.min(window.devicePixelRatio || 1, isSnowMobile() ? 1 : 1.5);
     sw = Math.max(1, window.innerWidth);
     sh = Math.max(1, window.innerHeight);
     snowCanvas.width = Math.round(sw * dpr);
@@ -8874,6 +8877,14 @@
 
   function drawSnow(now) {
     if (!ctx || !snowActive) return;
+    // Hard pause while the tab/app is hidden; visibilitychange resumes it
+    if (document.hidden) { snowActive = false; snowPaused = true; snowRaf = 0; return; }
+    // Cap the snow loop to ~30fps on phones/tablets (desktop stays at full refresh rate)
+    if (isSnowMobile() && snowLastDraw && now - snowLastDraw < 31) {
+      snowRaf = requestAnimationFrame(drawSnow);
+      return;
+    }
+    snowLastDraw = now;
     if (!snowLast) snowLast = now;
     const dt = Math.min(0.05, (now - snowLast) / 1000);
     snowLast = now;
@@ -8911,6 +8922,7 @@
     if (!snowOn || snowActive) return;
     snowActive = true;
     snowLast = 0;
+    snowLastDraw = 0;
     cancelAnimationFrame(snowRaf);
     snowRaf = requestAnimationFrame(drawSnow);
   }
@@ -8946,6 +8958,10 @@
     reduceMotion?.addEventListener?.("change", () => {
       if (reduceMotion.matches) stopSnow();
       else if (snowOn) startSnow();
+    });
+    snowMobileMQ?.addEventListener?.("change", () => {
+      resizeSnow();
+      if (snowOn && !document.hidden) startSnow();
     });
   } catch {}
 
