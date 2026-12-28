@@ -4691,6 +4691,31 @@
 </script>
 <script>
 (() => {
+  // ===== 👑 관리자 site 설정 로더 (라이브=배포본 / 관리자 미리보기 = draft) =====
+  window.__rpConfig = null;
+  window.__rpLiveConfig = null;
+  window.__rpConfigListeners = window.__rpConfigListeners || [];
+  window.__rpOnConfig = function (fn) {
+    if (typeof fn !== "function") return;
+    window.__rpConfigListeners.push(fn);
+    if (window.__rpConfig) { try { fn(window.__rpConfig); } catch (e) {} }
+  };
+  window.__rpDispatchConfig = function (cfg) {
+    if (!cfg) return;
+    window.__rpConfig = cfg;
+    window.__rpConfigListeners.forEach(function (fn) { try { fn(cfg); } catch (e) {} });
+  };
+  window.__rpLoadLiveConfig = function () {
+    return fetch("/api/site-config", { cache: "no-store", credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d && d.ok) { window.__rpLiveConfig = d; window.__rpDispatchConfig(d); } return d; })
+      .catch(() => null);
+  };
+  window.__rpConfigPromise = window.__rpLoadLiveConfig();
+})();
+</script>
+<script>
+(() => {
   const ART_MAP = {"love attack": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "uhuh": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/e6/7c/f3e67cb1-c445-6906-fa76-a16b8f7c9b17/8804775349089.jpg/600x600bb.jpg", "deja vu": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/600x600bb.jpg", "with": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "runaway": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6c/94/62/6c946232-183b-9e28-01c8-d630b41ca3a8/888272179019_Cover.jpg/600x600bb.jpg", "bloom": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "pinball": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/5e/a3/475ea39f-cd39-e71b-e6d5-2c49443f0b1e/ANTCD-A0000018807.jpg/600x600bb.jpg", "glow up": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "pretty girl": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/44/70/65/44706599-2480-efab-7cfe-564b5e254b25/888272184075_Cover.jpg/600x600bb.jpg", "yoyo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/e6/7c/f3e67cb1-c445-6906-fa76-a16b8f7c9b17/8804775349089.jpg/600x600bb.jpg", "heart drop": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "bambambam": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/c9/3b/e6c93b9e-3057-542f-e5b4-dae0453990da/8800303189066.jpg/600x600bb.jpg", "busy boy": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/04/87/f4/0487f448-50a5-59d6-fdb5-21e440d969f7/191953518954.jpg/600x600bb.jpg", "inside out": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "finest thing": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "new world": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "crash": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "in my lotion": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "hello xo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "counting star": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/53/86/fb5386eb-f9df-0eca-ef1b-85d127125e96/cover_KM0020027_1.jpg/600x600bb.jpg", "love echo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "glow up (english version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e9/ad/09/e9ad0942-5e90-b4ae-56e9-9be8cb9fd5c5/cover_KM0021298_1.jpg/600x600bb.jpg", "going on": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "mood": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/600x600bb.jpg", "lucky you": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "dragon": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "love frequency": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e5/d2/98/e5d29818-0491-0d4e-2c27-a5d6215fcaa4/cover_KM0023424_1.jpg/600x600bb.jpg", "higher": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/81/d1/69/81d16984-853d-7e9f-edca-86068ffa21a2/820200309990.jpg/600x600bb.jpg", "cotton candy": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "mvp": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "magic (from \"hexed\"/korean single version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c1/c0/1d/c1c01d4d-0ead-a921-616d-1b176df98d02/26UM1IM49024.rgb.jpg/600x600bb.jpg", "busy boy (galantis remix)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/00/14/d5/0014d5a7-218a-8450-7fbd-f297944346b3/191953521718.jpg/600x600bb.jpg", "meme": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "deja vu (sped up version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/1c/68/361c688a-8bf3-d67f-6b92-469587b1449c/cover_KM0023168_1.jpg/600x600bb.jpg", "counting star (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/53/86/fb5386eb-f9df-0eca-ef1b-85d127125e96/cover_KM0020027_1.jpg/600x600bb.jpg", "bambambam (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c1/4b/95/c14b95a9-1bc8-a4a4-4c02-f9c3d428aaef/8800303114402.jpg/600x600bb.jpg", "love frequency (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e5/d2/98/e5d29818-0491-0d4e-2c27-a5d6215fcaa4/cover_KM0023424_1.jpg/600x600bb.jpg", "mood (sped up version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/1c/68/361c688a-8bf3-d67f-6b92-469587b1449c/cover_KM0023168_1.jpg/600x600bb.jpg", "yoyo (japanese version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3c/bb/bb/3cbbbb58-c8fb-2cc5-7a8d-0062ec6ad5f6/198830999783.jpg/600x600bb.jpg", "uhuh (japanese version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e8/e1/04/e8e104aa-8be7-49f5-4d1f-0a80fe233496/5034644290539.jpg/600x600bb.jpg", "busy boy (inst.)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/04/87/f4/0487f448-50a5-59d6-fdb5-21e440d969f7/191953518954.jpg/600x600bb.jpg"};
   window.__resceneArtFor = (title) => {
     if (!title) return "hero-bg.jpg";
@@ -5596,11 +5621,13 @@
     if (bgmAudio.paused) {
       document.querySelectorAll("audio").forEach(a => { if (a !== bgmAudio) a.pause(); });
       bgmAudio.volume = 0.6;
+      try { localStorage.removeItem("rescene_bgm_off"); } catch (e) {}
       bgmAudio.play().then(() => setBgmUi(true)).catch(() => {
         bgmLabel.textContent = "한 번 더 눌러 주세요";
       });
     } else {
       bgmAudio.pause();
+      try { localStorage.setItem("rescene_bgm_off", "1"); } catch (e) {}
       setBgmUi(false);
     }
   });
@@ -5721,12 +5748,36 @@
   let selectedKey = `${tNow.y}-${pad2(tNow.m)}-${pad2(tNow.d)}`;
 
   let myEvents = {};
+  // 📅 관리자 공식 일정(DB custom_events) 오버라이드 — 라이브는 모든 방문자, 미리보기 중엔 draft 적용
+  let serverCustomEvents = [];
+  function customEventText(e) {
+    const icon = (e.tag || "📌").trim() || "📌";
+    const time = (e.time || "").trim();
+    return `${icon} ${time ? time + " " : ""}${e.title || ""}`.trim();
+  }
+  function getCustomEventsFor(dateKey) {
+    return serverCustomEvents.filter((e) => e && e.date_key === dateKey);
+  }
   function getUserEvent(dateKey) {
     return myEvents[dateKey] || "";
   }
   function getOfficialEvents(dateKey) {
     const mmdd = dateKey.slice(5);
-    return [...(RECURRING_EVENTS[mmdd] || []), ...(FIXED_EVENTS[dateKey] || [])];
+    const customs = getCustomEventsFor(dateKey);
+    const hideDefault = customs.some((e) => e.hidden_default);
+    const defaults = hideDefault ? [] : [...(RECURRING_EVENTS[mmdd] || []), ...(FIXED_EVENTS[dateKey] || [])];
+    return [...defaults, ...customs.map(customEventText)];
+  }
+  function getCustomEventLink(dateKey, text) {
+    const hit = getCustomEventsFor(dateKey).find((e) => customEventText(e) === text && e.link);
+    return hit ? hit.link : "";
+  }
+  if (window.__rpOnConfig) {
+    window.__rpOnConfig(function (cfg) {
+      serverCustomEvents = Array.isArray(cfg.custom_events) ? cfg.custom_events : [];
+      try { renderCalendar(); renderDayDetail(); } catch (e) {}
+      if (typeof window.__rpRefreshToday === "function") { try { window.__rpRefreshToday(); } catch (e) {} }
+    });
   }
 
   // ===== 오늘의 일정 (KST 기준 · 자정 자동 전환) =====
@@ -5761,6 +5812,10 @@
         const k = `${yy}-${mmdd}`;
         if (dateKeyToUtcMs(k) > fromMs) { candidates.push(k); break; }
       }
+    });
+    // 📅 관리자 커스텀 일정 날짜도 다음 일정 후보에 포함
+    (serverCustomEvents || []).forEach((e) => {
+      if (e && e.date_key && /^\d{4}-\d{2}-\d{2}$/.test(e.date_key) && dateKeyToUtcMs(e.date_key) > fromMs) candidates.push(e.date_key);
     });
     candidates.sort((a, b) => dateKeyToUtcMs(a) - dateKeyToUtcMs(b));
     for (const k of candidates) {
@@ -5808,7 +5863,23 @@
     off.forEach(text => {
       const div = document.createElement("div");
       div.className = "evt-item";
-      div.innerHTML = `<div><span class="evt-badge">공식</span> ${text}</div>`;
+      const inner = document.createElement("div");
+      const badge = document.createElement("span");
+      badge.className = "evt-badge";
+      badge.textContent = "공식";
+      inner.appendChild(badge);
+      inner.appendChild(document.createTextNode(" " + text));
+      const link = getCustomEventLink(selectedKey, text);
+      if (link) {
+        const a = document.createElement("a");
+        a.className = "rp-evt-link";
+        a.href = link;
+        a.target = "_blank";
+        a.rel = "noopener";
+        a.textContent = " 열기 ›";
+        inner.appendChild(a);
+      }
+      div.appendChild(inner);
       listEl.appendChild(div);
     });
 
@@ -6039,6 +6110,7 @@
     renderNotices();
     renderGallery();
     renderChat();
+    try { applyChatState(); } catch (e) {}
   }
 
   // 동적 사진 갤러리 (서버 저장 + 기존 로컬 사진 호환, 업로드·삭제는 관리자 전용)
@@ -6256,18 +6328,28 @@
   function normalizeForFilter(s) {
     return (s || "").toLowerCase().replace(/[\s\.\,\-\_\!\?\~\*\^\/\\0-9]+/g, "");
   }
+  let RP_WORD_FILTER = { extra_blocked: [], extra_allowed: [] };
   function isBlockedText(s) {
-    const clean = normalizeForFilter(s);
+    // 관리자 금칙어 필터: 예외 허용 단어 마스킹 + 추가 차단 단어 검사
+    let str = String(s || "");
+    (RP_WORD_FILTER.extra_allowed || []).forEach((w) => {
+      if (w && str.includes(w)) str = str.split(w).join("□".repeat(w.length));
+    });
+    const clean = normalizeForFilter(str);
+    for (const w of (RP_WORD_FILTER.extra_blocked || [])) {
+      const nw = normalizeForFilter(String(w || "")).replace(/[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]+/g, "");
+      if (nw && clean.includes(nw)) return true;
+    }
     if (BLOCKED_WORDS.some((w) => clean.includes(w.toLowerCase()))) return true;
     const cho = toChoseong(clean);
     if (BLOCKED_CHOSEONG_LONG.some((p) => cho.includes(p))) return true;
     if (/[ㄱ-ㅎ]/.test(clean) && BLOCKED_CHOSEONG_RAW.some((p) => cho.includes(p))) return true;
     // 단독 초성 욕설("시ㅂ", "ㅅ 발", "섹 시ㅂ") 추가 확인
-    const rawCompact = (s || "").replace(/\s+/g, "");
+    const rawCompact = str.replace(/\s+/g, "");
     if (/([섹쎅]|ㅅ)[가-힣ㄱ-ㅎ]{0,2}(시|씨|ㅅ|ㅆ)(ㅂ|발|바|팔|빠)/.test(rawCompact)) return true;
     if (/(시|씨)[ㅂㅃㅍ]|(병|빙|븅)[ㅅㅆ]|(지)[ㄹ]|(새)[ㄲ]|(존)[ㄴ]|(애|에)[미비]/.test(rawCompact)) return true;
     // "일베" 초성(ㅇㅂ) 단독/포함 및 "뻐큐/뻡규/뻣큐" 한글 변형
-    if (/(^|[^가-힣ㄱ-ㅎ])(ㅇㅂ|ㅇㅎ|ㄷㅅ)([^가-힣ㄱ-ㅎ]|$)/.test(s || "")) return true;
+    if (/(^|[^가-힣ㄱ-ㅎ])(ㅇㅂ|ㅇㅎ|ㄷㅅ)([^가-힣ㄱ-ㅎ]|$)/.test(str)) return true;
     if (/(뻡|뻣|뻐|뻑|퍽|퍼)[규큐유킹]|(바|빠)[카]|(쿠)[소]/.test(rawCompact)) return true;
     // 신음 반복/혼합 패턴 ("앙아~", "어흐..", "흐읏", "하앙" 등)
     if (/(앙|아|어|으|흐|하|응)[ㅎㅇ]*[앙흐읏흣앗앟읗]+/.test(rawCompact) && !/(좋아|고마|맞아|괜찮|이해|아아$|어어$)/.test(rawCompact)) {
@@ -6280,6 +6362,63 @@
   const chatInput = document.getElementById("chat-input");
   const chatWarn = document.getElementById("chat-warn");
   const chatList = document.getElementById("chat-list");
+  // 🔇 소통방 제어 상태 (관리자 대시보드 → /api/site-config.chat)
+  let chatState = { pinned: "", frozen: false, slow_sec: 0 };
+  let chatXmasOn = true;
+  let chatUserKeyById = {};
+  let rpChatPinnedEl = null, rpChatFrozenEl = null, rpChatSlowEl = null;
+  function ensureChatBanners() {
+    const panel = document.getElementById("panel-news");
+    if (panel && !rpChatPinnedEl) {
+      rpChatPinnedEl = document.createElement("div");
+      rpChatPinnedEl.id = "rp-chat-pinned";
+      rpChatPinnedEl.className = "rp-chat-pinned";
+      const head = panel.querySelector(".cx-head");
+      if (head) panel.insertBefore(rpChatPinnedEl, head); else panel.insertBefore(rpChatPinnedEl, panel.firstChild);
+    }
+    if (chatForm && !rpChatFrozenEl) {
+      rpChatFrozenEl = document.createElement("div");
+      rpChatFrozenEl.id = "rp-chat-frozen";
+      rpChatFrozenEl.className = "rp-chat-frozen";
+      chatForm.insertBefore(rpChatFrozenEl, chatForm.firstChild);
+    }
+    if (chatForm && !rpChatSlowEl) {
+      rpChatSlowEl = document.createElement("div");
+      rpChatSlowEl.id = "rp-chat-slow";
+      rpChatSlowEl.className = "rp-chat-slow";
+      chatForm.insertAdjacentElement("afterend", rpChatSlowEl);
+    }
+  }
+  function applyChatState(st) {
+    if (st && typeof st === "object") {
+      chatState = {
+        pinned: String(st.pinned || ""),
+        frozen: Boolean(st.frozen),
+        slow_sec: Number(st.slow_sec) || 0,
+      };
+    }
+    ensureChatBanners();
+    if (rpChatPinnedEl) {
+      rpChatPinnedEl.textContent = chatState.pinned ? "📌 " + chatState.pinned : "";
+      rpChatPinnedEl.style.display = chatState.pinned ? "block" : "none";
+    }
+    if (rpChatFrozenEl) {
+      rpChatFrozenEl.textContent = chatState.frozen ? "🧊 관리자가 소통방을 얼려두었어요 · 잠시 후 다시 열려요" : "";
+      rpChatFrozenEl.style.display = chatState.frozen ? "block" : "none";
+    }
+    if (rpChatSlowEl) {
+      rpChatSlowEl.textContent = chatState.slow_sec > 0 ? `🐢 슬로우 모드: ${chatState.slow_sec}초에 1번` : "";
+      rpChatSlowEl.style.display = chatState.slow_sec > 0 ? "block" : "none";
+    }
+    const locked = chatState.frozen && !isAdmin;
+    if (chatInput) {
+      chatInput.disabled = locked;
+      chatInput.placeholder = locked ? "🧊 소통방이 얼려져 있어요" : (chatXmasOn ? "🎄 리센느 응원이나 이야기 남겨요! ❄" : "리센느 응원이나 이야기 남겨요!");
+    }
+    if (chatNick) chatNick.disabled = locked;
+    const sendBtn = chatForm ? chatForm.querySelector(".chat-send") : null;
+    if (sendBtn) sendBtn.disabled = locked;
+  }
   const savedNick = localStorage.getItem("rescene_chat_nick");
   if (savedNick && chatNick) chatNick.value = savedNick;
   function escHtml(s) {
@@ -6549,13 +6688,14 @@
         : "";
       const rptBtn = (d.source === "server" && !d.isAdminMsg && !d.isMine) ? `<button class="chat-report" type="button" data-rpt-chat="${escHtml(d.id)}">신고</button>` : "";
       const delBtn = isAdmin ? `<button class="chat-del" type="button" data-src="${d.source}" data-del-chat="${escHtml(d.id)}">삭제</button>` : "";
+      const banBtn = (isAdmin && d.source === "server" && !d.isAdminMsg) ? `<button class="chat-del" type="button" data-ban-chat="${escHtml(d.id)}" title="이 작성자를 차단">차단</button>` : "";
       const badge = d.isAdminMsg ? `<span class="admin-badge">👑 관리자</span>` : "";
       const mineCls = d.isMine ? " is-mine" : "";
       const admCls = d.isAdminMsg ? " admin-msg" : "";
       return `<div class="chat-item${admCls}${mineCls}" data-chat-id="${escHtml(d.id)}" data-reply-nick="${escHtml(d.nick)}" data-reply-body="${escHtml(parsed.body)}">
         <div class="chat-head">
           <span class="chat-nick">${badge}${escHtml(d.nick)}</span>
-          <span class="chat-time">${escHtml(d.time)} ${rptBtn} ${delBtn}</span>
+          <span class="chat-time">${escHtml(d.time)} ${rptBtn} ${banBtn} ${delBtn}</span>
         </div>
         ${quoteHtml}
         <div class="chat-text">${escHtml(parsed.body)}</div>
@@ -6688,10 +6828,36 @@
         }
       });
     });
+
+    // 👑 관리자: 작성자 차단 버튼 (채팅 버블 옆 [차단])
+    chatList.querySelectorAll("[data-ban-chat]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const cid = String(btn.dataset.banChat || "");
+        const info = chatUserKeyById[cid];
+        if (!info || !info.user_key) {
+          alert("작성자 키를 찾을 수 없어요. 대시보드의 차단 입력란에서 직접 차단해 주세요.");
+          return;
+        }
+        const reason = prompt("차단 사유를 적어 주세요 (비우면 '관리자 차단')", "관리자 차단");
+        if (reason === null) return;
+        const alsoIp = info.ip_key ? confirm("이 작성자의 IP도 함께 차단할까요?") : false;
+        const res = await fetch("/api/admin/chat/bans", {
+          method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ user_key: info.user_key, ip_key: alsoIp ? info.ip_key : "", reason: reason || "관리자 차단" }),
+        });
+        const j = await res.json().catch(() => ({}));
+        alert(j.message || (res.ok ? "차단했어요 (즉시 반영)" : "차단에 실패했어요"));
+      });
+    });
   }
   if (chatForm) {
     chatForm.addEventListener("submit", async (e) => {
       e.preventDefault();
+      if (chatState.frozen && !isAdmin) {
+        chatWarn.textContent = "관리자가 소통방을 잠시 얼려두었어요. 잠시 후 다시 시도해 주세요.";
+        chatWarn.classList.add("show");
+        return;
+      }
       const nick = (chatNick.value || "리마인").trim();
       const rawText = (chatInput.value || "").trim();
       const text = replyTarget ? `[↩${replyTarget.nick}|${replyTarget.snippet}]\n${rawText}` : rawText;
@@ -6886,9 +7052,19 @@
           if (Array.isArray(bd.bugs)) serverBugs = bd.bugs;
         }
       } catch {}
+      try {
+        const ucRes = await fetch("api/admin/chats");
+        if (ucRes.ok) {
+          const ud = await ucRes.json();
+          const map = {};
+          (ud.chats || []).forEach((c) => { if (c.user_key) map[String(c.id)] = { user_key: c.user_key, ip_key: c.ip_key || "" }; });
+          chatUserKeyById = map;
+        }
+      } catch {}
     } else {
       serverReports = [];
       serverBugs = [];
+      chatUserKeyById = {};
     }
     renderReports();
     renderBugs();
@@ -6964,6 +7140,14 @@
     };
   }
   syncAdminAuthBtn();
+  // site 설정(금칙어 · 소통방 상태 · 크리스마스 모드) 반영
+  if (window.__rpOnConfig) {
+    window.__rpOnConfig(function (cfg) {
+      RP_WORD_FILTER = cfg.word_filter || { extra_blocked: [], extra_allowed: [] };
+      chatXmasOn = !(cfg.site_config && cfg.site_config.xmas_mode === "off");
+      try { applyChatState(cfg.chat || {}); } catch (e) {}
+    });
+  }
 </script>
 
 <!-- ===== Liquid Glass Floating Dock ===== -->
@@ -7040,8 +7224,10 @@
     if (t) playlist.push({ title: t, sub: s, audio, art: (window.__resceneArtFor ? window.__resceneArtFor(t) : "hero-bg.jpg") });
   });
   const bgmEl = document.getElementById("bgm-audio");
+  let bgmEntry = null;
   if (bgmEl) {
-    playlist.push({ title: "Angelic Pulse BGM", sub: "RESCENE · PULSE 테마음악", audio: bgmEl, art: "minami.jpg" });
+    bgmEntry = { title: "Angelic Pulse BGM", sub: "RESCENE · PULSE 테마음악", audio: bgmEl, art: "minami.jpg" };
+    playlist.push(bgmEntry);
   }
 
   let currentIdx = 0;
@@ -7128,7 +7314,7 @@
     if (ytWrap) ytWrap.classList.add("is-playing");
     if (typeof window.__rpSetYtPlaying === "function") window.__rpSetYtPlaying(true);
     if (ytTitle) ytTitle.textContent = title;
-    ytChips.forEach((c) => c.classList.toggle("active", c.dataset.yt === vid));
+    document.querySelectorAll(".yt-chip[data-yt]").forEach((c) => c.classList.toggle("active", c.dataset.yt === vid));
     syncYtFacade(vid, title);
   }
   ytFacade?.addEventListener("click", () => loadYoutube(ytCurVid, ytCurTitle, true));
@@ -7219,6 +7405,64 @@
     }
   }
   searchInput?.addEventListener("input", (e) => renderSearch(e.target.value));
+
+  // ===== 👑 관리자 media_config 반영: 추가 MV 칩 · BGM 제목 · BGM 기본 켜기 =====
+  function applyMediaConfig(cfg) {
+    const mc = (cfg && cfg.media_config) || {};
+    const wantIds = new Set((mc.extra_mvs || []).map((m) => m && m.id).filter(Boolean));
+    document.querySelectorAll('.yt-chip[data-rp-extra="1"]').forEach((c) => { if (!wantIds.has(c.dataset.yt)) c.remove(); });
+    (mc.extra_mvs || []).forEach((mv) => {
+      if (!mv || !mv.id) return;
+      const exists = Array.from(document.querySelectorAll(".yt-chip[data-yt]")).some((c) => c.dataset.yt === mv.id);
+      if (exists) return;
+      const chip = document.createElement("button");
+      chip.type = "button";
+      chip.className = "yt-chip";
+      chip.dataset.yt = mv.id;
+      chip.dataset.rpExtra = "1";
+      chip.dataset.title = "RESCENE - " + (mv.title || "MV");
+      chip.textContent = mv.title || mv.id;
+      chip.addEventListener("click", () => loadYoutube(chip.dataset.yt, chip.dataset.title, true));
+      const chipsEl = document.getElementById("yt-chips");
+      if (chipsEl) chipsEl.appendChild(chip);
+      mvItems.push({
+        title: chip.dataset.title, sub: "YouTube 공식 영상", tag: "MV",
+        action: () => { searchOverlay.classList.remove("open"); goTab("media"); loadYoutube(chip.dataset.yt, chip.dataset.title, true); }
+      });
+    });
+    if (bgmEntry) {
+      const t = String(mc.bgm_title || "").trim() || "Angelic Pulse BGM";
+      bgmEntry.title = t;
+      const bi = playlist.indexOf(bgmEntry);
+      if (bi >= 0 && currentIdx === bi) updateDockUi(!bgmEl.paused);
+    }
+    if (mc.bgm_default_on && bgmEl) {
+      try {
+        const userOff = localStorage.getItem("rescene_bgm_off") === "1";
+        if (!userOff && bgmEl.paused) {
+          const tryPlay = () => {
+            if (!bgmEl.paused) return true;
+            const ytBusy = document.querySelector("#panel-media #yt-frame-wrap.is-playing");
+            if (ytBusy) return false;
+            bgmEl.volume = 0.6;
+            const pr = bgmEl.play();
+            if (pr && pr.catch) pr.catch(() => {});
+            return false;
+          };
+          if (!tryPlay()) {
+            const once = () => {
+              tryPlay();
+              document.removeEventListener("pointerdown", once, true);
+              document.removeEventListener("keydown", once, true);
+            };
+            document.addEventListener("pointerdown", once, true);
+            document.addEventListener("keydown", once, true);
+          }
+        }
+      } catch (e) {}
+    }
+  }
+  if (window.__rpOnConfig) window.__rpOnConfig(applyMediaConfig);
 })();
 </script>
 
@@ -8564,6 +8808,22 @@
       renderTicker(true);
     }, 3000);
 
+    // 📢 관리자 커스텀 티커 문구 슬롯 (site_config.ticker_text)
+    let customTickerSlot = null;
+    window.__rpSetTickerText = function (txt) {
+      const t = String(txt || "").trim();
+      if (t) {
+        if (customTickerSlot) { customTickerSlot.text = t; }
+        else { customTickerSlot = { icon: "📢", text: t, tab: "calendar" }; tickerItems.splice(1, 0, customTickerSlot); }
+        const i = tickerItems.indexOf(customTickerSlot);
+        if (i >= 0 && tickerIdx % tickerItems.length === i) renderTicker(false);
+      } else if (customTickerSlot) {
+        const i = tickerItems.indexOf(customTickerSlot);
+        if (i >= 0) tickerItems.splice(i, 1);
+        customTickerSlot = null;
+      }
+    };
+
     // ===== TODAY'S SCHEDULE 강조 카드 (매일 KST 자정 자동 전환) =====
     const todayCard = document.createElement("div");
     todayCard.className = "rp-today-card";
@@ -8640,6 +8900,7 @@
       if (tickerIdx % tickerItems.length === 0) renderTicker(false);
       if (prevKey && prevKey !== todayCard.dataset.date) renderCalendar();
     };
+    window.__rpRefreshToday = refreshTodayUi;
 
     renderTodayCard();
     todayCard.addEventListener("click", () => jumpToCalendarDate(kstTodayKey()));
@@ -8674,6 +8935,50 @@
     hero.insertAdjacentElement("afterend", strip);
     hero.insertAdjacentElement("afterend", todayCard);
   }
+
+  // ===== 👑 관리자 site_config 반영: 히어로 타이틀·설명 · 커스텀 티커 · 앱 배너 =====
+  const rpBaseSub = (document.querySelector(".wordmark-sub") && document.querySelector(".wordmark-sub").textContent) || "";
+  const rpBaseDescEl = document.querySelector(".hero-desc");
+  const rpBaseDescHTML = rpBaseDescEl ? rpBaseDescEl.innerHTML : "";
+  function applySiteChrome(cfg) {
+    const sc = (cfg && cfg.site_config) || {};
+    const subEl = document.querySelector(".wordmark-sub");
+    if (subEl) subEl.textContent = sc.hero_title ? sc.hero_title : rpBaseSub;
+    const descEl = document.querySelector(".hero-desc");
+    if (descEl) {
+      if (sc.hero_desc) {
+        descEl.style.whiteSpace = "pre-line";
+        descEl.textContent = sc.hero_desc;
+      } else {
+        descEl.style.whiteSpace = "";
+        descEl.innerHTML = rpBaseDescHTML;
+      }
+    }
+    let banner = document.getElementById("rp-app-banner");
+    const wrapEl = document.querySelector(".wrap");
+    const text = String(sc.app_banner_text || "").trim();
+    if (text && wrapEl) {
+      if (!banner) {
+        banner = document.createElement("div");
+        banner.id = "rp-app-banner";
+        banner.className = "rp-app-banner";
+        banner.innerHTML = '<span class="rp-app-banner-txt"></span><button type="button" class="rp-app-banner-x" aria-label="배너 닫기">✕</button>';
+        wrapEl.insertBefore(banner, wrapEl.firstChild);
+        banner.querySelector(".rp-app-banner-x").addEventListener("click", () => {
+          try { sessionStorage.setItem("rescene_banner_dismiss", banner.querySelector(".rp-app-banner-txt").textContent || ""); } catch (e) {}
+          banner.style.display = "none";
+        });
+      }
+      let dismissed = "";
+      try { dismissed = sessionStorage.getItem("rescene_banner_dismiss") || ""; } catch (e) {}
+      banner.querySelector(".rp-app-banner-txt").textContent = text;
+      banner.style.display = (dismissed === text) ? "none" : "flex";
+    } else if (banner) {
+      banner.style.display = "none";
+    }
+    if (typeof window.__rpSetTickerText === "function") window.__rpSetTickerText(sc.ticker_text || "");
+  }
+  if (window.__rpOnConfig) window.__rpOnConfig(applySiteChrome);
 
   // 3. Game: Guess the RESCENE song in 3 seconds!
   const gbd = document.createElement("div");
@@ -9486,6 +9791,24 @@
     document.body.appendChild(banner);
     setTimeout(() => { layer.remove(); banner.remove(); }, 6500);
   };
+
+  /* ---------- 👑 관리자 크리스마스 에디션 스위치 (xmas_mode on/off) ---------- */
+  window.__rpSetXmasMode = function (on) {
+    const enabled = on !== false;
+    if (enabled) {
+      rootEl.removeAttribute("data-xmas");
+      if (snowOn && !document.hidden) startSnow();
+    } else {
+      rootEl.setAttribute("data-xmas", "off");
+      if (snowActive) stopSnow();
+    }
+  };
+  if (window.__rpOnConfig) {
+    window.__rpOnConfig(function (cfg) {
+      const sc = (cfg && cfg.site_config) || {};
+      window.__rpSetXmasMode(sc.xmas_mode !== "off");
+    });
+  }
 })();
 </script>
 
@@ -10591,9 +10914,1351 @@
     }
   }
 
+  // ---------- 4. 👑 관리자 영상 아카이브 DB 오버라이드 (라이브 = 모든 방문자 / 미리보기 = draft) ----------
+  const RVA_BASE = JSON.parse(JSON.stringify(RVA_SERIES));
+  function mergeRva(base, ov) {
+    const arr = JSON.parse(JSON.stringify(base));
+    ov = ov || {};
+    const hidden = new Set(Array.isArray(ov.hidden_series) ? ov.hidden_series : []);
+    let out = arr.filter((s) => !hidden.has(s.key));
+    (Array.isArray(ov.custom_series) ? ov.custom_series : []).forEach((cs) => {
+      if (!cs || !cs.key) return;
+      const existing = out.find((s) => s.key === cs.key);
+      if (existing) {
+        existing.emoji = cs.emoji || existing.emoji;
+        existing.title = cs.title || existing.title;
+        existing.sub = cs.sub || existing.sub;
+        existing.desc = cs.desc || existing.desc;
+        existing.accent = cs.accent || existing.accent;
+      } else {
+        out.push({ key: cs.key, emoji: cs.emoji || "🎬", title: cs.title || cs.key, sub: cs.sub || "", desc: cs.desc || "", accent: cs.accent || "#5d8ef5", items: [] });
+      }
+    });
+    const added = ov.added_videos || {};
+    const removed = ov.removed_videos || {};
+    const order = ov.order || {};
+    const applyToItems = (items, combo) => {
+      let list = Array.isArray(items) ? items.slice() : [];
+      const rm = new Set(Array.isArray(removed[combo]) ? removed[combo] : []);
+      if (rm.size) list = list.filter((it) => !rm.has(it.id));
+      (Array.isArray(added[combo]) ? added[combo] : []).forEach((it) => {
+        if (!it || !it.id) return;
+        const idx = list.findIndex((x) => x.id === it.id);
+        const merged = { id: it.id, t: it.t || ("영상 " + it.id), m: it.m || "", ep: it.ep || "" };
+        if (idx >= 0) list[idx] = Object.assign({}, list[idx], merged);
+        else list.push(merged);
+      });
+      const ord = Array.isArray(order[combo]) ? order[combo] : [];
+      if (ord.length) {
+        const byId = new Map(list.map((x) => [x.id, x]));
+        const used = new Set();
+        const next = [];
+        ord.forEach((id) => { if (used.has(id) || !byId.has(id)) return; used.add(id); next.push(byId.get(id)); });
+        list.forEach((x) => { if (!used.has(x.id)) { used.add(x.id); next.push(x); } });
+        list = next;
+      }
+      return list;
+    };
+    out.forEach((s) => {
+      if (s.groups && Array.isArray(s.groups)) {
+        s.groups = s.groups.map((g) => Object.assign({}, g, { items: applyToItems(g.items, s.key + ":" + g.key) }));
+      } else {
+        s.items = applyToItems(s.items, s.key);
+      }
+    });
+    return out;
+  }
+  window.__rvaBaseSeries = function () { return JSON.parse(JSON.stringify(RVA_BASE)); };
+  window.__rvaBuildMerged = function (ov) { return mergeRva(RVA_BASE, ov || {}); };
+
+  function applyRvaOverridesToPage(ov) {
+    const merged = mergeRva(RVA_BASE, ov || {});
+    RVA_SERIES.splice(0, RVA_SERIES.length, ...merged);
+  }
+  function refreshRvaUiAfterOverrides() {
+    if (state.seriesKey) {
+      const s = RVA_SERIES.find((x) => x.key === state.seriesKey);
+      if (!s) { showSeriesList(); return; }
+      destroyPlayer();
+      if (s.groups) {
+        if (state.groupKey) {
+          const g = s.groups.find((x) => x.key === state.groupKey);
+          if (g) renderDetail(); else renderMemberSelect();
+        } else renderMemberSelect();
+      } else renderDetail();
+    } else {
+      renderSeriesGrid();
+      try { applyHashOnLoad(); } catch (e) {}
+    }
+  }
+  window.__rvaApplyOverrides = function (ov) {
+    applyRvaOverridesToPage(ov || {});
+    try { refreshRvaUiAfterOverrides(); } catch (e) {}
+  };
+  if (window.__rpOnConfig) {
+    window.__rpOnConfig(function (cfg) {
+      applyRvaOverridesToPage((cfg && cfg.rva) || {});
+      try { refreshRvaUiAfterOverrides(); } catch (e) {}
+    });
+  }
+
   renderSeriesGrid();
   applyHashOnLoad();
 })();
 </script>
+<style id="rp-admin-custom-style">
+  /* ===== 👑 관리자 커스터마이저 & 슈퍼 관리자 대시보드 ===== */
+  html[data-xmas="off"] #rp-snow-canvas,
+  html[data-xmas="off"] .rp-xmas-garland,
+  html[data-xmas="off"] .rp-xmas-herobar,
+  html[data-xmas="off"] .rp-tree-corner,
+  html[data-xmas="off"] .rp-splash-xmas,
+  html[data-xmas="off"] .rp-splash-tree,
+  html[data-xmas="off"] #snow-toggle,
+  html[data-xmas="off"] .rp-xmas-banner,
+  html[data-xmas="off"] .rp-xmas-flake,
+  html[data-xmas="off"] .rp-xmas-dotdot { display: none !important; }
+
+  .rp-evt-link { color: var(--accent-deep); font-weight: 700; text-decoration: none; margin-left: 4px; }
+  .rp-app-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 9px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(61,108,185,0.94), rgba(123,102,204,0.94)); color: #fff; font-size: 12.5px; font-weight: 700; box-shadow: 0 8px 22px rgba(40,70,130,0.22); }
+  .rp-app-banner-txt { flex: 1; min-width: 0; line-height: 1.45; word-break: keep-all; }
+  .rp-app-banner-x { border: 0; background: rgba(255,255,255,0.22); color: #fff; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 12px; font-weight: 800; flex: 0 0 auto; }
+  .rp-chat-pinned { display: none; margin: 0 0 10px; padding: 10px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(255,246,214,0.96), rgba(255,236,196,0.94)); border: 1px solid rgba(214,160,38,0.45); color: #6b4608; font-size: 13px; font-weight: 800; line-height: 1.5; word-break: keep-all; box-shadow: 0 6px 18px rgba(160,110,20,0.12); }
+  .rp-chat-frozen { display: none; margin-bottom: 8px; padding: 8px 12px; border-radius: 12px; background: rgba(214,235,255,0.92); border: 1px solid rgba(70,130,210,0.35); color: #1d4a86; font-size: 12.5px; font-weight: 800; text-align: center; }
+  .rp-chat-slow { display: none; margin: 0 0 8px; padding: 6px 12px; border-radius: 10px; background: rgba(235,244,255,0.9); border: 1px dashed rgba(61,108,185,0.35); color: #2b4ea2; font-size: 12px; font-weight: 700; text-align: center; }
+  .chat-input:disabled, .chat-nick:disabled, .chat-send:disabled { opacity: 0.55; cursor: not-allowed; }
+  html[data-theme="dark"] .rp-chat-pinned { background: linear-gradient(135deg, rgba(74,54,12,0.94), rgba(52,38,9,0.94)); border-color: rgba(255,199,90,0.45); color: #ffe3a8; }
+  html[data-theme="dark"] .rp-chat-frozen { background: rgba(18,40,72,0.92); border-color: rgba(110,160,230,0.45); color: #cfe3ff; }
+  html[data-theme="dark"] .rp-chat-slow { background: rgba(20,30,56,0.9); border-color: rgba(120,150,230,0.35); color: #c9d8ff; }
+  #rp-admin-bg-dim { transition: background 0.3s ease; }
+
+  .rp-sa-fab { position: fixed; top: calc(14px + env(safe-area-inset-top)); left: 14px; z-index: 953; display: none; align-items: center; gap: 5px; height: 40px; padding: 0 13px; border-radius: 999px; border: 1px solid rgba(233,199,128,0.55); background: linear-gradient(135deg, rgba(24,32,66,0.92), rgba(12,17,42,0.92)); color: #f6e3b4; font-size: 12.5px; font-weight: 800; cursor: pointer; box-shadow: 0 10px 26px rgba(8,14,40,0.34), inset 0 1px 0 rgba(255,255,255,0.16); backdrop-filter: blur(14px) saturate(150%); -webkit-backdrop-filter: blur(14px) saturate(150%); transition: transform 0.2s ease; }
+  .rp-sa-fab:active { transform: scale(0.95); }
+  @media (max-width: 1023px) { .rp-sa-fab { top: calc(64px + env(safe-area-inset-top)); left: 10px; height: 36px; padding: 0 11px; font-size: 12px; } }
+  .rp-sa-overlay { position: fixed; inset: 0; z-index: 2000; display: none; align-items: stretch; justify-content: center; padding: 12px; background: rgba(6,10,24,0.62); backdrop-filter: blur(7px); -webkit-backdrop-filter: blur(7px); }
+  .rp-sa-overlay.open { display: flex; }
+  .rp-sa-sheet { position: relative; width: 100%; max-width: 1060px; max-height: 100%; display: flex; flex-direction: column; border-radius: 24px; overflow: hidden; background: linear-gradient(160deg, rgba(24,32,72,0.9), rgba(12,17,42,0.92)); border: 1px solid rgba(255,255,255,0.16); box-shadow: 0 30px 90px rgba(2,6,20,0.6), inset 0 1px 0 rgba(255,255,255,0.16); color: #eef2ff; backdrop-filter: blur(26px) saturate(150%); -webkit-backdrop-filter: blur(26px) saturate(150%); animation: rpSaRise 0.3s cubic-bezier(0.2,0.8,0.2,1) both; }
+  @keyframes rpSaRise { from { opacity: 0; transform: translateY(14px) scale(0.985); } to { opacity: 1; transform: none; } }
+  .rp-sa-top { flex: 0 0 auto; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; padding: 12px 16px; border-bottom: 1px solid rgba(255,255,255,0.1); background: rgba(10,14,34,0.55); }
+  .rp-sa-title { display: flex; align-items: center; gap: 8px; font-size: 15px; font-weight: 800; letter-spacing: -0.01em; color: #fff; margin-right: auto; white-space: nowrap; }
+  .rp-sa-unpub { display: none; align-items: center; gap: 4px; padding: 3px 9px; border-radius: 999px; background: rgba(255,159,26,0.18); border: 1px solid rgba(255,178,72,0.5); color: #ffd28a; font-size: 10.5px; font-weight: 800; }
+  .rp-sa-unpub.show { display: inline-flex; }
+  .rp-sa-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+  .rp-sa-btn { border: 1px solid rgba(255,255,255,0.2); background: rgba(255,255,255,0.08); color: #e6ecff; font-family: inherit; font-size: 11.5px; font-weight: 800; padding: 7px 11px; border-radius: 999px; cursor: pointer; transition: 0.18s; white-space: nowrap; text-decoration: none; display: inline-flex; align-items: center; gap: 4px; }
+  .rp-sa-btn:hover { background: rgba(255,255,255,0.16); }
+  .rp-sa-btn:active { transform: scale(0.96); }
+  .rp-sa-btn:disabled { opacity: 0.45; cursor: not-allowed; }
+  .rp-sa-btn.primary { border: 0; background: linear-gradient(135deg, #f3d492, #d9a95a); color: #1d1606; }
+  .rp-sa-btn.danger { border-color: rgba(255,120,140,0.5); color: #ffc2cc; background: rgba(255,90,110,0.12); }
+  .rp-sa-btn.mini { padding: 5px 9px; font-size: 10.5px; }
+  .rp-sa-btn.on { border-color: rgba(120,220,160,0.6); background: rgba(60,180,110,0.22); color: #b8ffd2; }
+  .rp-sa-x { border: 0; width: 32px; height: 32px; border-radius: 50%; background: rgba(255,255,255,0.12); color: #fff; font-size: 14px; font-weight: 800; cursor: pointer; }
+  .rp-sa-tabs { flex: 0 0 auto; display: flex; gap: 4px; overflow-x: auto; padding: 8px 12px; border-bottom: 1px solid rgba(255,255,255,0.08); background: rgba(8,12,30,0.4); scrollbar-width: none; }
+  .rp-sa-tabs::-webkit-scrollbar { display: none; }
+  .rp-sa-tabs button { flex: 0 0 auto; border: 1px solid transparent; background: transparent; color: #a9b6da; font-family: inherit; font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; cursor: pointer; white-space: nowrap; }
+  .rp-sa-tabs button.active { color: #1d1606; background: linear-gradient(135deg, #f3d492, #d9a95a); }
+  .rp-sa-body { flex: 1 1 auto; overflow-y: auto; padding: 14px 16px 26px; display: flex; flex-direction: column; gap: 12px; }
+  .rp-sa-panel { display: none; flex-direction: column; gap: 12px; }
+  .rp-sa-panel.active { display: flex; }
+  .rp-sa-card { padding: 13px 14px; border-radius: 16px; background: rgba(255,255,255,0.055); border: 1px solid rgba(255,255,255,0.1); display: flex; flex-direction: column; gap: 8px; }
+  .rp-sa-card h3 { margin: 0 0 2px; font-size: 13px; font-weight: 800; color: #fff; }
+  .rp-sa-card h4 { margin: 6px 0 2px; font-size: 12px; font-weight: 800; color: #cdd8f7; }
+  .rp-sa-card label { display: flex; flex-direction: column; gap: 4px; font-size: 11.5px; font-weight: 700; color: #b9c4e6; }
+  .rp-sa-card label.rp-sa-row, .rp-sa-row { flex-direction: row; flex-wrap: wrap; align-items: center; gap: 7px; }
+  .rp-sa-card input[type="text"], .rp-sa-card input[type="url"], .rp-sa-card input[type="date"], .rp-sa-card input:not([type]), .rp-sa-card textarea, .rp-sa-card select { width: 100%; box-sizing: border-box; border: 1px solid rgba(255,255,255,0.2); background: rgba(8,12,28,0.72); color: #f1f5ff; border-radius: 10px; padding: 8px 10px; font-family: inherit; font-size: 12.5px; outline: none; }
+  .rp-sa-card input[type="text"], .rp-sa-card input[type="url"], .rp-sa-card input[type="date"], .rp-sa-card input:not([type]), .rp-sa-card select { width: auto; flex: 1 1 120px; }
+  .rp-sa-card input:focus, .rp-sa-card textarea:focus, .rp-sa-card select:focus { border-color: rgba(233,199,128,0.7); box-shadow: 0 0 0 3px rgba(233,199,128,0.14); }
+  .rp-sa-card input[type="color"] { width: 40px; height: 30px; padding: 1px; border-radius: 8px; border: 1px solid rgba(255,255,255,0.25); background: transparent; cursor: pointer; }
+  .rp-sa-card input[type="range"] { flex: 1 1 140px; accent-color: #e9c780; }
+  .rp-sa-card input[type="checkbox"] { width: 16px; height: 16px; accent-color: #e9c780; }
+  .rp-sa-hint { margin: 0; font-size: 11px; color: #93a0c4; line-height: 1.5; word-break: keep-all; }
+  .rp-sa-dim { color: #93a0c4; font-weight: 600; font-size: 11px; }
+  .rp-sa-msg { display: none; padding: 7px 11px; border-radius: 10px; background: rgba(40,180,110,0.16); border: 1px solid rgba(90,220,150,0.4); color: #b8ffd2; font-size: 11.5px; font-weight: 800; line-height: 1.45; }
+  .rp-sa-msg.show { display: block; }
+  .rp-sa-msg.is-error { background: rgba(255,90,110,0.14); border-color: rgba(255,120,140,0.45); color: #ffb8c4; }
+  .rp-sa-list { display: flex; flex-direction: column; gap: 6px; max-height: 280px; overflow-y: auto; }
+  .rp-sa-item { display: flex; align-items: center; gap: 8px; padding: 7px 9px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); font-size: 11.5px; }
+  .rp-sa-item .grow { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .rp-sa-item small { color: #93a0c4; }
+  .rp-sa-empty { font-size: 11.5px; color: #8794b8; padding: 6px 2px; }
+  .rp-sa-navrow { display: flex; align-items: center; gap: 5px; padding: 5px 6px; border-radius: 10px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+  .rp-sa-navrow input[type="text"], .rp-sa-navrow input:not([type]) { flex: 1 1 100px; padding: 6px 8px; font-size: 12px; }
+  .rp-sa-navrow input[type="checkbox"] { flex: 0 0 auto; }
+  .rp-sa-navrow button { border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.08); color: #dbe4ff; border-radius: 8px; width: 28px; height: 28px; cursor: pointer; font-size: 11px; flex: 0 0 auto; }
+  .rp-sa-navrow button:disabled { opacity: 0.35; cursor: default; }
+  .rp-sa-navrow code { font-size: 10px; color: #8fa0cc; flex: 0 0 auto; }
+  .rp-sa-linkgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 7px; }
+  .rp-sa-linkgrid button { border: 1px solid rgba(255,255,255,0.16); background: rgba(255,255,255,0.07); color: #e9eeff; font-family: inherit; font-size: 12px; font-weight: 800; padding: 10px 12px; border-radius: 12px; cursor: pointer; text-align: left; }
+  .rp-sa-linkgrid button:hover { background: rgba(255,255,255,0.14); }
+  .rp-sa-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px; }
+  .rp-sa-footbtns { display: flex; flex-wrap: wrap; gap: 8px; }
+  .rp-sa-toast { position: fixed; left: 50%; bottom: 100px; transform: translate(-50%, 20px); opacity: 0; pointer-events: none; z-index: 2300; padding: 10px 18px; border-radius: 999px; background: rgba(14,20,44,0.94); border: 1px solid rgba(233,199,128,0.5); color: #ffe9b8; font-size: 12.5px; font-weight: 800; box-shadow: 0 14px 34px rgba(0,0,0,0.4); transition: opacity 0.25s ease, transform 0.25s ease; max-width: 90vw; text-align: center; }
+  .rp-sa-toast.show { opacity: 1; transform: translate(-50%, 0); }
+  .rp-sa-code { font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace; font-size: 11px !important; line-height: 1.5; }
+  .lg-more-item[data-sa-more] { display: none; }
+  body.rp-admin-mode .lg-more-item[data-sa-more] { display: flex; }
+  @media (max-width: 640px) {
+    .rp-sa-overlay { padding: 0; }
+    .rp-sa-sheet { border-radius: 0; max-width: none; }
+    .rp-sa-top { padding: 10px 10px 8px; }
+    .rp-sa-title { font-size: 13px; width: 100%; }
+    .rp-sa-body { padding: 10px 10px 26px; }
+  }
+</style>
+<script id="rp-ui-customizer-script">
+(() => {
+  // ===== 🎨 관리자 UI · 글씨 · 탭 목록 커스터마이저 적용기 =====
+  const root = document.documentElement;
+  const tabsNav = document.querySelector(".tabs");
+  const allTabs = Array.from(document.querySelectorAll(".tab[data-tab]"));
+  const baseLabels = {};
+  allTabs.forEach((t) => { baseLabels[t.dataset.tab] = t.textContent.trim(); });
+  const dockBtns = Array.from(document.querySelectorAll("[data-lg-tab]"));
+  const baseDock = {};
+  dockBtns.forEach((b) => { const s = b.querySelector("span:last-child"); baseDock[b.dataset.lgTab] = s ? s.textContent : ""; });
+  window.__rpDefaultNav = allTabs.map((t) => ({ key: t.dataset.tab, label: baseLabels[t.dataset.tab], hidden: false }));
+  const FONTS = {
+    default: '"Pretendard", -apple-system, BlinkMacSystemFont, "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
+    system: '-apple-system, BlinkMacSystemFont, "Segoe UI", "Apple SD Gothic Neo", "Malgun Gothic", sans-serif',
+    round: '"Apple SD Gothic Neo", "Malgun Gothic", "Arial Rounded MT Bold", "Nanum Gothic", sans-serif',
+    serif: '"Hahmlet", "Batang", "AppleMyungjo", "Georgia", serif',
+  };
+  function ensureStyle(id) {
+    let el = document.getElementById(id);
+    if (!el) { el = document.createElement("style"); el.id = id; document.head.appendChild(el); }
+    return el;
+  }
+  function applyNavConfig(nav) {
+    const list = Array.isArray(nav) ? nav : [];
+    const map = new Map();
+    list.forEach((x) => { if (x && x.key) map.set(x.key, x); });
+    allTabs.forEach((t) => {
+      const o = map.get(t.dataset.tab);
+      t.textContent = (o && o.label) ? o.label : baseLabels[t.dataset.tab];
+      t.style.display = (o && o.hidden) ? "none" : "";
+    });
+    const orderedKeys = list.map((x) => x.key).filter((k) => allTabs.some((t) => t.dataset.tab === k));
+    const restKeys = allTabs.map((t) => t.dataset.tab).filter((k) => !orderedKeys.includes(k));
+    if (tabsNav) [...orderedKeys, ...restKeys].forEach((k) => { const t = allTabs.find((x) => x.dataset.tab === k); if (t) tabsNav.appendChild(t); });
+    dockBtns.forEach((b) => {
+      const o = map.get(b.dataset.lgTab);
+      const lbl = b.querySelector("span:last-child");
+      if (lbl) lbl.textContent = (o && o.label) ? o.label : baseDock[b.dataset.lgTab];
+      b.style.display = (o && o.hidden) ? "none" : "";
+    });
+    const active = allTabs.find((t) => t.getAttribute("aria-selected") === "true");
+    if (active && active.style.display === "none") { const first = allTabs.find((t) => t.style.display !== "none"); if (first) first.click(); }
+  }
+  function applyTypography(t) {
+    t = t || {};
+    const scale = Number.isFinite(+t.scale) ? Math.min(1.20, Math.max(0.85, +t.scale)) : 1.0;
+    root.style.setProperty("--rp-font-scale", String(scale));
+    const font = (t.font && FONTS[t.font]) ? t.font : "default";
+    root.setAttribute("data-rp-font", font);
+    let css = scale !== 1.0 ? "html { zoom: var(--rp-font-scale, 1); }" : "";
+    if (font !== "default") {
+      css += `html body, html button, html input, html textarea, html select, html label, html .tab { font-family: ${FONTS[font]} !important; }`;
+    }
+    ensureStyle("rp-admin-font-style").textContent = css;
+  }
+  function applyUiTheme(u) {
+    u = u || {};
+    const accent = /^#[0-9a-fA-F]{6}$/.test(String(u.accent || "")) ? u.accent : "";
+    const radius = Number.isFinite(+u.radius) ? Math.min(32, Math.max(12, Math.round(+u.radius))) : 20;
+    const blur = Number.isFinite(+u.blur_scale) ? Math.min(2, Math.max(0, +u.blur_scale)) : 1.0;
+    const dim = Number.isFinite(+u.bg_dim) ? Math.min(60, Math.max(0, Math.round(+u.bg_dim))) : 0;
+    let css = "";
+    if (accent) {
+      css += `:root { --accent: ${accent} !important; --accent-deep: color-mix(in srgb, ${accent} 68%, #0b1020) !important; --accent-soft: color-mix(in srgb, ${accent} 15%, transparent) !important; }`;
+      css += `html[data-theme="dark"] { --accent: color-mix(in srgb, ${accent} 62%, #ffffff) !important; --accent-deep: color-mix(in srgb, ${accent} 42%, #ffffff) !important; --accent-soft: color-mix(in srgb, ${accent} 22%, transparent) !important; }`;
+    }
+    if (radius !== 20) {
+      css += `.hero, .cal-card, .day-detail, .song-item, .media-card, .member-card, .news-card, .chat-form, .chat-item, .info-bar, .stat, .section-head, .rva-card, .rp-today-card, .lg-player, .lg-sheet, .rp-visits-admin, .rp-ctx-backdrop { border-radius: ${radius}px !important; }`;
+    }
+    if (blur !== 1.0) {
+      root.setAttribute("data-rp-blur", "1");
+      css += `html[data-rp-blur] .hero, html[data-rp-blur] .tabs, html[data-rp-blur] .section-head, html[data-rp-blur] .lg-player, html[data-rp-blur] .lg-pill-nav, html[data-rp-blur] .lg-sheet, html[data-rp-blur] .lg-overlay, html[data-rp-blur] .np-picker-sheet, html[data-rp-blur] .rp-today-card, html[data-rp-blur] .rva-card, html[data-rp-blur] .rva-player, html[data-rp-blur] .rva-row, html[data-rp-blur] .rva-member-card, html[data-rp-blur] .rp-ctx-backdrop, html[data-rp-blur] .theme-toggle, html[data-rp-blur] .rp-visits-admin, html[data-rp-blur] .chat-form, html[data-rp-blur] .rp-sa-sheet { backdrop-filter: blur(calc(12px * ${blur})) saturate(150%) !important; -webkit-backdrop-filter: blur(calc(12px * ${blur})) saturate(150%) !important; }`;
+    } else {
+      root.removeAttribute("data-rp-blur");
+    }
+    ensureStyle("rp-admin-theme-vars").textContent = css;
+    let dimEl = document.getElementById("rp-admin-bg-dim");
+    if (dim > 0) {
+      if (!dimEl) { dimEl = document.createElement("div"); dimEl.id = "rp-admin-bg-dim"; document.body.appendChild(dimEl); }
+      dimEl.style.cssText = `position:fixed;inset:0;z-index:0;pointer-events:none;background:rgba(4,7,18,${(dim / 100).toFixed(2)});`;
+    } else if (dimEl) {
+      dimEl.remove();
+    }
+    const cssRaw = String(u.custom_css || "").trim();
+    let cs = document.getElementById("rp-admin-custom-css");
+    if (cssRaw) {
+      if (!cs) { cs = document.createElement("style"); cs.id = "rp-admin-custom-css"; document.head.appendChild(cs); }
+      cs.textContent = cssRaw;
+    } else if (cs) {
+      cs.remove();
+    }
+  }
+  function applyUiConfig(cfg) {
+    const sc = (cfg && cfg.site_config) || {};
+    try { applyNavConfig(sc.nav_config); } catch (e) {}
+    try { applyTypography(sc.typography); } catch (e) {}
+    try { applyUiTheme(sc.ui_theme); } catch (e) {}
+  }
+  window.__rpApplyUiConfig = applyUiConfig;
+  if (window.__rpOnConfig) window.__rpOnConfig(applyUiConfig);
+})();
+</script>
+<script id="rp-superadmin-script">
+(() => {
+  // ============================================================
+  // 👑 리센느 슈퍼 관리자 대시보드 (9종 + UI 커스터마이저 + Draft/Publish/Undo)
+  // ============================================================
+  const $ = (id) => document.getElementById(id);
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+
+  const state = {
+    isAdmin: false,
+    open: false,
+    live: null,
+    draft: null,
+    hasUnpublished: false,
+    undoRemaining: 0,
+    undoLatestScope: null,
+    chat: { pinned: "", frozen: false, slow_sec: 0 },
+    events: [],
+    bans: [],
+    activeTab: "home",
+    previewOn: false,
+    navState: [],
+    accentValue: "",
+    extraMvs: [],
+    rvaSeriesKey: "",
+    rvaGroupKey: "",
+  };
+
+  function showToast(msg, isErr) {
+    const el = $("rp-sa-toast");
+    if (!el) return;
+    el.textContent = msg || "";
+    el.style.borderColor = isErr ? "rgba(255,120,140,0.65)" : "rgba(233,199,128,0.5)";
+    el.style.color = isErr ? "#ffc2cc" : "#ffe9b8";
+    el.classList.add("show");
+    clearTimeout(showToast._t);
+    showToast._t = setTimeout(() => el.classList.remove("show"), 2600);
+  }
+  function setMsg(id, text, isErr) {
+    const el = $(id);
+    if (!el) return;
+    el.textContent = text || "";
+    el.className = "rp-sa-msg" + (text ? " show" : "") + (isErr ? " is-error" : "");
+    if (text) { clearTimeout(el._t); el._t = setTimeout(() => el.classList.remove("show"), 4500); }
+  }
+
+  // ---------- DOM 생성 ----------
+  const fab = document.createElement("button");
+  fab.id = "rp-sa-fab"; fab.type = "button"; fab.className = "rp-sa-fab";
+  fab.textContent = "👑 관리자 대시보드";
+  document.body.appendChild(fab);
+
+  const moreGrid = document.querySelector(".lg-more-grid");
+  if (moreGrid) {
+    const moreBtn = document.createElement("button");
+    moreBtn.type = "button"; moreBtn.className = "lg-more-item"; moreBtn.setAttribute("data-sa-more", "1");
+    moreBtn.innerHTML = "<strong>👑 관리자 대시보드</strong><span>9종 전체 관리 · UI·글씨·목록 커스터마이저</span>";
+    moreBtn.addEventListener("click", () => { const ov = $("lg-more-overlay"); if (ov) ov.classList.remove("open"); openDashboard(); });
+    moreGrid.appendChild(moreBtn);
+  }
+
+  const overlay = document.createElement("div");
+  overlay.id = "rp-sa-overlay";
+  overlay.className = "rp-sa-overlay";
+  overlay.setAttribute("role", "dialog");
+  overlay.setAttribute("aria-modal", "true");
+  overlay.setAttribute("aria-label", "슈퍼 관리자 대시보드");
+  overlay.innerHTML = `
+  <div class="rp-sa-sheet">
+    <header class="rp-sa-top">
+      <div class="rp-sa-title">👑 슈퍼 관리자 대시보드 <span id="rp-sa-unpub" class="rp-sa-unpub">● 미배포 변경 있음</span></div>
+      <div class="rp-sa-actions">
+        <button type="button" id="rp-sa-preview" class="rp-sa-btn">👀 내 화면에만 미리보기: OFF</button>
+        <button type="button" id="rp-sa-publish" class="rp-sa-btn primary">🚀 유저에게 적용 (배포)</button>
+        <button type="button" id="rp-sa-undo" class="rp-sa-btn" disabled>↩ 하나 전으로 되돌리기 (0)</button>
+        <button type="button" id="rp-sa-discard" class="rp-sa-btn">🗑️ 임시저장 취소</button>
+        <button type="button" id="rp-sa-close" class="rp-sa-x" aria-label="닫기">✕</button>
+      </div>
+    </header>
+    <nav class="rp-sa-tabs" id="rp-sa-tabs">
+      <button type="button" data-sa-tab="home">🏠 개요</button>
+      <button type="button" data-sa-tab="ui">🎨 UI·글씨·목록</button>
+      <button type="button" data-sa-tab="rva">🎬 영상 아카이브</button>
+      <button type="button" data-sa-tab="events">📅 공식 일정</button>
+      <button type="button" data-sa-tab="chat">🔇 소통방 제어</button>
+      <button type="button" data-sa-tab="word">🛡️ 금칙어 필터</button>
+      <button type="button" data-sa-tab="media">🎵 MV·BGM</button>
+      <button type="button" data-sa-tab="arcade">🕹️ 아케이드 점수</button>
+      <button type="button" data-sa-tab="backup">💾 백업·기타</button>
+    </nav>
+    <div class="rp-sa-body" id="rp-sa-body">
+
+      <section class="rp-sa-panel active" data-sa-panel="home">
+        <div class="rp-sa-grid2">
+          <div class="rp-sa-card"><h3>🚦 배포 상태</h3><div id="rp-sa-home-status" class="rp-sa-hint">불러오는 중…</div></div>
+          <div class="rp-sa-card"><h3>📊 오늘 접속</h3><div id="rp-sa-home-visits" class="rp-sa-hint">불러오는 중…</div></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>⚡ 바로가기 · 기존 관리자 기능</h3>
+          <div class="rp-sa-linkgrid">
+            <button type="button" data-sa-go="notice">📌 공지 등록</button>
+            <button type="button" data-sa-go="reports">🚨 채팅 신고함</button>
+            <button type="button" data-sa-go="bugs">🐞 버그 신고함</button>
+            <button type="button" data-sa-go="gallery">📸 갤러리 관리</button>
+            <button type="button" data-sa-go="maint">🛠️ 점검 모드 켜기/끄기</button>
+            <button type="button" data-sa-go="visits">📊 접속자 통계</button>
+            <button type="button" data-sa-go="password">🔑 비밀번호 변경</button>
+          </div>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="ui">
+        <div class="rp-sa-card">
+          <h3>🗂️ 상단 탭 목록 · 이름 · 순서</h3>
+          <p class="rp-sa-hint">이름을 바꾸거나 숨기고, ▲▼로 순서를 바꿔요. 아래 “🎨 UI·글씨·목록 임시저장”을 눌러야 저장돼요.</p>
+          <div id="rp-sa-nav-list" class="rp-sa-list" style="max-height:none;"></div>
+          <div class="rp-sa-row"><button type="button" id="rp-sa-nav-reset" class="rp-sa-btn">↺ 탭 초기화 (임시저장)</button></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🔤 글씨 설정</h3>
+          <label class="rp-sa-row">전체 글자 크기 배율 <input type="range" id="rp-sa-typo-scale" min="0.85" max="1.20" step="0.01" value="1"> <b id="rp-sa-typo-scale-v">1.00</b></label>
+          <label class="rp-sa-row">본문 폰트
+            <select id="rp-sa-typo-font">
+              <option value="default">기본 (Pretendard)</option>
+              <option value="system">시스템 고딕</option>
+              <option value="round">둥근체</option>
+              <option value="serif">명조체</option>
+            </select>
+          </label>
+        </div>
+        <div class="rp-sa-card">
+          <h3>📝 문구 · 배너 · 크리스마스</h3>
+          <label>히어로 타이틀 (워드마크 아래 문구)<input id="rp-sa-hero-title" maxlength="60" placeholder="4TH MINI ALBUM · PULSE"></label>
+          <label>히어로 설명<textarea id="rp-sa-hero-desc" maxlength="300" rows="2" placeholder="비우면 기본 설명"></textarea></label>
+          <label>상단 흐르는 티커 문구 (비우면 기본)<input id="rp-sa-ticker" maxlength="160"></label>
+          <label>앱/업데이트 안내 한 줄 배너 (비우면 숨김)<input id="rp-sa-banner" maxlength="160"></label>
+          <label class="rp-sa-row"><input type="checkbox" id="rp-sa-xmas" checked> 🎄 크리스마스 에디션 (눈송이 · 알전구 · 배지) 켜기</label>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🎨 UI 디자인 설정</h3>
+          <label class="rp-sa-row">포인트 색상 <input type="color" id="rp-sa-accent" value="#3d6cb9"> <button type="button" id="rp-sa-accent-reset" class="rp-sa-btn mini">↺ 기본 색</button> <code id="rp-sa-accent-val"></code></label>
+          <label class="rp-sa-row">카드 둥글기 <input type="range" id="rp-sa-radius" min="12" max="32" step="1" value="20"> <b id="rp-sa-radius-v">20px</b></label>
+          <label class="rp-sa-row">블러 강도 배율 <input type="range" id="rp-sa-blur" min="0" max="2" step="0.1" value="1"> <b id="rp-sa-blur-v">1.0× (원본)</b></label>
+          <label class="rp-sa-row">배경 어둡기 <input type="range" id="rp-sa-dim" min="0" max="60" step="1" value="0"> <b id="rp-sa-dim-v">0%</b></label>
+          <label>관리자 전용 커스텀 CSS (비우면 제거)<textarea id="rp-sa-custom-css" rows="4" class="rp-sa-code" placeholder="예) .hero { box-shadow: 0 20px 60px rgba(120,140,255,.35); }"></textarea></label>
+        </div>
+        <div class="rp-sa-footbtns">
+          <button type="button" id="rp-sa-ui-save" class="rp-sa-btn primary">💾 UI·글씨·목록 임시저장</button>
+          <button type="button" id="rp-sa-ui-reset" class="rp-sa-btn">↺ UI 전체 초기화 (임시저장)</button>
+        </div>
+        <div class="rp-sa-msg" id="rp-sa-ui-msg"></div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="rva">
+        <div class="rp-sa-card">
+          <h3>➕ 영상 추가</h3>
+          <div class="rp-sa-row">
+            <select id="rp-sa-rva-series" style="flex:1 1 160px"></select>
+            <select id="rp-sa-rva-group" style="flex:0 1 130px; display:none"></select>
+          </div>
+          <div class="rp-sa-row">
+            <input id="rp-sa-rva-url" type="text" placeholder="YouTube 주소 또는 11자리 영상 ID" style="flex:2 1 200px">
+            <input id="rp-sa-rva-title" type="text" placeholder="제목 (비우면 유튜브 oEmbed 자동)" style="flex:2 1 180px">
+          </div>
+          <div class="rp-sa-row">
+            <input id="rp-sa-rva-ep" type="text" placeholder="EP.01 (선택)" style="flex:0 1 110px">
+            <input id="rp-sa-rva-meta" type="text" placeholder="날짜/설명 (선택 · 예: 2026.12.29)" style="flex:1 1 160px">
+            <button type="button" id="rp-sa-rva-add" class="rp-sa-btn primary">➕ 영상 추가 (임시저장)</button>
+          </div>
+          <div class="rp-sa-msg" id="rp-sa-rva-msg"></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🎬 선택 시리즈 영상 목록 <span id="rp-sa-rva-count" class="rp-sa-dim"></span></h3>
+          <p class="rp-sa-hint">[숨김]을 누르면 그 영상이 모든 방문자에게서 사라져요 (임시저장 → 배포).</p>
+          <div id="rp-sa-rva-items" class="rp-sa-list"></div>
+          <h4>🙈 숨긴 영상 (되살리기 가능)</h4>
+          <div id="rp-sa-rva-removed" class="rp-sa-list"></div>
+          <h4>🔢 전 방문자 기본 순서 편집</h4>
+          <p class="rp-sa-hint">현재 순서대로 video ID가 채워져 있어요. 줄을 바꾸거나 지우면 그 순서가 모든 방문자의 기본 순서가 돼요. (비우고 저장하면 초기화)</p>
+          <textarea id="rp-sa-rva-order" rows="4" class="rp-sa-code"></textarea>
+          <div class="rp-sa-row">
+            <button type="button" id="rp-sa-rva-order-save" class="rp-sa-btn primary">순서 저장 (임시저장)</button>
+            <button type="button" id="rp-sa-rva-order-reset" class="rp-sa-btn">↺ 순서 초기화 (임시저장)</button>
+            <button type="button" id="rp-sa-rva-order-fill" class="rp-sa-btn">↻ 현재 목록으로 다시 채우기</button>
+          </div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>✨ 새 시리즈(커스텀) 만들기 · 선택 시리즈 삭제/숨기기</h3>
+          <div class="rp-sa-row">
+            <input id="rp-sa-series-key" type="text" placeholder="key (영문·숫자·-_ 24자)" style="flex:1 1 130px">
+            <input id="rp-sa-series-emoji" type="text" placeholder="🌟" style="flex:0 1 60px">
+            <input id="rp-sa-series-title" type="text" placeholder="시리즈 이름" style="flex:2 1 140px">
+            <input id="rp-sa-series-accent" type="color" value="#5d8ef5">
+          </div>
+          <div class="rp-sa-row">
+            <input id="rp-sa-series-sub" type="text" placeholder="짧은 부제" style="flex:1 1 150px">
+            <input id="rp-sa-series-desc" type="text" placeholder="설명" style="flex:2 1 200px">
+          </div>
+          <div class="rp-sa-row">
+            <button type="button" id="rp-sa-series-save" class="rp-sa-btn primary">✨ 시리즈 저장 (임시저장)</button>
+            <button type="button" id="rp-sa-series-del" class="rp-sa-btn danger">선택 시리즈 삭제 / 숨기기</button>
+          </div>
+          <h4>🙈 숨긴 시리즈</h4>
+          <div id="rp-sa-series-hidden" class="rp-sa-list"></div>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="events">
+        <div class="rp-sa-card">
+          <h3>➕ 공식 일정 추가 (즉시 반영)</h3>
+          <div class="rp-sa-row">
+            <input type="date" id="rp-sa-ev-date">
+            <input id="rp-sa-ev-title" type="text" placeholder="일정 제목" style="flex:2 1 160px">
+            <input id="rp-sa-ev-time" type="text" placeholder="시간 예: 20:00" style="flex:0 1 110px">
+            <input id="rp-sa-ev-tag" type="text" placeholder="태그/이모지" style="flex:0 1 90px">
+          </div>
+          <div class="rp-sa-row">
+            <input id="rp-sa-ev-link" type="text" placeholder="링크 (선택 · https://...)" style="flex:2 1 200px">
+            <label class="rp-sa-row"><input type="checkbox" id="rp-sa-ev-hide"> 이 날짜의 기본 일정 숨기기</label>
+            <button type="button" id="rp-sa-ev-add" class="rp-sa-btn primary">📅 일정 추가</button>
+          </div>
+          <div class="rp-sa-msg" id="rp-sa-ev-msg"></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🗓️ 등록된 커스텀 일정 <span id="rp-sa-ev-count" class="rp-sa-dim"></span></h3>
+          <div id="rp-sa-ev-list" class="rp-sa-list" style="max-height:none;"></div>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="chat">
+        <div class="rp-sa-card">
+          <h3>📌 고정 공지 · 🧊 얼리기 · 🐢 슬로우 모드 (즉시 반영)</h3>
+          <label>고정 공지 메시지 (소통방 상단 핀 배너 · 비우면 숨김)<input id="rp-sa-chat-pinned" type="text" maxlength="200"></label>
+          <label class="rp-sa-row"><input type="checkbox" id="rp-sa-chat-frozen"> 🧊 채팅 얼리기 (읽기 전용 · 관리자만 작성 가능)</label>
+          <label class="rp-sa-row">슬로우 모드
+            <select id="rp-sa-chat-slow">
+              <option value="0">끔</option><option value="5">5초</option><option value="15">15초</option><option value="30">30초</option><option value="60">60초</option>
+            </select>
+          </label>
+          <div class="rp-sa-row">
+            <button type="button" id="rp-sa-chat-save" class="rp-sa-btn primary">🔇 소통방 설정 저장</button>
+            <button type="button" id="rp-sa-chat-clear" class="rp-sa-btn danger">🧹 소통방 글 일괄 비우기</button>
+          </div>
+          <div class="rp-sa-msg" id="rp-sa-chat-msg"></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🚫 차단 목록 · 유저/IP 차단</h3>
+          <div class="rp-sa-row">
+            <input id="rp-sa-ban-key" type="text" placeholder="유저 키 (채팅 버블 [차단] 버튼으로도 가능)" style="flex:2 1 180px">
+            <input id="rp-sa-ban-ip" type="text" placeholder="IP 해시 키 (ip:..., 선택)" style="flex:1 1 140px">
+            <input id="rp-sa-ban-reason" type="text" placeholder="사유" style="flex:1 1 110px">
+            <select id="rp-sa-ban-dur" style="flex:0 1 90px">
+              <option value="3600">1시간</option><option value="86400">1일</option><option value="604800">7일</option><option value="0" selected>영구</option>
+            </select>
+            <button type="button" id="rp-sa-ban-add" class="rp-sa-btn primary">차단</button>
+          </div>
+          <div id="rp-sa-ban-list" class="rp-sa-list"></div>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="word">
+        <div class="rp-sa-card">
+          <h3>🛡️ 추가 금칙어 (한 줄에 하나 또는 콤마로 구분) <span id="rp-sa-word-count" class="rp-sa-dim"></span></h3>
+          <textarea id="rp-sa-word-blocked" rows="6" placeholder="예) 나쁜말1, 나쁜말2"></textarea>
+          <h3>✅ 예외 허용 단어 (금칙어 검사에서 빼기)</h3>
+          <textarea id="rp-sa-word-allowed" rows="2" placeholder="예) 시발점"></textarea>
+          <div class="rp-sa-row"><button type="button" id="rp-sa-word-save" class="rp-sa-btn primary">🛡️ 금칙어 임시저장</button></div>
+          <div class="rp-sa-msg" id="rp-sa-word-msg"></div>
+          <p class="rp-sa-hint">임시저장 후 🚀 유저에게 적용(배포)을 눌러야 서버 채팅 차단 · 방문자 화면 필터에 적용돼요.</p>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="media">
+        <div class="rp-sa-card">
+          <h3>🎵 MV 탭에 추가할 영상</h3>
+          <div class="rp-sa-row">
+            <input id="rp-sa-mv-url" type="text" placeholder="YouTube 주소 또는 영상 ID" style="flex:2 1 200px">
+            <input id="rp-sa-mv-title" type="text" placeholder="칩에 표시할 제목" style="flex:1 1 150px">
+            <button type="button" id="rp-sa-mv-add" class="rp-sa-btn primary">추가</button>
+          </div>
+          <div id="rp-sa-mv-list" class="rp-sa-list"></div>
+          <label>BGM 기본 제목 <input id="rp-sa-bgm-title" type="text" maxlength="60" placeholder="Angelic Pulse BGM"></label>
+          <label class="rp-sa-row"><input type="checkbox" id="rp-sa-bgm-on"> 🎧 배경음악 자동 재생(기본 켜기 · bgm_default_on)</label>
+          <div class="rp-sa-row"><button type="button" id="rp-sa-media-save" class="rp-sa-btn primary">🎵 미디어 설정 임시저장</button></div>
+          <div class="rp-sa-msg" id="rp-sa-media-msg"></div>
+          <p class="rp-sa-hint">임시저장 후 🚀 배포를 눌러야 방문자에게 적용돼요.</p>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="arcade">
+        <div class="rp-sa-card">
+          <h3>🕹️ 1초겜 아케이드 기록 관리</h3>
+          <div class="rp-sa-row"><button type="button" id="rp-sa-arcade-refresh" class="rp-sa-btn">↻ 새로고침</button></div>
+          <div id="rp-sa-arcade-list"></div>
+        </div>
+      </section>
+
+      <section class="rp-sa-panel" data-sa-panel="backup">
+        <div class="rp-sa-card">
+          <h3>💾 원클릭 전체 백업 (JSON)</h3>
+          <p class="rp-sa-hint">소통방 · 공지 · 커스텀 일정 · 영상 아카이브 오버라이드 · 사이트 설정 · 금칙어 · 미디어 · 아케이드 점수 · 사진 메타 · 일별 접속 통계를 JSON 파일로 내려받아요.</p>
+          <div class="rp-sa-row">
+            <a class="rp-sa-btn primary" href="/api/admin/backup" download>💾 JSON 백업 다운로드</a>
+            <a class="rp-sa-btn" href="/api/admin/backup?include_images=1" download>🖼️ 이미지 포함 백업 (용량 큼)</a>
+          </div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🛠️ 점검 모드 · 비밀번호</h3>
+          <div class="rp-sa-row">
+            <button type="button" id="rp-sa-maint-toggle" class="rp-sa-btn">🛠️ 점검 모드 켜기/끄기</button>
+            <button type="button" id="rp-sa-pw-open" class="rp-sa-btn">🔑 비밀번호 변경</button>
+          </div>
+          <div id="rp-sa-maint-status" class="rp-sa-hint"></div>
+        </div>
+      </section>
+
+    </div>
+  </div>`;
+  document.body.appendChild(overlay);
+  const toastEl = document.createElement("div");
+  toastEl.id = "rp-sa-toast"; toastEl.className = "rp-sa-toast"; toastEl.setAttribute("role", "status");
+  document.body.appendChild(toastEl);
+
+  // ---------- helpers ----------
+  const effSite = () => (state.draft && state.draft.site_config) || (state.live && state.live.site_config) || {};
+  const effWord = () => (state.draft && state.draft.word_filter) || (state.live && state.live.word_filter) || { extra_blocked: [], extra_allowed: [] };
+  const effMedia = () => (state.draft && state.draft.media_config) || (state.live && state.live.media_config) || { extra_mvs: [], bgm_default_on: false, bgm_title: "" };
+  const effRva = () => (state.draft && state.draft.rva_overrides) || (state.live && state.live.rva_overrides) || { custom_series: [], added_videos: {}, removed_videos: {}, order: {}, hidden_series: [] };
+
+  function buildPreviewConfig() {
+    const live = window.__rpLiveConfig || {};
+    const out = Object.assign({}, live);
+    const d = state.draft || {};
+    out.site_config = d.site_config || live.site_config;
+    out.word_filter = d.word_filter || live.word_filter;
+    out.media_config = d.media_config || live.media_config;
+    out.rva = d.rva_overrides || live.rva || effRva();
+    out.chat = state.chat;
+    out.custom_events = state.events;
+    out.ok = true;
+    return out;
+  }
+  function pushToPage() {
+    if (state.previewOn) {
+      window.__rpDispatchConfig && window.__rpDispatchConfig(buildPreviewConfig());
+    } else {
+      const live = window.__rpLiveConfig || {};
+      const out = Object.assign({}, live, { chat: state.chat, custom_events: state.events });
+      window.__rpDispatchConfig && window.__rpDispatchConfig(out);
+    }
+  }
+  function updateTopbar() {
+    const u = $("rp-sa-unpub");
+    if (u) u.classList.toggle("show", !!state.hasUnpublished);
+    const un = $("rp-sa-undo");
+    if (un) {
+      un.textContent = `↩ 하나 전으로 되돌리기 (${state.undoRemaining || 0})`;
+      un.disabled = !(state.undoRemaining > 0);
+    }
+    const pv = $("rp-sa-preview");
+    if (pv) {
+      pv.textContent = state.previewOn ? "👀 내 화면에만 미리보기: ON" : "👀 내 화면에만 미리보기: OFF";
+      pv.classList.toggle("on", state.previewOn);
+    }
+    const hs = $("rp-sa-home-status");
+    if (hs) {
+      hs.innerHTML =
+        `임시저장(미배포) 변경: <b style="color:${state.hasUnpublished ? "#ffd28a" : "#9fe3b8"}">${state.hasUnpublished ? "있음 — 🚀 배포 대기 중" : "없음 (라이브와 동일)"}</b><br>` +
+        `되돌리기 가능: <b>${state.undoRemaining || 0}단계</b>` +
+        (state.undoLatestScope ? ` · 마지막 작업: <code>${esc(state.undoLatestScope)}</code>` : "") +
+        `<br>미리보기: <b>${state.previewOn ? "ON (내 화면에만 draft 적용)" : "OFF"}</b>`;
+    }
+  }
+
+  // ---------- 관리자 여부 동기화 ----------
+  async function syncAdminVisibility() {
+    let admin = false;
+    try { const d = await window.__rpFetchMe(); admin = Boolean(d && d.is_owner); } catch (e) {}
+    state.isAdmin = admin;
+    fab.style.display = admin ? "inline-flex" : "none";
+    document.body.classList.toggle("rp-admin-mode", admin);
+    if (!admin && state.open) closeDashboard();
+  }
+  document.getElementById("admin-auth-btn")?.addEventListener("click", () => setTimeout(syncAdminVisibility, 900));
+  document.getElementById("admin-login-form")?.addEventListener("submit", () => setTimeout(syncAdminVisibility, 900));
+  document.addEventListener("visibilitychange", () => { if (document.visibilityState === "visible") syncAdminVisibility(); });
+  syncAdminVisibility();
+
+  // ---------- 열기/닫기/탭 ----------
+  function openDashboard() {
+    if (!state.isAdmin) { syncAdminVisibility(); }
+    overlay.classList.add("open");
+    state.open = true;
+    loadAdminConfig();
+    loadHomeExtras();
+  }
+  function closeDashboard() {
+    overlay.classList.remove("open");
+    state.open = false;
+  }
+  fab.addEventListener("click", openDashboard);
+  $("rp-sa-close").addEventListener("click", closeDashboard);
+  overlay.addEventListener("click", (e) => { if (e.target === overlay) closeDashboard(); });
+  document.addEventListener("keydown", (e) => { if (e.key === "Escape" && state.open) closeDashboard(); });
+
+  function switchTab(name) {
+    state.activeTab = name;
+    overlay.querySelectorAll("[data-sa-tab]").forEach((b) => b.classList.toggle("active", b.dataset.saTab === name));
+    overlay.querySelectorAll("[data-sa-panel]").forEach((p) => p.classList.toggle("active", p.dataset.saPanel === name));
+    if (name === "arcade") loadArcade();
+    if (name === "home") loadHomeExtras();
+  }
+  overlay.querySelectorAll("[data-sa-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.saTab)));
+
+  async function loadHomeExtras() {
+    try {
+      const v = await fetch("/api/admin/visits", { cache: "no-store", credentials: "same-origin" });
+      if (v.ok) {
+        const d = await v.json();
+        const t = d.today || {}, y = d.yesterday || {};
+        $("rp-sa-home-visits").innerHTML = `오늘 방문자 <b>${Number(t.uv || 0).toLocaleString()}명</b> · 조회수 <b>${Number(t.pv || 0).toLocaleString()}회</b><br>어제 방문자 ${Number(y.uv || 0).toLocaleString()}명 · 14일 조회수 ${Number(d.sum_14d_pv || 0).toLocaleString()}회`;
+      }
+    } catch (e) {}
+    try {
+      const m = await fetch("/api/maintenance", { cache: "no-store", credentials: "same-origin" });
+      if (m.ok) {
+        const md = await m.json();
+        $("rp-sa-maint-status").textContent = md.enabled ? `현재 점검 모드 ON — “${md.message || ""}”` : "현재 운영 중 (점검 모드 OFF)";
+      }
+    } catch (e) {}
+  }
+
+  // ---------- 관리자 설정 로드 ----------
+  async function loadAdminConfig() {
+    try {
+      const res = await fetch("/api/admin/config", { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 403) { closeDashboard(); return; }
+      const d = await res.json();
+      if (!d.ok) { showToast(d.error || "설정을 불러오지 못했어요", true); return; }
+      state.live = d.live;
+      state.draft = d.draft;
+      state.hasUnpublished = !!d.has_unpublished;
+      state.undoRemaining = d.undo_remaining || 0;
+      state.undoLatestScope = d.undo_latest_scope || null;
+      state.chat = d.chat || { pinned: "", frozen: false, slow_sec: 0 };
+      state.events = d.custom_events || [];
+      state.bans = d.bans || [];
+      renderAllForms();
+      updateTopbar();
+      if (state.previewOn) pushToPage();
+    } catch (e) {
+      showToast("서버와 연결하지 못했어요", true);
+    }
+  }
+
+  function renderAllForms() {
+    // ---- UI 커스터마이저 ----
+    const sc = effSite();
+    state.navState = buildNavState(sc.nav_config);
+    renderNavList();
+    const typo = sc.typography || {};
+    $("rp-sa-typo-scale").value = typo.scale || 1;
+    $("rp-sa-typo-scale-v").textContent = Number(typo.scale || 1).toFixed(2);
+    $("rp-sa-typo-font").value = typo.font || "default";
+    $("rp-sa-hero-title").value = sc.hero_title || "";
+    $("rp-sa-hero-desc").value = sc.hero_desc || "";
+    $("rp-sa-ticker").value = sc.ticker_text || "";
+    $("rp-sa-banner").value = sc.app_banner_text || "";
+    $("rp-sa-xmas").checked = sc.xmas_mode !== "off";
+    const uit = sc.ui_theme || {};
+    state.accentValue = uit.accent || "";
+    $("rp-sa-accent").value = state.accentValue || "#3d6cb9";
+    $("rp-sa-accent-val").textContent = state.accentValue || "기본 색";
+    $("rp-sa-radius").value = uit.radius != null ? uit.radius : 20;
+    $("rp-sa-radius-v").textContent = (uit.radius != null ? uit.radius : 20) + "px";
+    $("rp-sa-blur").value = uit.blur_scale != null ? uit.blur_scale : 1;
+    $("rp-sa-blur-v").textContent = (Number(uit.blur_scale != null ? uit.blur_scale : 1).toFixed(1)) + "×" + ((Number(uit.blur_scale != null ? uit.blur_scale : 1) === 1) ? " (원본)" : "");
+    $("rp-sa-dim").value = uit.bg_dim != null ? uit.bg_dim : 0;
+    $("rp-sa-dim-v").textContent = (uit.bg_dim != null ? uit.bg_dim : 0) + "%";
+    $("rp-sa-custom-css").value = uit.custom_css || "";
+
+    // ---- 금칙어 ----
+    const wf = effWord();
+    $("rp-sa-word-blocked").value = (wf.extra_blocked || []).join("\n");
+    $("rp-sa-word-allowed").value = (wf.extra_allowed || []).join("\n");
+    $("rp-sa-word-count").textContent = `차단 ${(wf.extra_blocked || []).length}개 · 예외 ${(wf.extra_allowed || []).length}개`;
+
+    // ---- 미디어 ----
+    const mc = effMedia();
+    state.extraMvs = (mc.extra_mvs || []).map((x) => ({ id: x.id, title: x.title || "" }));
+    renderExtraMvs();
+    $("rp-sa-bgm-title").value = mc.bgm_title || "";
+    $("rp-sa-bgm-on").checked = !!mc.bgm_default_on;
+
+    // ---- 소통방 ----
+    $("rp-sa-chat-pinned").value = state.chat.pinned || "";
+    $("rp-sa-chat-frozen").checked = !!state.chat.frozen;
+    const slowSel = $("rp-sa-chat-slow");
+    const sVal = String(state.chat.slow_sec || 0);
+    if (!Array.from(slowSel.options).some((o) => o.value === sVal)) {
+      const o = document.createElement("option"); o.value = sVal; o.textContent = sVal + "초"; slowSel.appendChild(o);
+    }
+    slowSel.value = sVal;
+    renderBans();
+
+    // ---- 일정 ----
+    renderEvents();
+
+    // ---- 영상 아카이브 ----
+    renderRvaAll();
+  }
+
+  // ================= 🎨 UI · 글씨 · 목록 =================
+  function buildNavState(navCfg) {
+    const base = window.__rpDefaultNav || [];
+    const out = [];
+    (Array.isArray(navCfg) ? navCfg : []).forEach((x) => {
+      const b = base.find((t) => t.key === x.key);
+      if (b) out.push({ key: x.key, label: x.label || b.label, hidden: !!x.hidden });
+    });
+    base.forEach((b) => { if (!out.some((o) => o.key === b.key)) out.push({ key: b.key, label: b.label, hidden: false }); });
+    return out;
+  }
+  function renderNavList() {
+    const el = $("rp-sa-nav-list");
+    if (!el) return;
+    el.innerHTML = state.navState.map((row, i) => (
+      `<div class="rp-sa-navrow" data-nav-idx="${i}">` +
+        `<button type="button" data-nav-up ${i === 0 ? "disabled" : ""} aria-label="위로">▲</button>` +
+        `<button type="button" data-nav-down ${i === state.navState.length - 1 ? "disabled" : ""} aria-label="아래로">▼</button>` +
+        `<code>${esc(row.key)}</code>` +
+        `<input type="text" maxlength="24" data-nav-label value="${esc(row.label)}" aria-label="${esc(row.key)} 탭 이름">` +
+        `<label class="rp-sa-row"><input type="checkbox" data-nav-hidden ${row.hidden ? "checked" : ""}> 숨김</label>` +
+      `</div>`
+    )).join("");
+    el.querySelectorAll(".rp-sa-navrow").forEach((rowEl) => {
+      const idx = Number(rowEl.dataset.navIdx);
+      rowEl.querySelector("[data-nav-up]").addEventListener("click", () => { if (idx > 0) { const t = state.navState[idx - 1]; state.navState[idx - 1] = state.navState[idx]; state.navState[idx] = t; renderNavList(); } });
+      rowEl.querySelector("[data-nav-down]").addEventListener("click", () => { if (idx < state.navState.length - 1) { const t = state.navState[idx + 1]; state.navState[idx + 1] = state.navState[idx]; state.navState[idx] = t; renderNavList(); } });
+      rowEl.querySelector("[data-nav-label]").addEventListener("input", (e) => { state.navState[idx].label = e.target.value; });
+      rowEl.querySelector("[data-nav-hidden]").addEventListener("change", (e) => { state.navState[idx].hidden = e.target.checked; });
+    });
+  }
+  $("rp-sa-typo-scale").addEventListener("input", (e) => { $("rp-sa-typo-scale-v").textContent = Number(e.target.value).toFixed(2); });
+  $("rp-sa-radius").addEventListener("input", (e) => { $("rp-sa-radius-v").textContent = e.target.value + "px"; });
+  $("rp-sa-blur").addEventListener("input", (e) => {
+    const v = Number(e.target.value);
+    $("rp-sa-blur-v").textContent = v.toFixed(1) + "×" + (v === 1 ? " (원본)" : "");
+  });
+  $("rp-sa-dim").addEventListener("input", (e) => { $("rp-sa-dim-v").textContent = e.target.value + "%"; });
+  $("rp-sa-accent").addEventListener("input", (e) => { state.accentValue = e.target.value; $("rp-sa-accent-val").textContent = state.accentValue; });
+  $("rp-sa-accent-reset").addEventListener("click", () => { state.accentValue = ""; $("rp-sa-accent").value = "#3d6cb9"; $("rp-sa-accent-val").textContent = "기본 색"; });
+  $("rp-sa-nav-reset").addEventListener("click", () => {
+    state.navState = buildNavState([]);
+    renderNavList();
+    setMsg("rp-sa-ui-msg", "탭 목록을 기본값으로 되돌렸어요 · 아래 임시저장 버튼을 눌러 저장하세요");
+  });
+
+  function collectSiteConfigPayload() {
+    return {
+      ticker_text: $("rp-sa-ticker").value,
+      hero_title: $("rp-sa-hero-title").value,
+      hero_desc: $("rp-sa-hero-desc").value,
+      app_banner_text: $("rp-sa-banner").value,
+      xmas_mode: $("rp-sa-xmas").checked ? "on" : "off",
+      nav_config: state.navState.map((x) => ({ key: x.key, label: (x.label || "").trim(), hidden: !!x.hidden })),
+      typography: { scale: Number($("rp-sa-typo-scale").value), font: $("rp-sa-typo-font").value },
+      ui_theme: {
+        accent: state.accentValue || "",
+        radius: Number($("rp-sa-radius").value),
+        blur_scale: Number($("rp-sa-blur").value),
+        bg_dim: Number($("rp-sa-dim").value),
+        custom_css: $("rp-sa-custom-css").value,
+      },
+    };
+  }
+  async function saveSiteConfig(msgId) {
+    try {
+      const res = await fetch("/api/admin/site-config", {
+        method: "POST", headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(collectSiteConfigPayload()),
+      });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) throw new Error(d.error || "저장에 실패했어요");
+      state.draft = state.draft || {};
+      state.draft.site_config = d.draft;
+      state.hasUnpublished = !!d.has_unpublished;
+      state.undoRemaining = d.undo_remaining || 0;
+      updateTopbar();
+      setMsg(msgId, "💾 임시저장 완료 · 방문자 화면은 아직 그대로예요. 👀 미리보기로 확인하고 🚀 유저에게 적용(배포)을 누르세요!");
+      if (state.previewOn) pushToPage();
+    } catch (e) {
+      setMsg(msgId, e.message || "저장에 실패했어요", true);
+    }
+  }
+  $("rp-sa-ui-save").addEventListener("click", () => saveSiteConfig("rp-sa-ui-msg"));
+  $("rp-sa-ui-reset").addEventListener("click", async () => {
+    if (!confirm("UI·글씨·목록·문구를 모두 기본값으로 되돌릴까요? (임시저장)")) return;
+    const def = { ticker_text: "", hero_title: "", hero_desc: "", app_banner_text: "", xmas_mode: "on", nav_config: [], typography: { scale: 1, font: "default" }, ui_theme: { accent: "", radius: 20, blur_scale: 1, bg_dim: 0, custom_css: "" } };
+    try {
+      const res = await fetch("/api/admin/site-config", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(def) });
+      const d = await res.json().catch(() => ({}));
+      if (!res.ok || !d.ok) throw new Error(d.error || "초기화 실패");
+      state.draft = state.draft || {}; state.draft.site_config = d.draft;
+      state.hasUnpublished = !!d.has_unpublished; state.undoRemaining = d.undo_remaining || 0;
+      renderAllForms(); updateTopbar();
+      setMsg("rp-sa-ui-msg", "↺ UI 전체 초기화를 임시저장했어요");
+      if (state.previewOn) pushToPage();
+    } catch (e) { setMsg("rp-sa-ui-msg", e.message || "초기화 실패", true); }
+  });
+
+  // ================= 🎬 영상 아카이브 =================
+  function mergedRvaSeries() {
+    if (typeof window.__rvaBuildMerged === "function") return window.__rvaBuildMerged(effRva());
+    return [];
+  }
+  function rvaCombo(seriesKey, groupKey) { return groupKey ? seriesKey + ":" + groupKey : seriesKey; }
+  function selectedRvaSeries() {
+    const list = mergedRvaSeries();
+    let s = list.find((x) => x.key === state.rvaSeriesKey);
+    if (!s) { s = list[0] || null; state.rvaSeriesKey = s ? s.key : ""; }
+    return s;
+  }
+  function selectedRvaGroup(s) {
+    if (!s || !s.groups) return null;
+    let g = s.groups.find((x) => x.key === state.rvaGroupKey);
+    if (!g) { g = s.groups[0] || null; state.rvaGroupKey = g ? g.key : ""; }
+    return g;
+  }
+  function currentRvaRawItems() {
+    const s = selectedRvaSeries();
+    if (!s) return [];
+    if (s.groups) { const g = selectedRvaGroup(s); return g ? (g.items || []) : []; }
+    return s.items || [];
+  }
+  function renderRvaAll() {
+    renderRvaSeriesSelect();
+    renderRvaItems();
+    renderCustomSeriesHidden();
+  }
+  function renderRvaSeriesSelect() {
+    const list = mergedRvaSeries();
+    const sel = $("rp-sa-rva-series");
+    if (!sel) return;
+    sel.innerHTML = list.map((s) => `<option value="${esc(s.key)}">${esc(s.emoji || "")} ${esc(s.title)} (${esc(s.key)})</option>`).join("");
+    const cur = selectedRvaSeries();
+    if (cur) sel.value = cur.key;
+    const gsel = $("rp-sa-rva-group");
+    if (cur && cur.groups) {
+      gsel.style.display = "";
+      gsel.innerHTML = cur.groups.map((g) => `<option value="${esc(g.key)}">${esc(g.emoji || "")} ${esc(g.name)}</option>`).join("");
+      const g = selectedRvaGroup(cur);
+      if (g) gsel.value = g.key;
+    } else {
+      gsel.style.display = "none";
+      gsel.innerHTML = "";
+    }
+  }
+  function renderRvaItems() {
+    const s = selectedRvaSeries();
+    const itemsEl = $("rp-sa-rva-items");
+    const removedEl = $("rp-sa-rva-removed");
+    const countEl = $("rp-sa-rva-count");
+    const orderEl = $("rp-sa-rva-order");
+    if (!itemsEl) return;
+    if (!s) {
+      countEl.textContent = "";
+      itemsEl.innerHTML = `<div class="rp-sa-empty">시리즈가 없어요.</div>`;
+      removedEl.innerHTML = `<div class="rp-sa-empty">없음</div>`;
+      orderEl.value = "";
+      return;
+    }
+    const g = selectedRvaGroup(s);
+    const gk = g ? g.key : "";
+    const combo = rvaCombo(s.key, gk);
+    const items = currentRvaRawItems();
+    countEl.textContent = `${items.length}개 · ${combo}`;
+    itemsEl.innerHTML = items.length ? items.map((it, i) => (
+      `<div class="rp-sa-item">` +
+        `<small>#${i + 1}</small>` +
+        `<span class="grow" title="${esc(it.t)}">${esc(it.ep ? it.ep + " · " : "")}${esc(it.t)}</span>` +
+        `<small>${esc(it.id)}</small>` +
+        `<button type="button" class="rp-sa-btn mini danger" data-rva-hide="${esc(it.id)}">숨김</button>` +
+      `</div>`
+    )).join("") : `<div class="rp-sa-empty">영상이 없어요. 위에서 추가해 보세요!</div>`;
+    itemsEl.querySelectorAll("[data-rva-hide]").forEach((btn) => {
+      btn.addEventListener("click", () => rvaDeleteVideo(s.key, gk, btn.dataset.rvaHide));
+    });
+    const removedIds = (effRva().removed_videos || {})[combo] || [];
+    removedEl.innerHTML = removedIds.length ? removedIds.map((id) => (
+      `<div class="rp-sa-item"><span class="grow">${esc(id)}</span><button type="button" class="rp-sa-btn mini" data-rva-restore="${esc(id)}">↩ 되살리기</button></div>`
+    )).join("") : `<div class="rp-sa-empty">숨긴 영상 없음</div>`;
+    removedEl.querySelectorAll("[data-rva-restore]").forEach((btn) => {
+      btn.addEventListener("click", () => rvaRestoreVideo(s.key, gk, btn.dataset.rvaRestore));
+    });
+    orderEl.placeholder = items.map((it) => it.id).join(", ");
+  }
+  function renderCustomSeriesHidden() {
+    const el = $("rp-sa-series-hidden");
+    if (!el) return;
+    const hidden = effRva().hidden_series || [];
+    el.innerHTML = hidden.length ? hidden.map((k) => (
+      `<div class="rp-sa-item"><span class="grow">${esc(k)}</span><button type="button" class="rp-sa-btn mini" data-series-unhide="${esc(k)}">↩ 숨김 해제</button></div>`
+    )).join("") : `<div class="rp-sa-empty">숨긴 시리즈 없음</div>`;
+    el.querySelectorAll("[data-series-unhide]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const d = await adminJson("/api/admin/rva/series", "POST", { key: btn.dataset.seriesUnhide, unhide: true });
+        if (d && d.ok) afterRvaResponse(d);
+      });
+    });
+  }
+  function afterRvaResponse(d) {
+    if (!d || !d.ok) { showToast((d && d.error) || "영상 아카이브 처리 실패", true); return; }
+    state.draft = state.draft || {};
+    state.draft.rva_overrides = d.rva;
+    state.hasUnpublished = true;
+    state.undoRemaining = d.undo_remaining != null ? d.undo_remaining : state.undoRemaining;
+    updateTopbar();
+    renderRvaAll();
+    if (d.message) setMsg("rp-sa-rva-msg", d.message);
+    if (state.previewOn) pushToPage();
+  }
+  async function rvaDeleteVideo(seriesKey, groupKey, videoId) {
+    if (!confirm(`영상 ${videoId} 을(를) 목록에서 숨길까요? (임시저장 → 배포해야 방문자에게 반영)`)) return;
+    const d = await adminJson("/api/admin/rva/video", "DELETE", { series_key: seriesKey, group_key: groupKey || "", video_id: videoId });
+    afterRvaResponse(d);
+  }
+  async function rvaRestoreVideo(seriesKey, groupKey, videoId) {
+    const d = await adminJson("/api/admin/rva/video", "POST", { series_key: seriesKey, group_key: groupKey || "", video_id: videoId, restore: true });
+    afterRvaResponse(d);
+  }
+  $("rp-sa-rva-series").addEventListener("change", (e) => { state.rvaSeriesKey = e.target.value; state.rvaGroupKey = ""; renderRvaSeriesSelect(); renderRvaItems(); });
+  $("rp-sa-rva-group").addEventListener("change", (e) => { state.rvaGroupKey = e.target.value; renderRvaItems(); });
+  $("rp-sa-rva-add").addEventListener("click", async () => {
+    const s = selectedRvaSeries();
+    if (!s) { setMsg("rp-sa-rva-msg", "먼저 시리즈를 선택하거나 만들어 주세요", true); return; }
+    const g = selectedRvaGroup(s);
+    const url = $("rp-sa-rva-url").value.trim();
+    if (!url) { setMsg("rp-sa-rva-msg", "YouTube 주소나 영상 ID를 입력해 주세요", true); return; }
+    setMsg("rp-sa-rva-msg", "추가 중… (제목을 비웠다면 유튜브 제목을 불러와요)");
+    const d = await adminJson("/api/admin/rva/video", "POST", {
+      series_key: s.key, group_key: g ? g.key : "", url,
+      title: $("rp-sa-rva-title").value.trim(),
+      ep: $("rp-sa-rva-ep").value.trim(),
+      meta: $("rp-sa-rva-meta").value.trim(),
+    });
+    if (d && d.ok) {
+      $("rp-sa-rva-url").value = ""; $("rp-sa-rva-title").value = ""; $("rp-sa-rva-ep").value = ""; $("rp-sa-rva-meta").value = "";
+    }
+    afterRvaResponse(d);
+  });
+  $("rp-sa-rva-order-save").addEventListener("click", async () => {
+    const s = selectedRvaSeries();
+    if (!s) return;
+    const g = selectedRvaGroup(s);
+    const d = await adminJson("/api/admin/rva/order", "POST", { series_key: s.key, group_key: g ? g.key : "", order: $("rp-sa-rva-order").value });
+    afterRvaResponse(d);
+  });
+  $("rp-sa-rva-order-reset").addEventListener("click", async () => {
+    const s = selectedRvaSeries();
+    if (!s) return;
+    const g = selectedRvaGroup(s);
+    const d = await adminJson("/api/admin/rva/order", "POST", { series_key: s.key, group_key: g ? g.key : "", order: "" });
+    afterRvaResponse(d);
+  });
+  $("rp-sa-rva-order-fill").addEventListener("click", () => {
+    $("rp-sa-rva-order").value = currentRvaRawItems().map((it) => it.id).join(", ");
+  });
+  $("rp-sa-series-save").addEventListener("click", async () => {
+    const key = $("rp-sa-series-key").value.trim();
+    if (!key) { setMsg("rp-sa-rva-msg", "시리즈 key를 입력해 주세요 (예: myseries)", true); return; }
+    const d = await adminJson("/api/admin/rva/series", "POST", {
+      key,
+      emoji: $("rp-sa-series-emoji").value.trim(),
+      title: $("rp-sa-series-title").value.trim(),
+      sub: $("rp-sa-series-sub").value.trim(),
+      desc: $("rp-sa-series-desc").value.trim(),
+      accent: $("rp-sa-series-accent").value,
+    });
+    if (d && d.ok) {
+      state.rvaSeriesKey = key;
+      $("rp-sa-series-key").value = ""; $("rp-sa-series-title").value = ""; $("rp-sa-series-emoji").value = ""; $("rp-sa-series-sub").value = ""; $("rp-sa-series-desc").value = "";
+    }
+    afterRvaResponse(d);
+  });
+  $("rp-sa-series-del").addEventListener("click", async () => {
+    const s = selectedRvaSeries();
+    if (!s) return;
+    if (!confirm(`'${s.title}' (${s.key}) 시리즈를 삭제(커스텀) 또는 숨김(기본) 처리할까요? (임시저장)`)) return;
+    const d = await adminJson("/api/admin/rva/series/" + encodeURIComponent(s.key), "DELETE");
+    if (d && d.ok) { state.rvaSeriesKey = ""; state.rvaGroupKey = ""; }
+    afterRvaResponse(d);
+  });
+
+  // ================= 📅 공식 일정 =================
+  function renderEvents() {
+    const el = $("rp-sa-ev-list");
+    const cnt = $("rp-sa-ev-count");
+    if (!el) return;
+    const evs = state.events || [];
+    if (cnt) cnt.textContent = `${evs.length}개`;
+    el.innerHTML = evs.length ? evs.map((e) => (
+      `<div class="rp-sa-item" data-ev-row="${e.id}">` +
+        `<small>${esc(e.date_key)}${e.time ? " " + esc(e.time) : ""}</small>` +
+        `<span class="grow" title="${esc(e.title)}">${esc(e.tag || "📌")} ${esc(e.title)}${e.hidden_default ? " · 🚫기본숨김" : ""}${e.link ? " · 🔗" : ""}</span>` +
+        `<button type="button" class="rp-sa-btn mini" data-ev-edit="${e.id}">수정</button>` +
+        `<button type="button" class="rp-sa-btn mini danger" data-ev-del="${e.id}">삭제</button>` +
+      `</div>`
+    )).join("") : `<div class="rp-sa-empty">등록된 커스텀 일정이 없어요.</div>`;
+    el.querySelectorAll("[data-ev-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        if (!confirm("이 일정을 삭제할까요?")) return;
+        const d = await adminJson("/api/admin/events/" + btn.dataset.evDel, "DELETE");
+        if (d && d.ok) { state.events = d.events || []; renderEvents(); pushToPage(); setMsg("rp-sa-ev-msg", d.message); }
+        else setMsg("rp-sa-ev-msg", (d && d.error) || "삭제 실패", true);
+      });
+    });
+    el.querySelectorAll("[data-ev-edit]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const ev = (state.events || []).find((x) => String(x.id) === String(btn.dataset.evEdit));
+        if (!ev) return;
+        const title = prompt("일정 제목을 수정하세요", ev.title);
+        if (title === null) return;
+        const time = prompt("시간을 수정하세요 (예: 20:00 · 비우면 삭제)", ev.time || "");
+        if (time === null) return;
+        const d = await adminJson("/api/admin/events/" + ev.id, "PUT", { title, time });
+        if (d && d.ok) { state.events = d.events || []; renderEvents(); pushToPage(); setMsg("rp-sa-ev-msg", d.message); }
+        else setMsg("rp-sa-ev-msg", (d && d.error) || "수정 실패", true);
+      });
+    });
+  }
+  $("rp-sa-ev-add").addEventListener("click", async () => {
+    const payload = {
+      date_key: $("rp-sa-ev-date").value,
+      title: $("rp-sa-ev-title").value.trim(),
+      time: $("rp-sa-ev-time").value.trim(),
+      tag: $("rp-sa-ev-tag").value.trim(),
+      link: $("rp-sa-ev-link").value.trim(),
+      hidden_default: $("rp-sa-ev-hide").checked,
+    };
+    if (!payload.date_key || !payload.title) { setMsg("rp-sa-ev-msg", "날짜와 제목을 입력해 주세요", true); return; }
+    const d = await adminJson("/api/admin/events", "POST", payload);
+    if (d && d.ok) {
+      state.events = d.events || [];
+      $("rp-sa-ev-title").value = ""; $("rp-sa-ev-time").value = ""; $("rp-sa-ev-tag").value = ""; $("rp-sa-ev-link").value = ""; $("rp-sa-ev-hide").checked = false;
+      renderEvents(); pushToPage(); setMsg("rp-sa-ev-msg", d.message || "일정이 추가됐어요");
+    } else setMsg("rp-sa-ev-msg", (d && d.error) || "추가 실패", true);
+  });
+
+  // ================= 🔇 소통방 제어 =================
+  function renderBans() {
+    const el = $("rp-sa-ban-list");
+    if (!el) return;
+    const bans = state.bans || [];
+    el.innerHTML = bans.length ? bans.map((b) => (
+      `<div class="rp-sa-item">` +
+        `<small>${b.scope === "ip" ? "🌐 IP" : "👤 유저"}</small>` +
+        `<span class="grow" title="${esc(b.user_key)}">${esc(b.user_key)} · ${esc(b.reason || "사유 없음")} · ${b.permanent ? "영구" : "~" + new Date(b.banned_until).toLocaleString("ko-KR")}</span>` +
+        `<button type="button" class="rp-sa-btn mini" data-ban-del="${esc(b.user_key)}">해제</button>` +
+      `</div>`
+    )).join("") : `<div class="rp-sa-empty">현재 차단 중인 유저가 없어요.</div>`;
+    el.querySelectorAll("[data-ban-del]").forEach((btn) => {
+      btn.addEventListener("click", async () => {
+        const d = await adminJson("/api/admin/chat/bans", "DELETE", { user_key: btn.dataset.banDel });
+        if (d && d.ok) { state.bans = d.bans || []; renderBans(); setMsg("rp-sa-chat-msg", d.message); }
+        else setMsg("rp-sa-chat-msg", (d && d.error) || "해제 실패", true);
+      });
+    });
+  }
+  $("rp-sa-chat-save").addEventListener("click", async () => {
+    const payload = { pinned: $("rp-sa-chat-pinned").value, frozen: $("rp-sa-chat-frozen").checked, slow_sec: Number($("rp-sa-chat-slow").value) };
+    const d = await adminJson("/api/admin/chat/settings", "POST", payload);
+    if (d && d.ok) { state.chat = d.chat; pushToPage(); setMsg("rp-sa-chat-msg", "🔇 소통방 설정이 저장됐어요 (즉시 반영)"); }
+    else setMsg("rp-sa-chat-msg", (d && d.error) || "저장 실패", true);
+  });
+  $("rp-sa-chat-clear").addEventListener("click", async () => {
+    if (!confirm("소통방 글을 전부 비울까요? 되돌릴 수 없어요!")) return;
+    const txt = prompt("정말 비우려면 '비우기'라고 입력해 주세요");
+    if (txt !== "비우기") return;
+    const d = await adminJson("/api/admin/chat/clear", "POST", { confirm: true });
+    if (d && d.ok) { setMsg("rp-sa-chat-msg", d.message || "비웠어요"); if (window.__rpLoadLiveConfig) window.__rpLoadLiveConfig(); }
+    else setMsg("rp-sa-chat-msg", (d && d.error) || "비우기 실패", true);
+  });
+  $("rp-sa-ban-add").addEventListener("click", async () => {
+    const d = await adminJson("/api/admin/chat/bans", "POST", {
+      user_key: $("rp-sa-ban-key").value.trim(),
+      ip_key: $("rp-sa-ban-ip").value.trim(),
+      reason: $("rp-sa-ban-reason").value.trim(),
+      duration_sec: Number($("rp-sa-ban-dur").value),
+    });
+    if (d && d.ok) {
+      state.bans = d.bans || [];
+      $("rp-sa-ban-key").value = ""; $("rp-sa-ban-ip").value = ""; $("rp-sa-ban-reason").value = "";
+      renderBans(); setMsg("rp-sa-chat-msg", d.message || "차단했어요");
+    } else setMsg("rp-sa-chat-msg", (d && d.error) || "차단 실패", true);
+  });
+
+  // ================= 🛡️ 금칙어 필터 =================
+  $("rp-sa-word-save").addEventListener("click", async () => {
+    const payload = { extra_blocked: $("rp-sa-word-blocked").value, extra_allowed: $("rp-sa-word-allowed").value };
+    const d = await adminJson("/api/admin/word-filter", "POST", payload);
+    if (d && d.ok) {
+      state.draft = state.draft || {}; state.draft.word_filter = d.draft;
+      state.hasUnpublished = !!d.has_unpublished; state.undoRemaining = d.undo_remaining || 0;
+      updateTopbar();
+      $("rp-sa-word-count").textContent = `차단 ${(d.word_filter.extra_blocked || []).length}개 · 예외 ${(d.word_filter.extra_allowed || []).length}개`;
+      setMsg("rp-sa-word-msg", "🛡️ 금칙어가 임시저장됐어요 · 🚀 배포해야 실제 차단에 적용돼요");
+      if (state.previewOn) pushToPage();
+    } else setMsg("rp-sa-word-msg", (d && d.error) || "저장 실패", true);
+  });
+
+  // ================= 🎵 MV · BGM =================
+  function renderExtraMvs() {
+    const el = $("rp-sa-mv-list");
+    if (!el) return;
+    el.innerHTML = state.extraMvs.length ? state.extraMvs.map((m, i) => (
+      `<div class="rp-sa-item"><span class="grow">${esc(m.title)} <small>(${esc(m.id)})</small></span><button type="button" class="rp-sa-btn mini danger" data-mv-del="${i}">빼기</button></div>`
+    )).join("") : `<div class="rp-sa-empty">추가된 MV가 없어요.</div>`;
+    el.querySelectorAll("[data-mv-del]").forEach((btn) => btn.addEventListener("click", () => { state.extraMvs.splice(Number(btn.dataset.mvDel), 1); renderExtraMvs(); }));
+  }
+  $("rp-sa-mv-add").addEventListener("click", () => {
+    const raw = $("rp-sa-mv-url").value.trim();
+    const m = raw.match(/(?:v=|youtu\.be\/|embed\/|shorts\/|live\/)([A-Za-z0-9_-]{11})/) || raw.match(/^([A-Za-z0-9_-]{11})$/);
+    if (!m) { setMsg("rp-sa-media-msg", "YouTube 주소나 11자리 영상 ID를 확인해 주세요", true); return; }
+    const title = $("rp-sa-mv-title").value.trim() || ("MV " + m[1].slice(0, 6));
+    if (state.extraMvs.some((x) => x.id === m[1])) { setMsg("rp-sa-media-msg", "이미 목록에 있는 영상이에요", true); return; }
+    state.extraMvs.push({ id: m[1], title });
+    $("rp-sa-mv-url").value = ""; $("rp-sa-mv-title").value = "";
+    renderExtraMvs();
+  });
+  $("rp-sa-media-save").addEventListener("click", async () => {
+    const payload = { extra_mvs: state.extraMvs, bgm_title: $("rp-sa-bgm-title").value, bgm_default_on: $("rp-sa-bgm-on").checked };
+    const d = await adminJson("/api/admin/media-config", "POST", payload);
+    if (d && d.ok) {
+      state.draft = state.draft || {}; state.draft.media_config = d.draft;
+      state.hasUnpublished = !!d.has_unpublished; state.undoRemaining = d.undo_remaining || 0;
+      updateTopbar();
+      setMsg("rp-sa-media-msg", "🎵 미디어 설정이 임시저장됐어요 · 🚀 배포해야 방문자에게 적용돼요");
+      if (state.previewOn) pushToPage();
+    } else setMsg("rp-sa-media-msg", (d && d.error) || "저장 실패", true);
+  });
+
+  // ================= 🕹️ 아케이드 점수 =================
+  const ARCADE_NAMES = { bamboo: "🎋 흔들 대나무", cart: "🛒 폭주 쇼핑카트", ramen: "🍜 물선 딱! 컵라면", cheese: "🧀 치즈스틱 늘이기", bus: "🚌 막차 슬라이딩", toilet: "🧻 두루마리 풀기", egg: "🍳 노른자 뒤집기", burger: "🍔 버거 타워", exit: "🏃 출구까지!" };
+  async function loadArcade() {
+    const el = $("rp-sa-arcade-list");
+    if (!el) return;
+    el.innerHTML = `<div class="rp-sa-empty">불러오는 중…</div>`;
+    try {
+      const res = await fetch("/api/arcade/scores", { cache: "no-store" });
+      const d = await res.json();
+      const games = d.games || {};
+      el.innerHTML = Object.keys(ARCADE_NAMES).map((gid) => {
+        const rows = games[gid] || [];
+        return `<div class="rp-sa-card" style="margin-bottom:8px;">` +
+          `<h4>${esc(ARCADE_NAMES[gid])} <span class="rp-sa-dim">${rows.length}개 기록</span> <button type="button" class="rp-sa-btn mini danger" data-arc-clear="${gid}">이 게임 기록 초기화</button></h4>` +
+          (rows.length ? rows.map((r) => `<div class="rp-sa-item"><small>${esc(r.metric_display)}</small><span class="grow">${esc(r.nickname)} <small>${esc(r.detail || "")}</small></span><button type="button" class="rp-sa-btn mini danger" data-arc-del="${r.id}" data-arc-game="${gid}">삭제</button></div>`).join("") : `<div class="rp-sa-empty">기록 없음</div>`) +
+        `</div>`;
+      }).join("");
+      el.querySelectorAll("[data-arc-del]").forEach((btn) => btn.addEventListener("click", async () => {
+        const res2 = await fetch("/api/arcade/scores/" + btn.dataset.arcDel, { method: "DELETE", credentials: "same-origin" });
+        const d2 = await res2.json().catch(() => ({}));
+        if (d2 && d2.ok) loadArcade(); else showToast(d2.error || "삭제 실패", true);
+      }));
+      el.querySelectorAll("[data-arc-clear]").forEach((btn) => btn.addEventListener("click", async () => {
+        if (!confirm("이 게임의 기록을 모두 초기화할까요?")) return;
+        const res2 = await fetch("/api/arcade/scores/clear", { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ game_id: btn.dataset.arcClear }) });
+        const d2 = await res2.json().catch(() => ({}));
+        if (d2 && d2.ok) loadArcade(); else showToast(d2.error || "초기화 실패", true);
+      }));
+    } catch (e) { el.innerHTML = `<div class="rp-sa-empty">불러오지 못했어요</div>`; }
+  }
+  $("rp-sa-arcade-refresh").addEventListener("click", loadArcade);
+
+  // ================= ⚡ 바로가기 · 기존 기능 =================
+  overlay.querySelectorAll("[data-sa-go]").forEach((btn) => {
+    btn.addEventListener("click", async () => {
+      const go = btn.dataset.saGo;
+      if (go === "password") {
+        const m = $("admin-pw-modal");
+        if (m) { m.classList.add("open"); const c = m.querySelector("#admin-pw-cur"), n = m.querySelector("#admin-pw-new"), k = m.querySelector("#admin-pw-chk"), g = m.querySelector("#admin-pw-msg"); if (c) c.value = ""; if (n) n.value = ""; if (k) k.value = ""; if (g) g.textContent = ""; }
+        return;
+      }
+      closeDashboard();
+      if (go === "notice") { document.querySelector('.tab[data-tab="news"]')?.click(); setTimeout(() => { $("notice-input")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("notice-input")?.focus(); }, 120); }
+      if (go === "reports") { document.querySelector('.tab[data-tab="news"]')?.click(); setTimeout(() => $("admin-reports")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
+      if (go === "bugs") { document.querySelector('.tab[data-tab="bugs"]')?.click(); setTimeout(() => $("admin-bugs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
+      if (go === "gallery") { document.querySelector('.tab[data-tab="gallery"]')?.click(); setTimeout(() => $("panel-gallery")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
+      if (go === "maint") { setTimeout(() => { $("admin-maint-ctrl")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("mt-toggle-btn")?.click(); }, 120); }
+      if (go === "visits") { setTimeout(() => { $("rp-visits-admin")?.scrollIntoView({ behavior: "smooth", block: "start" }); $("rp-vis-refresh")?.click(); }, 120); }
+    });
+  });
+  $("rp-sa-maint-toggle").addEventListener("click", () => { closeDashboard(); setTimeout(() => { $("admin-maint-ctrl")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("mt-toggle-btn")?.click(); }, 120); });
+  $("rp-sa-pw-open").addEventListener("click", () => { closeDashboard(); setTimeout(() => { const m = $("admin-pw-modal"); if (m) m.classList.add("open"); }, 120); });
+
+  // ================= 🚀 배포 · ↩ 되돌리기 · 미리보기 · 임시저장 취소 =================
+  $("rp-sa-preview").addEventListener("click", async () => {
+    state.previewOn = !state.previewOn;
+    updateTopbar();
+    if (state.previewOn) {
+      if (!state.live) await loadAdminConfig();
+      pushToPage();
+      showToast("👀 내 화면에만 미리보기 ON · 방문자는 아직 그대로예요");
+    } else {
+      if (window.__rpLoadLiveConfig) await window.__rpLoadLiveConfig();
+      else pushToPage();
+      showToast("👀 미리보기 OFF · 라이브 화면으로 돌아왔어요");
+    }
+  });
+  $("rp-sa-publish").addEventListener("click", async () => {
+    if (!state.hasUnpublished) { showToast("배포할 임시저장 변경이 없어요"); return; }
+    if (!confirm("지금 임시저장된 변경을 모든 방문자에게 적용(배포)할까요?")) return;
+    const d = await adminJson("/api/admin/publish", "POST", {});
+    if (!d || !d.ok) { showToast((d && d.error) || "배포 실패", true); return; }
+    state.previewOn = false;
+    if (window.__rpLoadLiveConfig) await window.__rpLoadLiveConfig();
+    await loadAdminConfig();
+    showToast(d.message || "모든 유저에게 적용됐어요!");
+  });
+  $("rp-sa-undo").addEventListener("click", async () => {
+    const d = await adminJson("/api/admin/undo", "POST", {});
+    if (!d || !d.ok) { showToast((d && d.error) || "되돌리기 실패", true); return; }
+    if (window.__rpLoadLiveConfig) await window.__rpLoadLiveConfig();
+    await loadAdminConfig();
+    showToast(d.message || "한 단계 전으로 되돌렸어요");
+  });
+  $("rp-sa-discard").addEventListener("click", async () => {
+    if (!state.hasUnpublished) { showToast("취소할 임시저장이 없어요"); return; }
+    if (!confirm("임시저장한 변경을 모두 버릴까요? (라이브는 그대로)")) return;
+    const d = await adminJson("/api/admin/discard", "POST", {});
+    if (!d || !d.ok) { showToast((d && d.error) || "취소 실패", true); return; }
+    state.previewOn = false;
+    if (window.__rpLoadLiveConfig) await window.__rpLoadLiveConfig();
+    await loadAdminConfig();
+    showToast(d.message || "임시저장을 취소했어요");
+  });
+
+  async function adminJson(url, method, body) {
+    try {
+      const opt = { method: method || "GET", credentials: "same-origin", headers: {} };
+      if (body !== undefined && method !== "GET") { opt.headers["Content-Type"] = "application/json"; opt.body = JSON.stringify(body); }
+      const res = await fetch(url, opt);
+      const d = await res.json().catch(() => ({}));
+      if (res.status === 403) { showToast("관리자 권한이 필요해요", true); }
+      return d;
+    } catch (e) {
+      return { ok: false, error: "서버와 연결하지 못했어요" };
+    }
+  }
+})();
+</script>
+
 </body>
 </html>

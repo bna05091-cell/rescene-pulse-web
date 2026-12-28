@@ -11,6 +11,8 @@ import sqlite3
 import threading
 import time
 import unicodedata
+import urllib.parse
+import urllib.request
 from datetime import datetime, timedelta, timezone
 from html import escape as html_escape
 from flask import Flask, Response, g, jsonify, redirect, request, send_from_directory, session
@@ -123,6 +125,456 @@ def _set_setting(conn, key, value):
         """,
         (key, str(value)),
     )
+
+
+# ===== 👑 슈퍼 관리자 설정: 라이브(유저 공개) / 임시저장(draft) / 스냅샷(undo) =====
+CONFIG_KEYS = ("site_config", "word_filter", "media_config", "rva_overrides")
+NAV_TAB_KEYS = ("calendar", "news", "tracks", "media", "videos", "gallery", "members", "youtube", "bugs")
+ADMIN_HISTORY_LIMIT = 20
+FAR_FUTURE_MS = 4102444800000  # 2100-01-01 (영구 차단 표식)
+YT_ID_RE = re.compile(r"^[A-Za-z0-9_-]{11}$")
+KEY_RE = re.compile(r"^[A-Za-z0-9_-]{1,24}$")
+
+
+def _clean_plain(raw, maxlen=200):
+    """관리자 입력 정리: 제어문자 제거, 꺾쇠 제거(XSS 방지), 공백 정리, 길이 제한."""
+    s = str(raw if raw is not None else "")
+    s = "".join(ch for ch in s if ch >= " " or ch == "\t")
+    s = s.replace("<", "").replace(">", "")
+    s = re.sub(r"[ \t]+", " ", s).strip()
+    return s[:maxlen]
+
+
+def _clean_multiline(raw, maxlen=300):
+    s = str(raw if raw is not None else "")
+    s = "".join(ch for ch in s if ch >= " " or ch in "\n\t")
+    s = s.replace("<", "").replace(">", "")
+    s = re.sub(r"\n{3,}", "\n\n", s).strip()
+    return s[:maxlen]
+
+
+def _clean_url(raw, maxlen=300):
+    s = str(raw or "").strip()
+    if not s or not re.match(r"^https?://", s, re.I):
+        return ""
+    s = s.replace("<", "").replace(">", "").replace('"', "").replace("'", "").replace(" ", "")
+    return s[:maxlen]
+
+
+def _norm_color(raw):
+    s = str(raw or "").strip()
+    if re.fullmatch(r"#[0-9a-fA-F]{3}", s):
+        s = "#" + "".join(c * 2 for c in s[1:])
+    if re.fullmatch(r"#[0-9a-fA-F]{6}", s):
+        return s.lower()
+    return ""
+
+
+def _clamp_float(raw, lo, hi, default, ndigits=2):
+    try:
+        v = float(raw)
+    except (TypeError, ValueError):
+        return default
+    if not math.isfinite(v):
+        return default
+    return round(min(hi, max(lo, v)), ndigits)
+
+
+def _clamp_int(raw, lo, hi, default):
+    try:
+        v = int(round(float(raw)))
+    except (TypeError, ValueError):
+        return default
+    return int(min(hi, max(lo, v)))
+
+
+def _load_json(raw, default):
+    if raw is None or raw == "":
+        return default
+    try:
+        return json.loads(raw)
+    except Exception:
+        return default
+
+
+def _dump_json(obj):
+    return json.dumps(obj, ensure_ascii=False, separators=(",", ":"))
+
+
+def _site_config_defaults():
+    return {
+        "ticker_text": "", "hero_title": "", "hero_desc": "", "xmas_mode": "on", "app_banner_text": "",
+        "nav_config": [],
+        "typography": {"scale": 1.0, "font": "default"},
+        "ui_theme": {"accent": "", "radius": 20, "blur_scale": 1.0, "bg_dim": 0, "custom_css": ""},
+    }
+
+
+def _sanitize_nav_config(raw):
+    out, seen = [], set()
+    if isinstance(raw, list):
+        for it in raw[:16]:
+            if not isinstance(it, dict):
+                continue
+            k = str(it.get("key") or "").strip()
+            if k not in NAV_TAB_KEYS or k in seen:
+                continue
+            seen.add(k)
+            out.append({"key": k, "label": _clean_plain(it.get("label"), 24), "hidden": bool(it.get("hidden"))})
+    return out
+
+
+def _merge_site_config(raw):
+    d = _site_config_defaults()
+    if not isinstance(raw, dict):
+        return d
+    field_limits = {"ticker_text": 160, "hero_title": 60, "app_banner_text": 160}
+    for k, lim in field_limits.items():
+        if k in raw:
+            d[k] = _clean_plain(raw.get(k), lim)
+    if "hero_desc" in raw:
+        d["hero_desc"] = _clean_multiline(raw.get("hero_desc"), 300)
+    d["xmas_mode"] = "off" if str(raw.get("xmas_mode", "on")).strip().lower() in ("off", "0", "false", "no") else "on"
+    if "nav_config" in raw:
+        d["nav_config"] = _sanitize_nav_config(raw.get("nav_config"))
+    typo = raw.get("typography") if isinstance(raw.get("typography"), dict) else {}
+    if typo:
+        d["typography"]["scale"] = _clamp_float(typo.get("scale", 1.0), 0.85, 1.20, 1.0)
+        f = str(typo.get("font") or "default").strip().lower()
+        d["typography"]["font"] = f if f in ("default", "system", "round", "serif") else "default"
+    uit = raw.get("ui_theme") if isinstance(raw.get("ui_theme"), dict) else {}
+    if uit:
+        if "accent" in uit:
+            d["ui_theme"]["accent"] = _norm_color(uit.get("accent"))
+        d["ui_theme"]["radius"] = _clamp_int(uit.get("radius", 20), 12, 32, 20)
+        d["ui_theme"]["blur_scale"] = _clamp_float(uit.get("blur_scale", 1.0), 0.0, 2.0, 1.0)
+        d["ui_theme"]["bg_dim"] = _clamp_int(uit.get("bg_dim", 0), 0, 60, 0)
+        if "custom_css" in uit:
+            css = str(uit.get("custom_css") or "")
+            css = re.sub(r"(?i)</\s*style", "", css)[:20000]
+            d["ui_theme"]["custom_css"] = css
+    return d
+
+
+def _apply_site_config_update(base, body):
+    upd = dict(body) if isinstance(body, dict) else {}
+    for nested in ("typography", "ui_theme"):
+        if isinstance(body.get(nested), dict):
+            upd[nested] = {**base.get(nested, {}), **body[nested]}
+    merged = dict(base)
+    merged.update(upd)
+    return _merge_site_config(merged)
+
+
+def _word_filter_defaults():
+    return {"extra_blocked": [], "extra_allowed": []}
+
+
+def _sanitize_word_filter(raw, base=None):
+    base = base or _word_filter_defaults()
+    out = {
+        "extra_blocked": list(base.get("extra_blocked") or []),
+        "extra_allowed": list(base.get("extra_allowed") or []),
+    }
+    if not isinstance(raw, dict):
+        return out
+    for key in ("extra_blocked", "extra_allowed"):
+        if key not in raw:
+            continue
+        val = raw.get(key)
+        if isinstance(val, str):
+            items = re.split(r"[\n,]+", val)
+        elif isinstance(val, list):
+            items = val
+        else:
+            items = []
+        seen = []
+        for it in items:
+            if not isinstance(it, (str, int, float)):
+                continue
+            w = _clean_plain(it, 24)
+            if key == "extra_blocked":
+                w = w.lower()
+            if w and w not in seen:
+                seen.append(w)
+            if len(seen) >= 300:
+                break
+        out[key] = seen
+    return out
+
+
+def _media_config_defaults():
+    return {"extra_mvs": [], "bgm_default_on": False, "bgm_title": ""}
+
+
+def _sanitize_media_config(raw, base=None):
+    base = base or _media_config_defaults()
+    out = {
+        "extra_mvs": list(base.get("extra_mvs") or []),
+        "bgm_default_on": bool(base.get("bgm_default_on")),
+        "bgm_title": base.get("bgm_title") or "",
+    }
+    if not isinstance(raw, dict):
+        return out
+    if "extra_mvs" in raw and isinstance(raw.get("extra_mvs"), list):
+        mv, seen = [], set()
+        for it in raw["extra_mvs"][:30]:
+            if not isinstance(it, dict):
+                continue
+            vid = _extract_youtube_id(it.get("id") or it.get("url") or "")
+            if not vid or vid in seen:
+                continue
+            seen.add(vid)
+            mv.append({"id": vid, "title": _clean_plain(it.get("title"), 80) or ("MV " + vid[:6])})
+        out["extra_mvs"] = mv
+    if "bgm_default_on" in raw:
+        out["bgm_default_on"] = bool(raw.get("bgm_default_on"))
+    if "bgm_title" in raw:
+        out["bgm_title"] = _clean_plain(raw.get("bgm_title"), 60)
+    return out
+
+
+def _rva_default():
+    return {"custom_series": [], "added_videos": {}, "removed_videos": {}, "order": {}, "hidden_series": []}
+
+
+def _rva_from_raw(raw):
+    obj = _load_json(raw, {})
+    out = _rva_default()
+    if isinstance(obj, dict):
+        if isinstance(obj.get("custom_series"), list):
+            out["custom_series"] = [s for s in obj["custom_series"] if isinstance(s, dict) and s.get("key")]
+        for k in ("added_videos", "removed_videos", "order"):
+            if isinstance(obj.get(k), dict):
+                out[k] = obj[k]
+        if isinstance(obj.get("hidden_series"), list):
+            out["hidden_series"] = [str(x) for x in obj["hidden_series"]]
+    return out
+
+
+def _extract_youtube_id(raw):
+    s = str(raw or "").strip()
+    if YT_ID_RE.match(s):
+        return s
+    m = re.search(r"(?:v=|youtu\.be/|/embed/|/shorts/|/live/|/watch/)([A-Za-z0-9_-]{11})", s)
+    if m:
+        return m.group(1)
+    m = re.search(r"[?&]v=([A-Za-z0-9_-]{11})", s)
+    return m.group(1) if m else None
+
+
+def _youtube_oembed_title(video_id):
+    try:
+        target = urllib.parse.quote("https://www.youtube.com/watch?v=" + video_id, safe="")
+        url = "https://www.youtube.com/oembed?url=" + target + "&format=json"
+        req = urllib.request.Request(url, headers={"User-Agent": "RESCENE-PULSE/1.0"})
+        with urllib.request.urlopen(req, timeout=4) as resp:
+            if getattr(resp, "status", 200) == 200:
+                data = json.loads(resp.read().decode("utf-8", "ignore"))
+                return _clean_plain(data.get("title") or "", 100)
+    except Exception:
+        pass
+    return ""
+
+
+def _read_live_raw(conn, key):
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", (key,)).fetchone()
+    return row["value"] if row and row["value"] is not None else ""
+
+
+def _read_draft_raw(conn, key):
+    row = conn.execute("SELECT value FROM settings WHERE key = ?", ("draft_" + key,)).fetchone()
+    return row["value"] if row and row["value"] is not None else ""
+
+
+def _effective_site_config(conn, draft=False):
+    raw = _read_draft_raw(conn, "site_config") if draft else ""
+    if not raw:
+        raw = _read_live_raw(conn, "site_config")
+    return _merge_site_config(_load_json(raw, {}))
+
+
+def _effective_word_filter(conn, draft=False):
+    raw = _read_draft_raw(conn, "word_filter") if draft else ""
+    if not raw:
+        raw = _read_live_raw(conn, "word_filter")
+    return _sanitize_word_filter(_load_json(raw, {}))
+
+
+def _effective_media_config(conn, draft=False):
+    raw = _read_draft_raw(conn, "media_config") if draft else ""
+    if not raw:
+        raw = _read_live_raw(conn, "media_config")
+    return _sanitize_media_config(_load_json(raw, {}))
+
+
+def _effective_rva(conn, draft=False):
+    raw = _read_draft_raw(conn, "rva_overrides") if draft else ""
+    if not raw:
+        raw = _read_live_raw(conn, "rva_overrides")
+    return _rva_from_raw(raw)
+
+
+def _get_chat_settings(conn):
+    return {
+        "pinned": _clean_plain(_read_live_raw(conn, "chat_pinned"), 200),
+        "frozen": _read_live_raw(conn, "chat_frozen") == "1",
+        "slow_sec": _clamp_int(_read_live_raw(conn, "chat_slow_sec") or 0, 0, 300, 0),
+    }
+
+
+def _get_custom_events(conn):
+    rows = conn.execute(
+        "SELECT id, date_key, title, time, tag, link, hidden_default, created_at FROM custom_events ORDER BY date_key ASC, id ASC"
+    ).fetchall()
+    return [
+        {
+            "id": r["id"], "date_key": r["date_key"], "title": r["title"], "time": r["time"],
+            "tag": r["tag"], "link": r["link"], "hidden_default": bool(r["hidden_default"]),
+            "created_at": r["created_at"],
+        }
+        for r in rows
+    ]
+
+
+def _get_chat_bans(conn):
+    now_ms = int(time.time() * 1000)
+    rows = conn.execute(
+        "SELECT user_id, banned_until, reason, created_at FROM chat_bans WHERE banned_until > ? ORDER BY banned_until DESC LIMIT 200",
+        (now_ms,),
+    ).fetchall()
+    out = []
+    for r in rows:
+        uk = r["user_id"] or ""
+        out.append({
+            "user_key": uk,
+            "scope": "ip" if uk.startswith("ip:") else "user",
+            "reason": r["reason"] or "",
+            "banned_until": int(r["banned_until"] or 0),
+            "created_at": int(r["created_at"] or 0),
+            "permanent": int(r["banned_until"] or 0) >= FAR_FUTURE_MS - 1000,
+        })
+    return out
+
+
+def _chat_ip_ban_key():
+    raw = "chat-ip-ban|" + (_client_key() or "")
+    return "ip:" + hashlib.sha256(raw.encode("utf-8", "ignore")).hexdigest()[:24]
+
+
+def _public_config(conn):
+    sc = _merge_site_config(_load_json(_read_live_raw(conn, "site_config"), {}))
+    wf = _sanitize_word_filter(_load_json(_read_live_raw(conn, "word_filter"), {}))
+    mc = _sanitize_media_config(_load_json(_read_live_raw(conn, "media_config"), {}))
+    rva = _rva_from_raw(_read_live_raw(conn, "rva_overrides"))
+    return {
+        "site_config": sc,
+        "word_filter": wf,
+        "media_config": mc,
+        "rva": rva,
+        "chat": _get_chat_settings(conn),
+        "custom_events": _get_custom_events(conn),
+    }
+
+
+def _undo_remaining(conn):
+    return int(conn.execute("SELECT COUNT(*) AS c FROM admin_config_history").fetchone()["c"])
+
+
+def _read_config_bundle(conn):
+    live, draft = {}, {}
+    for k in CONFIG_KEYS:
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", (k,)).fetchone()
+        live[k] = row["value"] if row and row["value"] is not None else None
+        row = conn.execute("SELECT value FROM settings WHERE key = ?", ("draft_" + k,)).fetchone()
+        draft[k] = row["value"] if row and row["value"] is not None else None
+    return {"live": live, "draft": draft}
+
+
+def _push_config_history(conn, scope):
+    """변경 직전의 라이브+임시저장 상태를 스냅샷으로 보관 (최근 20개)."""
+    snap = _read_config_bundle(conn)
+    conn.execute(
+        "INSERT INTO admin_config_history (scope, snapshot, created_at) VALUES (?, ?, ?)",
+        (str(scope or "config"), _dump_json(snap), time.time()),
+    )
+    conn.execute(
+        "DELETE FROM admin_config_history WHERE id NOT IN ("
+        "SELECT id FROM admin_config_history ORDER BY id DESC LIMIT ?)",
+        (ADMIN_HISTORY_LIMIT,),
+    )
+
+
+def _write_draft_setting(conn, key, obj):
+    _push_config_history(conn, key)
+    _set_setting(conn, "draft_" + key, _dump_json(obj))
+
+
+def _admin_config_payload(conn):
+    pub = _public_config(conn)
+    draft = {}
+    for k in CONFIG_KEYS:
+        raw = _read_draft_raw(conn, k)
+        if not raw:
+            draft[k] = None
+        elif k == "site_config":
+            draft[k] = _merge_site_config(_load_json(raw, {}))
+        elif k == "word_filter":
+            draft[k] = _sanitize_word_filter(_load_json(raw, {}))
+        elif k == "media_config":
+            draft[k] = _sanitize_media_config(_load_json(raw, {}))
+        else:
+            draft[k] = _rva_from_raw(raw)
+    row = conn.execute("SELECT scope, created_at FROM admin_config_history ORDER BY id DESC LIMIT 1").fetchone()
+    return {
+        "live": {
+            "site_config": pub["site_config"],
+            "word_filter": pub["word_filter"],
+            "media_config": pub["media_config"],
+            "rva_overrides": pub["rva"],
+        },
+        "draft": draft,
+        "has_unpublished": any(draft[k] is not None for k in CONFIG_KEYS),
+        "undo_remaining": _undo_remaining(conn),
+        "undo_latest_scope": row["scope"] if row else None,
+        "undo_latest_at": row["created_at"] if row else None,
+        "chat": pub["chat"],
+        "custom_events": pub["custom_events"],
+        "bans": _get_chat_bans(conn),
+    }
+
+
+def _admin_denied():
+    return jsonify(ok=False, error="관리자만 할 수 있어요."), 403
+
+
+# 금칙어 라이브 설정 캐시 (3초 TTL, 변경/배포/되돌리기 시 즉시 무효화)
+_wf_cache_lock = threading.Lock()
+_wf_cache = {"expires": 0.0, "extra_blocked": [], "extra_allowed": []}
+
+
+def _invalidate_word_filter_cache():
+    with _wf_cache_lock:
+        _wf_cache["expires"] = 0.0
+
+
+def _get_word_filter_live():
+    now = time.monotonic()
+    with _wf_cache_lock:
+        if _wf_cache["expires"] > now:
+            return _wf_cache["extra_blocked"], _wf_cache["extra_allowed"]
+    eb, ea = [], []
+    try:
+        conn = get_db()
+        obj = _load_json(_read_live_raw(conn, "word_filter"), {})
+        if isinstance(obj, dict):
+            eb = [str(x) for x in obj.get("extra_blocked", []) if isinstance(x, str) and x.strip()]
+            ea = [str(x) for x in obj.get("extra_allowed", []) if isinstance(x, str) and x.strip()]
+    except Exception:
+        pass
+    with _wf_cache_lock:
+        _wf_cache.update(expires=time.monotonic() + 3.0, extra_blocked=eb, extra_allowed=ea)
+    return eb, ea
 
 
 # 점검 모드 상태 짧은 TTL 캐시 — 모든 요청(before_request)마다 DB를 열지 않도록 (변경 시 즉시 invalidate)
@@ -813,7 +1265,13 @@ def _mask_safe_words(s: str) -> str:
 
 
 def is_blocked_text(raw: str) -> bool:
-    s = _mask_safe_words(normalize_for_filter(raw))
+    extra_blocked, extra_allowed = _get_word_filter_live()
+    raw_norm = normalize_for_filter(raw)
+    # 관리자 예외 허용 단어는 같은 길이의 자리표시자로 가려 금칙어 검사에서 제외
+    for w in extra_allowed:
+        if w and w in raw_norm:
+            raw_norm = raw_norm.replace(w, "□" * len(w))
+    s = _mask_safe_words(raw_norm)
     low = s.lower()
     # 숫자/특수기호 우회 영문 욕설 정규화 (sh1t, f*ck, b!tch, a$$hole 등)
     leet = (
@@ -830,6 +1288,12 @@ def is_blocked_text(raw: str) -> bool:
     clean_dedup = re.sub(r"(.)\1{2,}", r"\1", clean)
     if any(w.lower() in clean or w.lower() in clean_dedup for w in BLOCKED_WORDS):
         return True
+    # 관리자 금칙어 필터: 추가 차단 단어 (라이브 설정)
+    for w in extra_blocked:
+        wn = normalize_for_filter(w).lower()
+        wn_clean = re.sub(r"[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]+", "", wn)
+        if (wn and wn in low) or (wn_clean and (wn_clean in clean or wn_clean in clean_dedup)):
+            return True
     eng_blocked = ("fuck", "shit", "bitch", "asshole", "bastard", "dick", "pussy", "fck", "stfu")
     if any(ew in clean_leet for ew in eng_blocked):
         return True
@@ -892,6 +1356,8 @@ def _init_db_schema(conn):
         conn.execute("ALTER TABLE chats ADD COLUMN is_admin INTEGER NOT NULL DEFAULT 0")
     if "user_id" not in ccols:
         conn.execute("ALTER TABLE chats ADD COLUMN user_id TEXT NOT NULL DEFAULT ''")
+    if "ban_key" not in ccols:
+        conn.execute("ALTER TABLE chats ADD COLUMN ban_key TEXT NOT NULL DEFAULT ''")
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS notices (
@@ -1016,6 +1482,39 @@ def _init_db_schema(conn):
     )
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_daily_visits_day ON daily_visits (day)"
+    )
+    # 관리자 소통방 차단: 기존 chat_bans(user_id, banned_until)에 사유·생성시각 컬럼 추가
+    ban_cols = {r[1] for r in conn.execute("PRAGMA table_info(chat_bans)").fetchall()}
+    if "reason" not in ban_cols:
+        conn.execute("ALTER TABLE chat_bans ADD COLUMN reason TEXT NOT NULL DEFAULT ''")
+    if "created_at" not in ban_cols:
+        conn.execute("ALTER TABLE chat_bans ADD COLUMN created_at INTEGER NOT NULL DEFAULT 0")
+    # 공식 일정(달력) DB 오버라이드
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS custom_events (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            date_key TEXT NOT NULL,
+            title TEXT NOT NULL,
+            time TEXT NOT NULL DEFAULT '',
+            tag TEXT NOT NULL DEFAULT '',
+            link TEXT NOT NULL DEFAULT '',
+            hidden_default INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_custom_events_date ON custom_events (date_key)")
+    # 설정 되돌리기 스냅샷 (최근 20개)
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS admin_config_history (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            scope TEXT NOT NULL DEFAULT '',
+            snapshot TEXT NOT NULL,
+            created_at REAL NOT NULL
+        )
+        """
     )
 
 
@@ -1322,7 +1821,11 @@ def get_notices(conn):
 @app.get("/api/load")
 def load():
     with get_db() as conn:
-        payload = dict(chats=get_chats(conn), photos=get_photo_meta(conn), notices=get_notices(conn))
+        # 일반 방문자에게는 항상 라이브(배포본) 설정만 전달 — 관리자 draft는 절대 섞이지 않음
+        payload = dict(
+            chats=get_chats(conn), photos=get_photo_meta(conn), notices=get_notices(conn),
+            config=_public_config(conn),
+        )
     body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
     etag = '"' + hashlib.sha256(body.encode("utf-8")).hexdigest()[:24] + '"'
     inm = request.headers.get("If-None-Match") or ""
@@ -1473,6 +1976,30 @@ def add_chat():
     admin_flag = 1 if is_owner() else 0
     with get_db() as conn:
         if not admin_flag:
+            # 🔇 소통방 제어: 얼리기 · 관리자 차단(유저/IP) · 슬로우 모드 (관리자는 예외)
+            chat_cfg = _get_chat_settings(conn)
+            if chat_cfg["frozen"]:
+                return jsonify(ok=False, error="관리자가 소통방을 잠시 얼려두었어요. 잠시 후 다시 시도해 주세요.", frozen=True), 403
+            for ban_key in (uid, _chat_ip_ban_key()):
+                mban = conn.execute(
+                    "SELECT banned_until, reason FROM chat_bans WHERE user_id = ?", (ban_key,)
+                ).fetchone()
+                if mban and mban["banned_until"] > now_ms:
+                    reason = (mban["reason"] or "").strip()
+                    if reason:
+                        return jsonify(ok=False, error=f"관리자에 의해 채팅이 제한됐어요. (사유: {reason[:40]})"), 429
+                    left = (mban["banned_until"] - now_ms + 999) // 1000
+                    return jsonify(ok=False, error=f"도배로 인해 2분간 채팅이 제한됐어요. ({left}초 남음)"), 429
+            slow_sec = chat_cfg["slow_sec"]
+            if slow_sec > 0:
+                last_row = conn.execute(
+                    "SELECT MAX(created_at) AS t FROM chats WHERE user_id = ? AND is_admin = 0", (uid,)
+                ).fetchone()
+                if last_row and last_row["t"]:
+                    gap = now_ms - int(last_row["t"])
+                    if gap < slow_sec * 1000:
+                        wait = max(1, math.ceil((slow_sec * 1000 - gap) / 1000))
+                        return jsonify(ok=False, error=f"🐢 슬로우 모드: {wait}초 뒤에 다시 보낼 수 있어요.", slow=True, wait=wait), 429
             ban = conn.execute(
                 "SELECT banned_until FROM chat_bans WHERE user_id = ?",
                 (uid,),
@@ -1504,8 +2031,8 @@ def add_chat():
                 return jsonify(ok=False, error=msg), 429
         cid = f"c_{now_ms}_{os.urandom(3).hex()}"
         conn.execute(
-            "INSERT INTO chats (id, nick, text, time_label, is_admin, user_id, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
-            (cid, nick, text, time_label, admin_flag, uid, now_ms),
+            "INSERT INTO chats (id, nick, text, time_label, is_admin, user_id, ban_key, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            (cid, nick, text, time_label, admin_flag, uid, _chat_ip_ban_key(), now_ms),
         )
         conn.commit()
         return jsonify(ok=True, chats=get_chats(conn))
@@ -1800,6 +2327,698 @@ def delete_photo(pid):
         conn.commit()
         return jsonify(ok=True, photos=get_photo_meta(conn))
 
+
+
+# ===== 👑 슈퍼 관리자 대시보드 API (9종 + UI 커스터마이저 + Draft/Publish + Undo) =====
+
+
+def _has_unpublished(conn):
+    return any(bool(_read_draft_raw(conn, k)) for k in CONFIG_KEYS)
+
+
+@app.get("/api/site-config")
+def public_site_config():
+    """일반 방문자 공개용 — 항상 라이브(배포본)만 반환. draft는 절대 포함되지 않음."""
+    with get_db() as conn:
+        payload = _public_config(conn)
+    payload.update(ok=True, server_time=int(time.time()))
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/admin/config")
+def admin_get_config():
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        payload = _admin_config_payload(conn)
+    payload.update(ok=True)
+    resp = jsonify(payload)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/site-config")
+def admin_save_site_config():
+    """문구 · 탭 목록 · 글씨 · UI 테마 저장 → 임시저장(draft)에만 저장됨 (배포 전엔 유저 화면 그대로)."""
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    if not isinstance(body, dict):
+        return jsonify(ok=False, error="잘못된 요청이에요."), 400
+    with get_db() as conn:
+        base = _effective_site_config(conn, draft=True)
+        merged = _apply_site_config_update(base, body)
+        _write_draft_setting(conn, "site_config", merged)
+        conn.commit()
+        payload = _admin_config_payload(conn)
+    resp = jsonify(
+        ok=True, site_config=merged, draft=payload["draft"]["site_config"],
+        has_unpublished=payload["has_unpublished"], undo_remaining=payload["undo_remaining"],
+        message="임시저장됐어요 · 🚀 유저에게 적용(배포) 버튼을 눌러야 방문자에게 반영돼요",
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/admin/word-filter")
+def admin_get_word_filter():
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        eff = _effective_word_filter(conn, draft=True)
+        has_draft = bool(_read_draft_raw(conn, "word_filter"))
+        unpub = _has_unpublished(conn)
+    resp = jsonify(ok=True, word_filter=eff, has_draft=has_draft, has_unpublished=unpub)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/word-filter")
+def admin_save_word_filter():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    with get_db() as conn:
+        base = _effective_word_filter(conn, draft=True)
+        merged = _sanitize_word_filter(body, base)
+        _write_draft_setting(conn, "word_filter", merged)
+        conn.commit()
+        payload = _admin_config_payload(conn)
+    resp = jsonify(
+        ok=True, word_filter=merged, draft=payload["draft"]["word_filter"],
+        has_unpublished=payload["has_unpublished"], undo_remaining=payload["undo_remaining"],
+        message="금칙어 설정이 임시저장됐어요 · 배포해야 실제 차단에 적용돼요",
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/media-config")
+def admin_save_media_config():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    with get_db() as conn:
+        base = _effective_media_config(conn, draft=True)
+        merged = _sanitize_media_config(body, base)
+        _write_draft_setting(conn, "media_config", merged)
+        conn.commit()
+        payload = _admin_config_payload(conn)
+    resp = jsonify(
+        ok=True, media_config=merged, draft=payload["draft"]["media_config"],
+        has_unpublished=payload["has_unpublished"], undo_remaining=payload["undo_remaining"],
+        message="MV·BGM 설정이 임시저장됐어요 · 배포해야 방문자에게 적용돼요",
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _rva_combo(series_key, group_key):
+    return f"{series_key}:{group_key}" if group_key else series_key
+
+
+@app.post("/api/admin/rva/series")
+def admin_rva_save_series():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    key = str(body.get("key") or "").strip()
+    if not KEY_RE.match(key):
+        return jsonify(ok=False, error="시리즈 key는 영문/숫자/-/_ 1~24자로 입력해 주세요."), 400
+    with get_db() as conn:
+        rva = _effective_rva(conn, draft=True)
+        if body.get("unhide"):
+            rva["hidden_series"] = [x for x in rva["hidden_series"] if x != key]
+            _write_draft_setting(conn, "rva_overrides", rva)
+            conn.commit()
+            rem = _undo_remaining(conn)
+            return jsonify(ok=True, rva=rva, has_unpublished=True, undo_remaining=rem, message="시리즈 숨김을 해제했어요 (임시저장)")
+        title = _clean_plain(body.get("title"), 40)
+        if not title:
+            return jsonify(ok=False, error="시리즈 이름을 입력해 주세요."), 400
+        series = {
+            "key": key,
+            "emoji": _clean_plain(body.get("emoji"), 8) or "🎬",
+            "title": title,
+            "sub": _clean_plain(body.get("sub"), 80),
+            "desc": _clean_plain(body.get("desc"), 200),
+            "accent": _norm_color(body.get("accent")) or "#5d8ef5",
+        }
+        rva["custom_series"] = [s for s in rva["custom_series"] if s.get("key") != key] + [series]
+        rva["hidden_series"] = [x for x in rva["hidden_series"] if x != key]
+        _write_draft_setting(conn, "rva_overrides", rva)
+        conn.commit()
+        rem = _undo_remaining(conn)
+    resp = jsonify(ok=True, series=series, rva=rva, has_unpublished=True, undo_remaining=rem, message="시리즈가 임시저장됐어요")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.delete("/api/admin/rva/series/<key>")
+def admin_rva_delete_series(key):
+    if not is_owner():
+        return _admin_denied()
+    key = str(key or "").strip()
+    if not KEY_RE.match(key):
+        return jsonify(ok=False, error="시리즈 key가 올바르지 않아요."), 400
+    with get_db() as conn:
+        rva = _effective_rva(conn, draft=True)
+        custom_keys = [s.get("key") for s in rva["custom_series"]]
+        if key in custom_keys:
+            rva["custom_series"] = [s for s in rva["custom_series"] if s.get("key") != key]
+            for dkey in ("added_videos", "removed_videos", "order"):
+                dd = rva[dkey]
+                for ck in [k for k in list(dd.keys()) if k == key or k.startswith(key + ":")]:
+                    dd.pop(ck, None)
+            mode, msg = "deleted", "커스텀 시리즈를 삭제했어요 (임시저장)"
+        else:
+            if key not in rva["hidden_series"]:
+                rva["hidden_series"].append(key)
+            mode, msg = "hidden", "기본 시리즈를 숨김 처리했어요 (임시저장) · 숨김 해제로 되돌릴 수 있어요"
+        _write_draft_setting(conn, "rva_overrides", rva)
+        conn.commit()
+        rem = _undo_remaining(conn)
+    resp = jsonify(ok=True, mode=mode, rva=rva, has_unpublished=True, undo_remaining=rem, message=msg)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/rva/video")
+def admin_rva_add_video():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    series_key = str(body.get("series_key") or "").strip()
+    group_key = str(body.get("group_key") or "").strip()
+    if not KEY_RE.match(series_key) or (group_key and not KEY_RE.match(group_key)):
+        return jsonify(ok=False, error="시리즈/그룹 key가 올바르지 않아요."), 400
+    vid = _extract_youtube_id(body.get("url") or body.get("video_id") or body.get("id") or "")
+    if not vid:
+        return jsonify(ok=False, error="YouTube 주소나 11자리 영상 ID를 확인해 주세요."), 400
+    combo = _rva_combo(series_key, group_key)
+    with get_db() as conn:
+        rva = _effective_rva(conn, draft=True)
+        if body.get("restore"):
+            rva["removed_videos"][combo] = [x for x in rva["removed_videos"].get(combo, []) if x != vid]
+            _write_draft_setting(conn, "rva_overrides", rva)
+            conn.commit()
+            rem = _undo_remaining(conn)
+            return jsonify(ok=True, restored=True, rva=rva, has_unpublished=True, undo_remaining=rem, message="숨긴 영상을 되살렸어요 (임시저장)")
+        title = _clean_plain(body.get("title"), 100)
+        if not title:
+            title = _youtube_oembed_title(vid)
+        if not title:
+            title = "새 영상 " + vid[:6]
+        meta = _clean_plain(body.get("meta"), 60) or datetime.now(KST).strftime("%Y.%m.%d")
+        ep = _clean_plain(body.get("ep"), 12)
+        item = {"id": vid, "t": title, "m": meta}
+        if ep:
+            item["ep"] = ep
+        added = [x for x in rva["added_videos"].get(combo, []) if isinstance(x, dict) and x.get("id") != vid]
+        added.append(item)
+        rva["added_videos"][combo] = added
+        rva["removed_videos"][combo] = [x for x in rva["removed_videos"].get(combo, []) if x != vid]
+        _write_draft_setting(conn, "rva_overrides", rva)
+        conn.commit()
+        rem = _undo_remaining(conn)
+    resp = jsonify(ok=True, item=item, rva=rva, has_unpublished=True, undo_remaining=rem, message="영상이 임시저장됐어요")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.delete("/api/admin/rva/video")
+def admin_rva_delete_video():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    series_key = str(body.get("series_key") or "").strip()
+    group_key = str(body.get("group_key") or "").strip()
+    vid = str(body.get("video_id") or body.get("id") or "").strip()
+    if not KEY_RE.match(series_key) or (group_key and not KEY_RE.match(group_key)) or not YT_ID_RE.match(vid):
+        return jsonify(ok=False, error="series_key / video_id를 확인해 주세요."), 400
+    combo = _rva_combo(series_key, group_key)
+    with get_db() as conn:
+        rva = _effective_rva(conn, draft=True)
+        added = rva["added_videos"].get(combo, [])
+        was_added = any(isinstance(x, dict) and x.get("id") == vid for x in added)
+        if was_added:
+            rva["added_videos"][combo] = [x for x in added if not (isinstance(x, dict) and x.get("id") == vid)]
+            if not rva["added_videos"][combo]:
+                rva["added_videos"].pop(combo, None)
+            mode, msg = "removed_added", "직접 추가한 영상을 뺐어요 (임시저장)"
+        else:
+            reml = list(rva["removed_videos"].get(combo, []))
+            if vid not in reml:
+                reml.append(vid)
+            rva["removed_videos"][combo] = reml
+            mode, msg = "hidden", "영상을 숨김 처리했어요 (임시저장) · 되살리기로 복구할 수 있어요"
+        if combo in rva["order"] and isinstance(rva["order"][combo], list):
+            rva["order"][combo] = [x for x in rva["order"][combo] if x != vid]
+        _write_draft_setting(conn, "rva_overrides", rva)
+        conn.commit()
+        rem = _undo_remaining(conn)
+    resp = jsonify(ok=True, mode=mode, rva=rva, has_unpublished=True, undo_remaining=rem, message=msg)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/rva/order")
+def admin_rva_order():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    series_key = str(body.get("series_key") or "").strip()
+    group_key = str(body.get("group_key") or "").strip()
+    if not KEY_RE.match(series_key) or (group_key and not KEY_RE.match(group_key)):
+        return jsonify(ok=False, error="시리즈/그룹 key가 올바르지 않아요."), 400
+    raw_order = body.get("order")
+    if isinstance(raw_order, str):
+        items = re.split(r"[\s,]+", raw_order)
+    elif isinstance(raw_order, list):
+        items = [str(x) for x in raw_order]
+    else:
+        items = []
+    order_ids, seen = [], set()
+    for x in items:
+        t = str(x).strip()
+        if YT_ID_RE.match(t) and t not in seen:
+            seen.add(t)
+            order_ids.append(t)
+    combo = _rva_combo(series_key, group_key)
+    with get_db() as conn:
+        rva = _effective_rva(conn, draft=True)
+        if order_ids:
+            rva["order"][combo] = order_ids
+            msg = f"기본 순서를 저장했어요 ({len(order_ids)}개 · 임시저장)"
+        else:
+            rva["order"].pop(combo, None)
+            msg = "기본 순서를 원래대로 초기화했어요 (임시저장)"
+        _write_draft_setting(conn, "rva_overrides", rva)
+        conn.commit()
+        rem = _undo_remaining(conn)
+    resp = jsonify(ok=True, rva=rva, has_unpublished=True, undo_remaining=rem, message=msg)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/publish")
+def admin_publish():
+    """임시저장(draft)을 라이브로 일괄 반영. 직전 라이브 스냅샷을 자동 저장해 undo 가능."""
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        present = [k for k in CONFIG_KEYS if _read_draft_raw(conn, k)]
+        if not present:
+            return jsonify(ok=True, published=[], has_unpublished=False, undo_remaining=_undo_remaining(conn), message="배포할 임시저장 변경이 없어요.")
+        _push_config_history(conn, "publish")
+        for k in present:
+            _set_setting(conn, k, _read_draft_raw(conn, k))
+            conn.execute("DELETE FROM settings WHERE key = ?", ("draft_" + k,))
+        conn.commit()
+        rem = _undo_remaining(conn)
+    _invalidate_word_filter_cache()
+    resp = jsonify(ok=True, published=present, has_unpublished=False, undo_remaining=rem, message="모든 유저에게 적용됐어요!")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/undo")
+def admin_undo():
+    """가장 최근 스냅샷으로 라이브+임시저장 상태를 즉시 복원."""
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        row = conn.execute("SELECT id, scope, snapshot FROM admin_config_history ORDER BY id DESC LIMIT 1").fetchone()
+        if row is None:
+            return jsonify(ok=False, error="되돌릴 이전 상태가 없어요."), 400
+        snap = _load_json(row["snapshot"], None)
+        if not isinstance(snap, dict):
+            conn.execute("DELETE FROM admin_config_history WHERE id = ?", (row["id"],))
+            conn.commit()
+            return jsonify(ok=False, error="스냅샷이 손상돼 되돌릴 수 없어요."), 400
+        live = snap.get("live") or {}
+        draft = snap.get("draft") or {}
+        for k in CONFIG_KEYS:
+            lv = live.get(k)
+            dv = draft.get(k)
+            if lv is None:
+                conn.execute("DELETE FROM settings WHERE key = ?", (k,))
+            else:
+                _set_setting(conn, k, lv)
+            if dv is None:
+                conn.execute("DELETE FROM settings WHERE key = ?", ("draft_" + k,))
+            else:
+                _set_setting(conn, "draft_" + k, dv)
+        conn.execute("DELETE FROM admin_config_history WHERE id = ?", (row["id"],))
+        conn.commit()
+        rem = _undo_remaining(conn)
+        payload = _admin_config_payload(conn)
+    _invalidate_word_filter_cache()
+    resp = jsonify(
+        ok=True, restored=row["scope"], remaining=rem, undo_remaining=rem,
+        has_unpublished=payload["has_unpublished"], draft=payload["draft"], live=payload["live"],
+        message=f"한 단계 전으로 되돌렸어요 · 남은 되돌리기 {rem}단계",
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/admin/undo/status")
+def admin_undo_status():
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        n = _undo_remaining(conn)
+        row = conn.execute("SELECT scope, created_at FROM admin_config_history ORDER BY id DESC LIMIT 1").fetchone()
+        unpub = _has_unpublished(conn)
+    resp = jsonify(
+        ok=True, remaining=n,
+        latest_scope=row["scope"] if row else None,
+        latest_created_at=row["created_at"] if row else None,
+        has_unpublished=unpub,
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/discard")
+def admin_discard_drafts():
+    """임시저장 취소 (라이브는 그대로)."""
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        present = [k for k in CONFIG_KEYS if _read_draft_raw(conn, k)]
+        if present:
+            _push_config_history(conn, "discard")
+            for k in present:
+                conn.execute("DELETE FROM settings WHERE key = ?", ("draft_" + k,))
+            conn.commit()
+        rem = _undo_remaining(conn)
+        payload = _admin_config_payload(conn)
+    _invalidate_word_filter_cache()
+    resp = jsonify(ok=True, discarded=present, has_unpublished=payload["has_unpublished"], undo_remaining=rem, draft=payload["draft"], message="임시저장을 취소했어요 · 라이브는 그대로예요")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------- 📅 공식 일정(달력) 직접 관리 — 운영 액션: 즉시 반영 ----------
+
+
+def _validate_event_fields(body, base=None):
+    base = base or {"date_key": "", "title": "", "time": "", "tag": "", "link": "", "hidden_default": 0}
+    date_key = str(body.get("date_key", base["date_key"]) or "").strip()
+    if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", date_key):
+        return None, "날짜는 YYYY-MM-DD 형식으로 입력해 주세요."
+    try:
+        datetime.strptime(date_key, "%Y-%m-%d")
+    except ValueError:
+        return None, "존재하지 않는 날짜예요."
+    title = _clean_plain(body.get("title", base["title"]), 120)
+    if not title:
+        return None, "일정 제목을 입력해 주세요."
+    fields = {
+        "date_key": date_key,
+        "title": title,
+        "time": _clean_plain(body.get("time", base["time"]), 20),
+        "tag": _clean_plain(body.get("tag", base["tag"]), 20),
+        "link": _clean_url(body.get("link", base["link"]), 300),
+        "hidden_default": 1 if body.get("hidden_default", base["hidden_default"]) else 0,
+    }
+    return fields, None
+
+
+@app.post("/api/admin/events")
+def admin_add_event():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    fields, err = _validate_event_fields(body)
+    if err:
+        return jsonify(ok=False, error=err), 400
+    now = int(time.time() * 1000)
+    with get_db() as conn:
+        cur = conn.execute(
+            "INSERT INTO custom_events (date_key, title, time, tag, link, hidden_default, created_at) VALUES (?, ?, ?, ?, ?, ?, ?)",
+            (fields["date_key"], fields["title"], fields["time"], fields["tag"], fields["link"], fields["hidden_default"], now),
+        )
+        conn.commit()
+        events = _get_custom_events(conn)
+    resp = jsonify(ok=True, id=cur.lastrowid, event=dict(fields, id=cur.lastrowid, created_at=now), events=events, message="일정이 달력에 바로 추가됐어요!")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.put("/api/admin/events/<int:eid>")
+def admin_update_event(eid):
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    with get_db() as conn:
+        row = conn.execute("SELECT * FROM custom_events WHERE id = ?", (eid,)).fetchone()
+        if row is None:
+            return jsonify(ok=False, error="이미 삭제된 일정이에요."), 404
+        base = {
+            "date_key": row["date_key"], "title": row["title"], "time": row["time"],
+            "tag": row["tag"], "link": row["link"], "hidden_default": row["hidden_default"],
+        }
+        fields, err = _validate_event_fields(body, base)
+        if err:
+            return jsonify(ok=False, error=err), 400
+        conn.execute(
+            "UPDATE custom_events SET date_key = ?, title = ?, time = ?, tag = ?, link = ?, hidden_default = ? WHERE id = ?",
+            (fields["date_key"], fields["title"], fields["time"], fields["tag"], fields["link"], fields["hidden_default"], eid),
+        )
+        conn.commit()
+        events = _get_custom_events(conn)
+    resp = jsonify(ok=True, id=eid, events=events, message="일정을 수정했어요!")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.delete("/api/admin/events/<int:eid>")
+def admin_delete_event(eid):
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM custom_events WHERE id = ?", (eid,))
+        conn.commit()
+        events = _get_custom_events(conn)
+    if cur.rowcount == 0:
+        return jsonify(ok=False, error="이미 삭제된 일정이에요."), 404
+    resp = jsonify(ok=True, events=events, message="일정을 삭제했어요!")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------- 🔇 소통방 풀 제어 — 운영 액션: 즉시 반영 ----------
+
+
+@app.post("/api/admin/chat/settings")
+def admin_chat_settings():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    with get_db() as conn:
+        if "pinned" in body:
+            _set_setting(conn, "chat_pinned", _clean_plain(body.get("pinned"), 200))
+        if "frozen" in body:
+            _set_setting(conn, "chat_frozen", "1" if body.get("frozen") else "0")
+        if "slow_sec" in body:
+            _set_setting(conn, "chat_slow_sec", str(_clamp_int(body.get("slow_sec"), 0, 300, 0)))
+        conn.commit()
+        chat = _get_chat_settings(conn)
+    resp = jsonify(ok=True, chat=chat, message="소통방 설정이 저장됐어요 (즉시 반영)")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/chat/clear")
+def admin_chat_clear():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    if not body.get("confirm"):
+        return jsonify(ok=False, error="소통방 글을 모두 비우려면 confirm: true 가 필요해요."), 400
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM chats")
+        conn.execute("DELETE FROM reports")
+        conn.commit()
+        removed = cur.rowcount
+    resp = jsonify(ok=True, removed=removed, message=f"소통방 글 {removed}개를 모두 비웠어요.")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/admin/chat/bans")
+def admin_chat_bans_list():
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        bans = _get_chat_bans(conn)
+    resp = jsonify(ok=True, bans=bans)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/chat/bans")
+def admin_chat_ban_add():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    user_key = _clean_plain(body.get("user_key"), 64)
+    ip_key = str(body.get("ip_key") or "").strip()
+    if ip_key and not re.fullmatch(r"ip:[a-f0-9]{24}", ip_key):
+        ip_key = ""
+    if body.get("ip_ban") and not ip_key:
+        ip_key = _chat_ip_ban_key()
+    if not user_key and not ip_key:
+        return jsonify(ok=False, error="차단할 유저 키(user_key)를 입력해 주세요."), 400
+    reason = _clean_plain(body.get("reason"), 120) or "관리자 차단"
+    dur = _clamp_int(body.get("duration_sec"), 0, 365 * 86400, 0)
+    now_ms = int(time.time() * 1000)
+    until = FAR_FUTURE_MS if dur <= 0 else now_ms + dur * 1000
+    targets = [k for k in dict.fromkeys([user_key, ip_key]) if k]
+    with get_db() as conn:
+        for tk in targets:
+            conn.execute(
+                "INSERT INTO chat_bans (user_id, banned_until, reason, created_at) VALUES (?, ?, ?, ?) "
+                "ON CONFLICT(user_id) DO UPDATE SET banned_until = excluded.banned_until, reason = excluded.reason, created_at = excluded.created_at",
+                (tk, until, reason, now_ms),
+            )
+        conn.commit()
+        bans = _get_chat_bans(conn)
+    resp = jsonify(ok=True, bans=bans, banned_keys=targets, message="차단했어요 (즉시 반영)")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+def _remove_chat_ban(user_key):
+    with get_db() as conn:
+        cur = conn.execute("DELETE FROM chat_bans WHERE user_id = ?", (str(user_key or ""),))
+        conn.commit()
+        bans = _get_chat_bans(conn)
+    return cur.rowcount, bans
+
+
+@app.delete("/api/admin/chat/bans")
+def admin_chat_ban_delete():
+    if not is_owner():
+        return _admin_denied()
+    body = request.get_json(silent=True) or {}
+    user_key = str(body.get("user_key") or request.args.get("user_key") or "").strip()
+    if not user_key:
+        return jsonify(ok=False, error="해제할 user_key가 필요해요."), 400
+    removed, bans = _remove_chat_ban(user_key)
+    if removed == 0:
+        return jsonify(ok=False, error="해당 차단 기록이 없어요."), 404
+    resp = jsonify(ok=True, removed=removed, bans=bans, message="차단을 해제했어요")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.delete("/api/admin/chat/bans/<path:key>")
+def admin_chat_ban_delete_key(key):
+    if not is_owner():
+        return _admin_denied()
+    removed, bans = _remove_chat_ban(key)
+    if removed == 0:
+        return jsonify(ok=False, error="해당 차단 기록이 없어요."), 404
+    resp = jsonify(ok=True, removed=removed, bans=bans, message="차단을 해제했어요")
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/admin/chats")
+def admin_chat_users():
+    """관리자 전용: 채팅 id → 작성자 user_key 매핑 (차단 버튼용, 공개 API엔 노출 안 함)."""
+    if not is_owner():
+        return _admin_denied()
+    with get_db() as conn:
+        rows = conn.execute(
+            "SELECT id, user_id, ban_key, nick, text, is_admin, created_at FROM chats ORDER BY created_at DESC LIMIT 200"
+        ).fetchall()
+    items = [
+        {"id": r["id"], "user_key": r["user_id"] or "", "ip_key": r["ban_key"] or "", "nick": r["nick"], "is_admin": bool(r["is_admin"]), "created_at": r["created_at"]}
+        for r in rows
+    ]
+    resp = jsonify(ok=True, chats=items)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+# ---------- 💾 원클릭 전체 백업 다운로드 (JSON) ----------
+
+
+@app.get("/api/admin/backup")
+def admin_backup():
+    if not is_owner():
+        return _admin_denied()
+    include_images = str(request.args.get("include_images") or "").lower() in ("1", "true", "yes", "on")
+    with get_db() as conn:
+        chats = [dict(r) for r in conn.execute(
+            "SELECT id, nick, text, time_label, is_admin, user_id, created_at FROM chats ORDER BY created_at ASC"
+        ).fetchall()]
+        notices = [dict(r) for r in conn.execute(
+            "SELECT id, text, time_label, created_at FROM notices ORDER BY created_at DESC"
+        ).fetchall()]
+        arcade_scores = [dict(r) for r in conn.execute(
+            "SELECT id, game_id, nickname, score, metric_display, detail, created_at FROM arcade_scores ORDER BY game_id ASC, score DESC, created_at ASC"
+        ).fetchall()]
+        daily_visits = [dict(r) for r in conn.execute(
+            "SELECT day, visitor_hash, site_pv, arcade_pv FROM daily_visits ORDER BY day ASC"
+        ).fetchall()]
+        reports = [dict(r) for r in conn.execute(
+            "SELECT id, chat_id, chat_nick, chat_text, reason, created_at FROM reports ORDER BY created_at DESC"
+        ).fetchall()]
+        bug_reports = [dict(r) for r in conn.execute(
+            "SELECT id, text, time_label, status, acked, created_at FROM bug_reports ORDER BY created_at DESC"
+        ).fetchall()]
+        user_events = [dict(r) for r in conn.execute(
+            "SELECT user_id, date_key, text, updated_at FROM user_events ORDER BY date_key ASC"
+        ).fetchall()]
+        photo_rows = conn.execute("SELECT id, name, mime, created_at, data FROM photos ORDER BY created_at DESC").fetchall()
+        photos = {
+            "count": len(photo_rows),
+            "items": [
+                {
+                    "id": r["id"], "name": r["name"], "mime": r["mime"], "created_at": r["created_at"],
+                    **({"data_url": f"data:{r['mime']};base64," + base64.b64encode(r["data"] or b"").decode("ascii")} if include_images else {}),
+                }
+                for r in photo_rows
+            ],
+        }
+        payload = {
+            "meta": {
+                "app": "RESCENE · PULSE", "exported_at": datetime.now(KST).isoformat(timespec="seconds"),
+                "timezone": "Asia/Seoul", "include_images": include_images,
+            },
+            "chats": chats,
+            "notices": notices,
+            "custom_events": _get_custom_events(conn),
+            "rva_overrides": _effective_rva(conn, draft=False),
+            "site_config": _effective_site_config(conn, draft=False),
+            "word_filter": _effective_word_filter(conn, draft=False),
+            "media_config": _effective_media_config(conn, draft=False),
+            "arcade_scores": arcade_scores,
+            "photos": photos,
+            "daily_visits": daily_visits,
+            "reports": reports,
+            "bug_reports": bug_reports,
+            "user_events": user_events,
+            "draft": {
+                "site_config": _effective_site_config(conn, draft=True) if _read_draft_raw(conn, "site_config") else None,
+                "word_filter": _effective_word_filter(conn, draft=True) if _read_draft_raw(conn, "word_filter") else None,
+                "media_config": _effective_media_config(conn, draft=True) if _read_draft_raw(conn, "media_config") else None,
+                "rva_overrides": _effective_rva(conn, draft=True) if _read_draft_raw(conn, "rva_overrides") else None,
+            },
+        }
+    fname = "rescene-backup-" + datetime.now(KST).strftime("%Y%m%d") + ".json"
+    resp = Response(json.dumps(payload, ensure_ascii=False, indent=2), mimetype="application/json")
+    resp.headers["Content-Disposition"] = f'attachment; filename="{fname}"'
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
 
 
 # ===== /api/ 전용 JSON 에러 핸들러 (404 / 405 / 500 통일) =====
