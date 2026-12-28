@@ -4958,7 +4958,7 @@
       </div>
       <div class="yt-frame-wrap" id="yt-frame-wrap">
         <iframe id="yt-cinema-frame"
-          data-src="https://www.youtube.com/embed/pey3E47eSc8?rel=0&modestbranding=1"
+          data-src="https://www.youtube-nocookie.com/embed/pey3E47eSc8?rel=0&modestbranding=1"
           title="RESCENE Official MV"
           allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowfullscreen></iframe>
@@ -7028,7 +7028,7 @@
     if (!ytFrame) return;
     document.querySelectorAll("audio").forEach((a) => a.pause());
     updateDockUi(false);
-    ytFrame.src = `https://www.youtube.com/embed/${vid}?rel=0&modestbranding=1${autoplay ? "&autoplay=1" : ""}`;
+    ytFrame.src = `https://www.youtube-nocookie.com/embed/${vid}?rel=0&modestbranding=1${autoplay ? "&autoplay=1" : ""}`;
     if (ytWrap) ytWrap.classList.add("is-playing");
     if (typeof window.__rpSetYtPlaying === "function") window.__rpSetYtPlaying(true);
     if (ytTitle) ytTitle.textContent = title;
@@ -10017,6 +10017,7 @@
       wrap.insertBefore(host, wrap.firstChild);
     }
     state.player = new window.YT.Player(host, {
+      host: "https://www.youtube-nocookie.com",
       videoId: videoId,
       width: "100%",
       height: "100%",
@@ -10059,7 +10060,7 @@
     if (old) old.remove();
     const fr = document.createElement("iframe");
     fr.className = "rva-fallback";
-    fr.src = "https://www.youtube.com/embed/" + videoId + "?rel=0&modestbranding=1&autoplay=1";
+    fr.src = "https://www.youtube-nocookie.com/embed/" + videoId + "?rel=0&modestbranding=1&autoplay=1";
     fr.title = (curItem() ? curItem().t : "YouTube");
     fr.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
     fr.allowFullscreen = true;
