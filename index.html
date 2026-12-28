@@ -4545,6 +4545,102 @@
   html[data-theme="dark"] .rva-row.playing .rva-row-ep { background: #5d8ef5; color: #fff; }
   html[data-theme="dark"] .rva-ch-btn.sub { background: linear-gradient(135deg, rgba(40, 48, 84, 0.88), rgba(28, 34, 64, 0.84)); color: #cfe0ff; border-color: rgba(120, 140, 220, 0.34); }
 
+  /* ===== 🎬 영상 아카이브 재생목록 편집 (≡ 드래그 · ▲ ▼ · ✕ 빼기 · ↺ 초기화) ===== */
+  .rva-list-head { flex-wrap: wrap; align-items: center; }
+  .rva-list-tools { display: inline-flex; align-items: center; gap: 6px; margin-left: auto; }
+  .rva-list-count { font-weight: 800; font-variant-numeric: tabular-nums; }
+  .rva-reset {
+    display: inline-flex; align-items: center; gap: 4px; min-height: 30px; padding: 0 10px;
+    border-radius: 999px; border: 1px solid rgba(93, 142, 245, 0.34);
+    background: rgba(93, 142, 245, 0.13); color: #2f55b8;
+    font-size: 11px; font-weight: 800; letter-spacing: -0.01em; cursor: pointer;
+    transition: transform 0.15s ease, opacity 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .rva-reset:active { transform: scale(0.95); }
+  .rva-reset:disabled { opacity: 0.36; cursor: default; background: transparent; border-color: rgba(120, 140, 180, 0.3); color: var(--ink-soft); }
+  .rva-reset.armed {
+    background: linear-gradient(135deg, #ff5f7a, #ff3d64); color: #fff; border-color: transparent;
+    box-shadow: 0 6px 16px rgba(255, 61, 100, 0.34); opacity: 1;
+  }
+
+  .rva-item { position: relative; }
+  .rva-item.dragging .rva-row {
+    border-color: rgba(93, 142, 245, 0.8);
+    background: linear-gradient(135deg, rgba(231, 240, 255, 0.98), rgba(240, 235, 255, 0.96));
+    box-shadow: 0 18px 38px rgba(60, 90, 170, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .rva-row { flex-wrap: wrap; row-gap: 6px; }
+  .rva-main {
+    flex: 1 1 0; min-width: 0; display: flex; align-items: center; gap: 10px;
+    padding: 0; border: 0; background: transparent; color: inherit; font: inherit;
+    text-align: left; cursor: pointer; -webkit-tap-highlight-color: transparent;
+  }
+  .rva-row-tools { flex: 0 0 auto; display: flex; align-items: center; gap: 4px; margin-left: auto; }
+  .rva-tool {
+    display: inline-flex; align-items: center; justify-content: center;
+    width: 34px; height: 32px; padding: 0; border-radius: 10px;
+    border: 1px solid rgba(120, 140, 190, 0.26); background: rgba(255, 255, 255, 0.72);
+    color: #4a5f92; font-size: 12px; font-weight: 800; line-height: 1; cursor: pointer;
+    -webkit-tap-highlight-color: transparent; user-select: none; -webkit-user-select: none;
+    transition: transform 0.15s ease, background 0.18s ease, color 0.18s ease, border-color 0.18s ease;
+  }
+  .rva-tool:active { transform: scale(0.9); }
+  .rva-tool:disabled { opacity: 0.28; cursor: default; }
+  .rva-tool.rva-del { color: #d6455f; border-color: rgba(214, 69, 95, 0.26); background: rgba(255, 236, 240, 0.8); }
+  .rva-tool.rva-grip {
+    width: 42px; height: 34px; font-size: 20px; letter-spacing: -2px; padding-bottom: 4px;
+    touch-action: none; cursor: grab; color: #64749e;
+    border-color: rgba(120, 140, 190, 0.34); background: rgba(93, 142, 245, 0.1);
+  }
+  .rva-tool.rva-grip:active { cursor: grabbing; color: #2f55b8; background: rgba(93, 142, 245, 0.22); }
+  @media (max-width: 719px) {
+    .rva-row-tools { width: 100%; padding-top: 5px; margin-top: 1px; border-top: 1px dashed rgba(120, 140, 190, 0.22); justify-content: flex-end; }
+    .rva-tool { width: 40px; height: 36px; font-size: 13px; }
+    .rva-tool.rva-grip { width: 46px; height: 36px; }
+  }
+
+  .rva-player.is-empty .rva-frame-wrap { display: none; }
+  .rva-empty {
+    display: flex; flex-direction: column; align-items: center; gap: 5px; text-align: center;
+    padding: 28px 18px; border-radius: 18px; border: 1px dashed rgba(120, 140, 190, 0.45);
+    background: rgba(255, 255, 255, 0.62); color: var(--ink-soft);
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .rva-empty-emoji { font-size: 26px; line-height: 1; }
+  .rva-empty strong { font-size: 14.5px; font-weight: 800; color: var(--ink); }
+  .rva-empty-sub { font-size: 12px; line-height: 1.5; word-break: keep-all; }
+  .rva-restore {
+    margin-top: 8px; display: inline-flex; align-items: center; justify-content: center;
+    min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid rgba(255, 255, 255, 0.4);
+    background: linear-gradient(135deg, #5d8ef5, #9b7dff); color: #fff; font-size: 12.5px; font-weight: 800;
+    cursor: pointer; box-shadow: 0 8px 20px rgba(93, 142, 245, 0.34);
+  }
+  .rva-restore:active { transform: scale(0.95); }
+
+  .rva-toast {
+    position: fixed; left: 50%; bottom: 112px; transform: translateX(-50%) translateY(10px);
+    max-width: calc(100vw - 32px); padding: 9px 16px; border-radius: 999px;
+    background: rgba(18, 28, 52, 0.94); color: #fff; font-size: 12px; font-weight: 700;
+    text-align: center; white-space: normal; word-break: keep-all;
+    opacity: 0; pointer-events: none; z-index: 99999;
+    transition: opacity 0.2s ease, transform 0.2s ease;
+  }
+  .rva-toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+
+  html[data-theme="dark"] .rva-reset { background: rgba(120, 150, 255, 0.2); color: #bcd0ff; border-color: rgba(120, 140, 220, 0.34); }
+  html[data-theme="dark"] .rva-reset:disabled { background: transparent; color: #7f8bb0; border-color: rgba(120, 140, 220, 0.22); }
+  html[data-theme="dark"] .rva-reset.armed { background: linear-gradient(135deg, #ff5f7a, #ff3d64); color: #fff; }
+  html[data-theme="dark"] .rva-tool { background: rgba(40, 48, 84, 0.86); color: #cfe0ff; border-color: rgba(120, 140, 220, 0.3); }
+  html[data-theme="dark"] .rva-tool.rva-del { background: rgba(90, 36, 54, 0.72); color: #ff9cb0; border-color: rgba(255, 120, 148, 0.34); }
+  html[data-theme="dark"] .rva-tool.rva-grip { background: rgba(60, 82, 150, 0.55); color: #cfe0ff; }
+  html[data-theme="dark"] .rva-row-tools { border-top-color: rgba(120, 140, 220, 0.22); }
+  html[data-theme="dark"] .rva-item.dragging .rva-row {
+    background: linear-gradient(135deg, rgba(44, 64, 122, 0.96), rgba(58, 44, 112, 0.94));
+    border-color: rgba(126, 160, 255, 0.8);
+  }
+  html[data-theme="dark"] .rva-empty { background: rgba(22, 28, 52, 0.72); border-color: rgba(120, 140, 220, 0.34); color: #9aa7cc; }
+  html[data-theme="dark"] .rva-empty strong { color: #e9eeff; }
+
 </style>
 </head>
 <body>
@@ -9717,7 +9813,7 @@
   if (!seriesView || !detailView || !gridEl) return;
 
   const AUTO_KEY = "rescene_rva_autonext";
-  const state = { seriesKey: null, groupKey: null, idx: 0, autoNext: true, player: null, playerReady: false, wantedId: null, ytApiPromise: null, fallback: false };
+  const state = { seriesKey: null, groupKey: null, idx: 0, autoNext: true, player: null, playerReady: false, wantedId: null, ytApiPromise: null, fallback: false, isPlaying: false, resetArmed: false, resetArmT: null, toastT: null };
   try { state.autoNext = localStorage.getItem(AUTO_KEY) !== "0"; } catch (e) {}
 
   const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
@@ -9727,11 +9823,12 @@
   const curSeries = () => RVA_SERIES.find((s) => s.key === state.seriesKey) || null;
   const curGroup = () => { const s = curSeries(); if (!s || !s.groups) return null; return s.groups.find((g) => g.key === state.groupKey) || null; };
   const seriesItems = (s) => { if (!s) return []; if (!s.groups) return s.items || []; return s.groups.reduce((acc, g) => acc.concat(g.items), []); };
-  const curItems = () => { const s = curSeries(); if (!s) return []; if (s.groups) { const g = curGroup(); return g ? g.items : []; } return s.items; };
+  // curItems()는 아래 2-2의 재생목록 편집(순서·빼기)을 반영한 목록을 돌려준다.
   const curItem = () => { const items = curItems(); return items[state.idx] || null; };
   const setHint = (text) => { const el = document.getElementById("rva-hint"); if (el) el.textContent = text; };
   // 유튜브 재생 상태를 눈송이 캔버스(전역)와 탭 스크립트에 전달
   const setFramePlaying = (on) => {
+    state.isPlaying = Boolean(on);
     window.__rvaYtPlaying = Boolean(on);
     if (typeof window.__rpSyncYtPlayingFromUi === "function") window.__rpSyncYtPlayingFromUi();
   };
@@ -9746,7 +9843,7 @@
           '<span class="rva-card-sub">' + esc(s.sub) + '</span>' +
           '<span class="rva-card-desc">' + esc(s.desc) + '</span>' +
         '</span>' +
-        '<span class="rva-card-meta"><span class="rva-count">' + seriesItems(s).length + '개 영상</span><span class="rva-arrow" aria-hidden="true">›</span></span>' +
+        '<span class="rva-card-meta"><span class="rva-count">' + seriesVisibleItems(s).length + '개 영상</span><span class="rva-arrow" aria-hidden="true">›</span></span>' +
       '</button>'
     ).join("");
     gridEl.querySelectorAll("[data-rva-series]").forEach((b) => b.addEventListener("click", () => openSeries(b.dataset.rvaSeries)));
@@ -9765,9 +9862,11 @@
   function showSeriesList() {
     destroyPlayer();
     state.seriesKey = null; state.groupKey = null; state.idx = 0; state.wantedId = null;
+    resetArmState();
     detailView.hidden = true;
     detailView.innerHTML = "";
     seriesView.hidden = false;
+    renderSeriesGrid();
     scrollToVideos();
   }
 
@@ -9845,7 +9944,7 @@
   function renderMemberSelect() {
     const s = curSeries();
     if (!s || !s.groups) return;
-    const total = seriesItems(s).length;
+    const total = seriesVisibleItems(s).length;
     detailView.innerHTML =
       '<button type="button" class="rva-back" id="rva-back">← 전체 시리즈</button>' +
       '<div class="rva-members">' +
@@ -9861,7 +9960,7 @@
                 '<span class="rva-member-name">' + esc(g.name) + '</span>' +
                 '<span class="rva-member-desc">' + esc(g.desc) + '</span>' +
               '</span>' +
-              '<span class="rva-member-meta"><span class="rva-count">' + g.items.length + '편</span><span class="rva-arrow" aria-hidden="true">›</span></span>' +
+              '<span class="rva-member-meta"><span class="rva-count">' + resolveList(g.items || [], loadPl(plKeyFor(s, g))).length + '편</span><span class="rva-arrow" aria-hidden="true">›</span></span>' +
             '</button>'
           ).join("") +
         '</div>' +
@@ -9880,11 +9979,13 @@
     const s = curSeries();
     if (!s) return;
     const g = curGroup();
+    const raw = curRawItems();
+    if (!raw.length) return;
     const items = curItems();
-    if (!items.length) return;
     const backLabel = s.groups ? "← 멤버 선택" : "← 전체 시리즈";
     const headTitle = g ? (g.name + " 직캠") : s.title;
     const headEmoji = g ? g.emoji : s.emoji;
+    resetArmState();
     detailView.innerHTML =
       '<button type="button" class="rva-back" id="rva-back">' + backLabel + '</button>' +
       '<div class="rva-player">' +
@@ -9908,29 +10009,369 @@
         '</div>' +
         '<p class="rva-hint" id="rva-hint">' + (s.groups ? '재생을 누르면 이 자리에서 바로 재생돼요. 한 편이 끝나면 다음 직캠으로 자동으로 넘어가요!' : '재생을 누르면 이 자리에서 바로 재생돼요. 한 편이 끝나면 자동으로 다음 회차로 넘어가요!') + '</p>' +
       '</div>' +
-      '<div class="rva-list-head"><strong>' + headEmoji + ' ' + esc(headTitle) + ' 전체 회차</strong><span>' + items.length + '개</span></div>' +
-      '<div class="rva-list" id="rva-list">' +
-        items.map((it, i) =>
-          '<button type="button" class="rva-row" data-rva-idx="' + i + '">' +
-            '<span class="rva-thumb"><img src="' + thumbSm(it.id) + '" alt="" loading="lazy" decoding="async" />' + (durOf(it) ? '<span class="rva-dur">' + durOf(it) + '</span>' : '') + '</span>' +
-            '<span class="rva-row-body">' +
-              (it.ep ? '<span class="rva-row-ep">' + esc(it.ep) + '</span>' : '') +
-              '<span class="rva-row-title">' + esc(it.t) + '</span>' +
-              '<span class="rva-row-meta">' + esc(it.ep ? String(it.m).replace(/^EP\.\d+ · /, "") : it.m) + '</span>' +
-            '</span>' +
-            '<span class="rva-now-dot" aria-hidden="true"></span>' +
-          '</button>'
-        ).join("") +
-      '</div>';
+      '<div class="rva-list-head">' +
+        '<strong>' + headEmoji + ' ' + esc(headTitle) + ' 전체 회차</strong>' +
+        '<span class="rva-list-tools">' +
+          '<span class="rva-list-count" id="rva-list-count">' + items.length + '개</span>' +
+          '<button type="button" class="rva-reset" id="rva-reset" disabled>↺ 목록 초기화</button>' +
+        '</span>' +
+      '</div>' +
+      '<div class="rva-list" id="rva-list"></div>';
 
     document.getElementById("rva-back").addEventListener("click", backToSeries);
     document.getElementById("rva-facade").addEventListener("click", () => playIndex(state.idx));
     document.getElementById("rva-prev").addEventListener("click", () => { if (state.idx > 0) playIndex(state.idx - 1); });
     document.getElementById("rva-next").addEventListener("click", () => { const its = curItems(); if (state.idx < its.length - 1) playIndex(state.idx + 1); });
     document.getElementById("rva-auto").addEventListener("click", toggleAutoNext);
-    detailView.querySelectorAll("[data-rva-idx]").forEach((row) => row.addEventListener("click", () => playIndex(Number(row.dataset.rvaIdx))));
+    document.getElementById("rva-reset").addEventListener("click", onResetClick);
     syncAutoBtn();
-    syncNowUi(false);
+    renderListRows();
+  }
+
+  // ---------- 2-2. 재생목록 편집: 순서 옮기기(≡ 드래그 · ▲ ▼) · 빼기(✕) · 초기화(↺) ----------
+  // 저장: localStorage "rescene_rva_pl_<series>" (멤버 직캠은 "rescene_rva_pl_fancam_<member>")
+  //   값: { order: [videoId, ...], hidden: [videoId, ...] }
+  //   서버에 새 영상이 추가되면 order에 없는 신규 ID(단 hidden이 아닌 것)가 원래 순서대로 뒤에 자동으로 붙는다.
+  const PL_PREFIX = "rescene_rva_pl_";
+  const plKeyFor = (s, g) => PL_PREFIX + (g ? ("fancam_" + g.key) : s.key);
+
+  function curRawItems() {
+    const s = curSeries();
+    if (!s) return [];
+    if (s.groups) { const g = curGroup(); return g ? (g.items || []) : []; }
+    return s.items || [];
+  }
+
+  function loadPl(key) {
+    try {
+      const raw = localStorage.getItem(key);
+      if (!raw) return null;
+      const o = JSON.parse(raw);
+      if (!o || typeof o !== "object") return null;
+      const order = Array.isArray(o.order) ? o.order.filter((x) => typeof x === "string") : [];
+      const hidden = Array.isArray(o.hidden) ? o.hidden.filter((x) => typeof x === "string") : [];
+      if (!order.length && !hidden.length) return null;
+      return { order: order, hidden: hidden };
+    } catch (e) { return null; }
+  }
+
+  function savePlaylist(key, raw, visibleItems, hiddenIds) {
+    const rawIds = new Set(raw.map((it) => it.id));
+    const hidden = Array.from(new Set(hiddenIds || [])).filter((id) => rawIds.has(id));
+    const visIds = visibleItems.map((it) => it.id);
+    const isDefault = hidden.length === 0 && visIds.length === raw.length && visIds.every((id, i) => id === raw[i].id);
+    try {
+      if (isDefault) localStorage.removeItem(key);
+      else localStorage.setItem(key, JSON.stringify({ order: visIds, hidden: hidden }));
+    } catch (e) {}
+  }
+
+  function resolveList(raw, pl) {
+    if (!pl) return raw.slice();
+    const byId = new Map();
+    raw.forEach((it) => { if (!byId.has(it.id)) byId.set(it.id, it); });
+    const hidden = new Set(pl.hidden);
+    const out = [], used = new Set();
+    pl.order.forEach((id) => {
+      if (used.has(id) || hidden.has(id)) return;
+      const it = byId.get(id);
+      if (!it) return;
+      used.add(id); out.push(it);
+    });
+    // 아직 order에 없는 신규 영상(숨김 제외)은 원래 순서 그대로 뒤에 이어 붙임
+    raw.forEach((it) => {
+      if (used.has(it.id) || hidden.has(it.id)) return;
+      used.add(it.id); out.push(it);
+    });
+    return out;
+  }
+
+  function curList() {
+    const s = curSeries();
+    if (!s) return { series: null, group: null, raw: [], items: [], key: "", hidden: [], edited: false };
+    const g = curGroup();
+    const raw = g ? (g.items || []) : (s.items || []);
+    const key = plKeyFor(s, g);
+    const pl = loadPl(key);
+    const items = resolveList(raw, pl);
+    const hidden = pl ? pl.hidden : [];
+    const edited = !(hidden.length === 0 && items.length === raw.length && items.every((it, i) => it.id === raw[i].id));
+    return { series: s, group: g, raw: raw, items: items, key: key, hidden: hidden, edited: edited };
+  }
+  const curItems = () => curList().items;
+  const seriesVisibleItems = (s) => {
+    if (!s) return [];
+    if (!s.groups) return resolveList(s.items || [], loadPl(plKeyFor(s, null)));
+    return s.groups.reduce((acc, g) => acc.concat(resolveList(g.items || [], loadPl(plKeyFor(s, g)))), []);
+  };
+
+  function resetArmState() {
+    state.resetArmed = false;
+    if (state.resetArmT) { clearTimeout(state.resetArmT); state.resetArmT = null; }
+  }
+
+  function rvaToast(msg) {
+    let t = document.getElementById("rva-toast");
+    if (!t) {
+      t = document.createElement("div");
+      t.id = "rva-toast";
+      t.className = "rva-toast";
+      t.setAttribute("role", "status");
+      document.body.appendChild(t);
+    }
+    t.textContent = msg;
+    t.classList.add("show");
+    clearTimeout(state.toastT);
+    state.toastT = setTimeout(() => t.classList.remove("show"), 1900);
+  }
+
+  function updateResetBtn(edited) {
+    const b = document.getElementById("rva-reset");
+    if (!b) return;
+    b.disabled = !edited;
+    b.classList.toggle("armed", Boolean(edited && state.resetArmed));
+    b.textContent = state.resetArmed ? "↺ 정말 초기화?" : "↺ 목록 초기화";
+    b.setAttribute("aria-label", state.resetArmed ? "한 번 더 누르면 원래 목록과 순서로 초기화" : "목록을 원래 순서로 초기화");
+  }
+
+  function rowHtml(it, i, total) {
+    const dur = durOf(it);
+    const meta = it.ep ? String(it.m).replace(/^EP\.\d+ · /, "") : it.m;
+    const label = (it.ep ? it.ep + " · " : "") + it.t;
+    return '<div class="rva-item" data-vid="' + esc(it.id) + '">' +
+      '<div class="rva-row" data-rva-idx="' + i + '">' +
+        '<button type="button" class="rva-main" aria-label="' + esc(label) + ' 재생">' +
+          '<span class="rva-thumb"><img src="' + thumbSm(it.id) + '" alt="" loading="lazy" decoding="async" />' + (dur ? '<span class="rva-dur">' + dur + '</span>' : '') + '</span>' +
+          '<span class="rva-row-body">' +
+            (it.ep ? '<span class="rva-row-ep">' + esc(it.ep) + '</span>' : '') +
+            '<span class="rva-row-title">' + esc(it.t) + '</span>' +
+            '<span class="rva-row-meta">' + esc(meta) + '</span>' +
+          '</span>' +
+          '<span class="rva-now-dot" aria-hidden="true"></span>' +
+        '</button>' +
+        '<div class="rva-row-tools">' +
+          '<button type="button" class="rva-tool rva-grip" data-act="grip" aria-label="잡아서 위아래로 순서 옮기기" title="잡아서 순서 옮기기">≡</button>' +
+          '<button type="button" class="rva-tool" data-act="up" aria-label="위로 옮기기" title="위로"' + (i === 0 ? ' disabled' : '') + '>▲</button>' +
+          '<button type="button" class="rva-tool" data-act="down" aria-label="아래로 옮기기" title="아래로"' + (i === total - 1 ? ' disabled' : '') + '>▼</button>' +
+          '<button type="button" class="rva-tool rva-del" data-act="del" aria-label="목록에서 빼기" title="목록에서 빼기">✕</button>' +
+        '</div>' +
+      '</div>' +
+    '</div>';
+  }
+
+  function renderListRows() {
+    const s = curSeries();
+    if (!s) return;
+    const listEl = document.getElementById("rva-list");
+    if (!listEl) return;
+    const c = curList();
+    const items = c.items;
+    if (items.length && state.idx >= items.length) state.idx = items.length - 1;
+    const countEl = document.getElementById("rva-list-count");
+    if (countEl) countEl.textContent = items.length + "개";
+    updateResetBtn(c.edited);
+    if (!items.length) {
+      listEl.innerHTML =
+        '<div class="rva-empty">' +
+          '<span class="rva-empty-emoji" aria-hidden="true">🙈</span>' +
+          '<strong>표시할 영상이 없어요</strong>' +
+          '<span class="rva-empty-sub">목록에서 모든 영상을 뺐어요. 원래 목록으로 다시 채워볼까요?</span>' +
+          '<button type="button" class="rva-restore" id="rva-restore">↺ 기본 목록 복구</button>' +
+        '</div>';
+      const rb = document.getElementById("rva-restore");
+      if (rb) rb.addEventListener("click", doReset);
+      syncNowUi(false);
+      return;
+    }
+    listEl.innerHTML = items.map((it, i) => rowHtml(it, i, items.length)).join("");
+    listEl.querySelectorAll(".rva-main").forEach((btn) => {
+      btn.addEventListener("click", () => {
+        const row = btn.closest(".rva-row");
+        if (row) playIndex(Number(row.dataset.rvaIdx));
+      });
+    });
+    listEl.querySelectorAll(".rva-tool").forEach((btn) => {
+      const act = btn.dataset.act;
+      if (act === "grip") { bindDragHandle(btn, listEl); return; }
+      btn.addEventListener("click", (ev) => {
+        ev.preventDefault();
+        ev.stopPropagation();
+        const row = btn.closest(".rva-row");
+        if (!row) return;
+        const i = Number(row.dataset.rvaIdx);
+        if (act === "up") moveItem(i, -1);
+        else if (act === "down") moveItem(i, 1);
+        else if (act === "del") removeItem(i);
+      });
+    });
+    syncNowUi(state.isPlaying);
+  }
+
+  function applyListChange(nextVisible) {
+    const c = curList();
+    if (!c.series) return;
+    const prevId = c.items[state.idx] ? c.items[state.idx].id : null;
+    savePlaylist(c.key, c.raw, nextVisible, c.hidden);
+    const after = curList();
+    const found = prevId ? after.items.findIndex((it) => it.id === prevId) : -1;
+    state.idx = found >= 0 ? found : Math.max(0, Math.min(state.idx, after.items.length - 1));
+    renderListRows();
+  }
+
+  function moveItem(idx, dir) {
+    const c = curList();
+    const j = idx + dir;
+    if (j < 0 || j >= c.items.length) return;
+    const next = c.items.slice();
+    const tmp = next[idx]; next[idx] = next[j]; next[j] = tmp;
+    applyListChange(next);
+    rvaToast("순서를 옮겼어요 · 이제 " + (j + 1) + "번째예요");
+  }
+
+  function removeItem(idx) {
+    const c = curList();
+    if (idx < 0 || idx >= c.items.length) return;
+    const removed = c.items[idx];
+    const wasCurrent = state.idx === idx;
+    const wasPlaying = Boolean(state.isPlaying && state.wantedId === removed.id);
+    const hidden = c.hidden.concat([removed.id]);
+    const nextVisible = c.items.filter((_, i) => i !== idx);
+    savePlaylist(c.key, c.raw, nextVisible, hidden);
+
+    if (!nextVisible.length) {
+      destroyPlayer();
+      state.idx = 0;
+      state.wantedId = null;
+      renderListRows();
+      rvaToast("목록에서 모두 뺐어요 · ↺ 기본 목록 복구로 되돌릴 수 있어요");
+      return;
+    }
+
+    if (wasCurrent) {
+      // 빼낸 자리로 다음 영상이 당겨져 옴 (없으면 이전 영상 = 마지막 자리)
+      state.idx = Math.min(idx, nextVisible.length - 1);
+      if (!wasPlaying) state.wantedId = null;
+      renderListRows();
+      if (wasPlaying) playIndex(state.idx);
+    } else {
+      const curId = c.items[state.idx] ? c.items[state.idx].id : null;
+      const found = curId ? nextVisible.findIndex((it) => it.id === curId) : -1;
+      state.idx = found >= 0 ? found : Math.min(state.idx, nextVisible.length - 1);
+      renderListRows();
+    }
+    rvaToast("목록에서 뺐어요 · ↺ 초기화로 되돌릴 수 있어요");
+  }
+
+  function doReset() {
+    const c = curList();
+    if (!c.series || !c.edited) return;
+    const curId = c.items[state.idx] ? c.items[state.idx].id : null;
+    try { localStorage.removeItem(c.key); } catch (e) {}
+    resetArmState();
+    const after = curList();
+    if (!after.items.length) { renderListRows(); return; }
+    const found = curId ? after.items.findIndex((it) => it.id === curId) : -1;
+    state.idx = found >= 0 ? found : 0;
+    renderListRows();
+    rvaToast("원래 목록과 순서로 되돌렸어요");
+  }
+
+  function onResetClick() {
+    const c = curList();
+    if (!c.edited) return;
+    if (!state.resetArmed) {
+      state.resetArmed = true;
+      updateResetBtn(c.edited);
+      clearTimeout(state.resetArmT);
+      state.resetArmT = setTimeout(() => { state.resetArmed = false; updateResetBtn(curList().edited); }, 3500);
+      rvaToast("한 번 더 누르면 원래 목록으로 돌아가요");
+      return;
+    }
+    doReset();
+  }
+
+  function bindDragHandle(handle, listEl) {
+    handle.addEventListener("touchstart", (te) => { te.preventDefault(); }, { passive: false });
+    handle.addEventListener("click", (ev) => { ev.preventDefault(); ev.stopPropagation(); });
+    handle.addEventListener("pointerdown", (ev) => {
+      ev.preventDefault();
+      ev.stopPropagation();
+      const wrap = handle.closest(".rva-item");
+      if (!wrap) return;
+      const pointerId = ev.pointerId;
+      // DOM에서 wrap을 위아래로 옮기면(insertBefore) 포인터 캡처가 풀리므로 window에서 추적
+      const initRect = wrap.getBoundingClientRect();
+      const grabOffset = ev.clientY - (initRect.top + initRect.height / 2);
+      wrap.classList.add("dragging");
+      wrap.style.willChange = "transform";
+      wrap.style.zIndex = "30";
+      listEl.style.touchAction = "none";
+
+      const reposition = (clientY) => {
+        // layout 위치를 정확히 재도록 transform을 잠시 비움
+        wrap.style.transform = "";
+        const siblings = Array.from(listEl.querySelectorAll(".rva-item")).filter((el) => el !== wrap);
+        let inserted = false;
+        for (const sib of siblings) {
+          const r = sib.getBoundingClientRect();
+          if (clientY < r.top + r.height / 2) {
+            if (wrap.nextSibling !== sib) listEl.insertBefore(wrap, sib);
+            inserted = true;
+            break;
+          }
+        }
+        if (!inserted && siblings.length) {
+          const last = siblings[siblings.length - 1];
+          if (last.nextSibling !== wrap) listEl.insertBefore(wrap, last.nextSibling);
+        }
+        const baseRect = wrap.getBoundingClientRect();
+        const baseMid = baseRect.top + baseRect.height / 2;
+        const shift = (clientY - grabOffset) - baseMid;
+        wrap.style.transform = "translateY(" + Math.round(shift) + "px)";
+        // 화면 위/아래 끝에 가까우면 페이지를 살살 자동 스크롤
+        if (clientY < 84) window.scrollBy(0, -10);
+        else if (clientY > window.innerHeight - 96) window.scrollBy(0, 10);
+      };
+
+      const onMove = (me) => { if (me.pointerId !== pointerId) return; me.preventDefault(); reposition(me.clientY); };
+
+      let finished = false;
+      const onUp = (ue) => {
+        if (finished) return;
+        if (ue && ue.pointerId !== undefined && ue.pointerId !== pointerId) return;
+        finished = true;
+        window.removeEventListener("pointermove", onMove, true);
+        window.removeEventListener("pointerup", onUp, true);
+        window.removeEventListener("pointercancel", onUp, true);
+        // 드롭 직후 따라오는 click이 목록 행(재생 버튼)으로 새지 않게 잠깐 삼킴
+        const swallowClick = (ce) => { if (ce.target && ce.target.closest && ce.target.closest('#rva-list')) { ce.preventDefault(); ce.stopPropagation(); } };
+        window.addEventListener("click", swallowClick, true);
+        setTimeout(() => window.removeEventListener("click", swallowClick, true), 80);
+        wrap.classList.remove("dragging");
+        wrap.style.transform = "";
+        wrap.style.willChange = "";
+        wrap.style.zIndex = "";
+        listEl.style.touchAction = "";
+        const ids = Array.from(listEl.querySelectorAll(".rva-item")).map((el) => el.dataset.vid);
+        const c = curList();
+        const byId = new Map(c.items.map((it) => [it.id, it]));
+        const next = ids.map((id) => byId.get(id)).filter(Boolean);
+        if (next.length === c.items.length && !next.some((it, i) => it.id !== c.items[i].id)) {
+          renderListRows();
+          return;
+        }
+        if (next.length === c.items.length) {
+          applyListChange(next);
+          rvaToast("순서를 옮겼어요");
+        } else {
+          renderListRows();
+        }
+      };
+
+      window.addEventListener("pointermove", onMove, { capture: true, passive: false });
+      window.addEventListener("pointerup", onUp, true);
+      window.addEventListener("pointercancel", onUp, true);
+    });
   }
 
   function syncAutoBtn() {
@@ -9953,20 +10394,39 @@
     if (!s) return;
     const items = curItems();
     const it = items[state.idx];
-    if (!it) return;
     const titleEl = document.getElementById("rva-now-title");
+    const cnt = document.getElementById("rva-counter");
+    const prev = document.getElementById("rva-prev");
+    const next = document.getElementById("rva-next");
+    const link = document.getElementById("rva-open-yt");
+    const wrap = document.getElementById("rva-frame-wrap");
+    const playerBox = detailView.querySelector(".rva-player");
+    if (!it) {
+      if (playerBox) playerBox.classList.add("is-empty");
+      if (titleEl) titleEl.textContent = "표시할 영상이 없어요";
+      const fac0 = document.getElementById("rva-facade");
+      if (fac0) fac0.setAttribute("aria-label", "재생할 영상 없음");
+      if (wrap) wrap.classList.remove("is-playing");
+      setFramePlaying(false);
+      if (prev) prev.disabled = true;
+      if (next) next.disabled = true;
+      if (cnt) cnt.textContent = "0 / 0";
+      if (link) { link.setAttribute("href", "#"); link.style.opacity = "0.45"; }
+      detailView.querySelectorAll(".rva-row").forEach((row) => { row.classList.remove("playing"); row.removeAttribute("aria-current"); });
+      return;
+    }
+    if (playerBox) playerBox.classList.remove("is-empty");
     if (titleEl) titleEl.textContent = (it.ep ? it.ep + " · " : "") + it.t;
     const img = document.getElementById("rva-facade-img");
     if (img && img.dataset.vid !== it.id) { img.src = thumbBig(it.id); img.dataset.vid = it.id; }
     const fac = document.getElementById("rva-facade");
     if (fac) fac.setAttribute("aria-label", it.t + " 재생");
-    const wrap = document.getElementById("rva-frame-wrap");
     if (wrap) wrap.classList.toggle("is-playing", Boolean(playing));
     setFramePlaying(playing);
-    const prev = document.getElementById("rva-prev"); if (prev) prev.disabled = state.idx <= 0;
-    const next = document.getElementById("rva-next"); if (next) next.disabled = state.idx >= items.length - 1;
-    const cnt = document.getElementById("rva-counter"); if (cnt) cnt.textContent = (state.idx + 1) + " / " + items.length;
-    const link = document.getElementById("rva-open-yt"); if (link) link.href = "https://www.youtube.com/watch?v=" + it.id;
+    if (prev) prev.disabled = state.idx <= 0;
+    if (next) next.disabled = state.idx >= items.length - 1;
+    if (cnt) cnt.textContent = (state.idx + 1) + " / " + items.length;
+    if (link) { link.href = "https://www.youtube.com/watch?v=" + it.id; link.style.opacity = ""; }
     detailView.querySelectorAll(".rva-row").forEach((row) => {
       const on = Number(row.dataset.rvaIdx) === state.idx;
       row.classList.toggle("playing", on);
