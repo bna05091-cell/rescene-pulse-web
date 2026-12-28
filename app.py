@@ -1,5 +1,6 @@
 import base64
 import hashlib
+import ipaddress
 import json
 import math
 import os
@@ -7,6 +8,7 @@ import re
 import hmac
 import secrets
 import sqlite3
+import threading
 import time
 import unicodedata
 from datetime import datetime, timedelta, timezone
@@ -16,7 +18,10 @@ from werkzeug.security import check_password_hash, generate_password_hash
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
-app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
+# SECRET_KEY: 환경변수가 있으면 그것을 쓰고, 없으면 init 시점에 DB(settings)에 영구 저장된 키를 불러오거나
+# 최초 1회 생성해 저장한다(재시작마다 랜덤 키가 바뀌어 관리자 로그아웃·UV 중복이 생기는 문제 방지).
+_ENV_SECRET_KEY = os.environ.get("SECRET_KEY") or ""
+app.secret_key = _ENV_SECRET_KEY or secrets.token_hex(32)
 # 보안: 평문 기본 비밀번호를 코드에 하드코딩하지 않음. (DB의 admin_password_hash 또는 서버 환경변수로만 인증)
 ADMIN_PASSWORD = os.environ.get("ADMIN_PASSWORD") or ""
 app.config["SESSION_COOKIE_HTTPONLY"] = True
@@ -50,6 +55,18 @@ ARCADE_CSP = (
     "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; "
     "font-src https://fonts.gstatic.com; img-src 'self' data:; connect-src 'self'; "
     "object-src 'none'; base-uri 'self'; form-action 'none'; frame-ancestors 'self'"
+)
+# 메인 페이지 CSP — 이 사이트가 실제로 쓰는 외부 출처만 허용
+# (Apple 앨범아트 mzstatic, iTunes 미리듣기, YouTube 썸네일/iframe)
+MAIN_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline' https://www.youtube.com https://s.ytimg.com; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https://i.ytimg.com https://i9.ytimg.com https://is1-ssl.mzstatic.com; "
+    "media-src 'self' blob: data: https://audio-ssl.itunes.apple.com; "
+    "frame-src https://www.youtube.com https://www.youtube-nocookie.com; "
+    "connect-src 'self'; font-src 'self' data:; "
+    "object-src 'none'; base-uri 'self'; form-action 'self'; frame-ancestors 'self'"
 )
 
 
@@ -108,12 +125,31 @@ def _set_setting(conn, key, value):
     )
 
 
+# 점검 모드 상태 짧은 TTL 캐시 — 모든 요청(before_request)마다 DB를 열지 않도록 (변경 시 즉시 invalidate)
+_MAINT_CACHE_TTL = 3.0
+_maint_cache_lock = threading.Lock()
+_maint_cache = {"expires": 0.0, "enabled": False, "message": MAINTENANCE_DEFAULT_MESSAGE}
+
+
+def invalidate_maintenance_cache():
+    with _maint_cache_lock:
+        _maint_cache["expires"] = 0.0
+
+
 def get_maintenance_state():
     """(enabled: bool, message: str) — DB 조회 실패 시 안전하게 OFF."""
+    now = time.monotonic()
+    with _maint_cache_lock:
+        if _maint_cache["expires"] > now:
+            return bool(_maint_cache["enabled"]), _maint_cache["message"]
     try:
         with get_db() as conn:
             enabled = _get_setting(conn, "maintenance_mode", "0") == "1"
             message = (_get_setting(conn, "maintenance_message", "") or "").strip() or MAINTENANCE_DEFAULT_MESSAGE
+        with _maint_cache_lock:
+            _maint_cache["enabled"] = bool(enabled)
+            _maint_cache["message"] = message
+            _maint_cache["expires"] = time.monotonic() + _MAINT_CACHE_TTL
         return enabled, message
     except Exception:
         return False, MAINTENANCE_DEFAULT_MESSAGE
@@ -359,6 +395,13 @@ def save_visitor_cookie(resp):
     resp.headers.setdefault("X-Content-Type-Options", "nosniff")
     resp.headers.setdefault("X-Frame-Options", "SAMEORIGIN")
     resp.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+    # 보안 헤더 보강
+    if request.is_secure or os.environ.get("HSTS_ALWAYS", "1") == "1":
+        resp.headers.setdefault("Strict-Transport-Security", "max-age=31536000")
+    resp.headers.setdefault(
+        "Permissions-Policy",
+        "camera=(), microphone=(), geolocation=(), payment=(), usb=(), magnetometer=(), gyroscope=(), accelerometer=()",
+    )
     return resp
 
 
@@ -387,6 +430,7 @@ def serve_index():
     resp = send_from_directory(BASE_DIR, "index.html")
     # 점검 모드를 켜고 끄는 즉시 반영되도록 메인 문서는 캐시하지 않음
     resp.headers["Cache-Control"] = "no-store, no-cache, must-revalidate, max-age=0"
+    resp.headers["Content-Security-Policy"] = MAIN_CSP
     if resp.status_code == 200:
         _record_visit("site")
     return resp
@@ -394,11 +438,16 @@ def serve_index():
 
 @app.get("/<path:filename>")
 def serve_static_asset(filename):
+    # /api/ 경로 중 어떤 라우트에도 안 걸린 요청은 JSON 404로 통일
+    if filename == "api" or filename.startswith("api/"):
+        return _api_error(404, "요청한 API를 찾을 수 없어요.")
     if filename in ("bgm.mp3", "hero-bg.jpg", "minami.jpg"):
-        return send_from_directory(BASE_DIR, filename)
+        resp = send_from_directory(BASE_DIR, filename)
+        resp.headers["Cache-Control"] = "public, max-age=604800"
+        return resp
     if filename in ICON_STATIC_FILES:
         resp = send_from_directory(BASE_DIR, filename)
-        resp.headers["Cache-Control"] = "public, max-age=86400"
+        resp.headers["Cache-Control"] = "public, max-age=604800"
         return resp
     return ("Not Found", 404)
 
@@ -406,6 +455,13 @@ def serve_static_asset(filename):
 # ===== 검색엔진(SEO): robots.txt · sitemap.xml =====
 SITE_ORIGIN = "https://ji1313.pythonanywhere.com"
 SITEMAP_LASTMOD = "2026-12-25"
+
+
+def _file_mtime_day(path, fallback=SITEMAP_LASTMOD):
+    try:
+        return datetime.fromtimestamp(os.path.getmtime(path), timezone.utc).strftime("%Y-%m-%d")
+    except Exception:
+        return fallback
 
 
 @app.get("/robots.txt")
@@ -423,18 +479,20 @@ def robots_txt():
 
 @app.get("/sitemap.xml")
 def sitemap_xml():
+    root_mod = _file_mtime_day(os.path.join(BASE_DIR, "index.html"))
+    arcade_mod = _file_mtime_day(os.path.join(ARCADE_DIR, "index.html"))
     body = (
         '<?xml version="1.0" encoding="UTF-8"?>\n'
         '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">\n'
         "  <url>\n"
         f"    <loc>{SITE_ORIGIN}/</loc>\n"
-        f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
+        f"    <lastmod>{root_mod}</lastmod>\n"
         "    <changefreq>daily</changefreq>\n"
         "    <priority>1.0</priority>\n"
         "  </url>\n"
         "  <url>\n"
         f"    <loc>{SITE_ORIGIN}/arcade/</loc>\n"
-        f"    <lastmod>{SITEMAP_LASTMOD}</lastmod>\n"
+        f"    <lastmod>{arcade_mod}</lastmod>\n"
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.8</priority>\n"
         "  </url>\n"
@@ -476,7 +534,11 @@ def arcade_static(filename):
     if not (full == base or full.startswith(base + os.sep)) or not os.path.isfile(full):
         return ("Not Found", 404)
     resp = send_from_directory(ARCADE_DIR, safe)
-    resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    # index.html이 ?v= 버전 쿼리를 붙여 요청한 정적 자산은 길게 캐시 (버전이 바뀌면 새 URL)
+    if request.args.get("v"):
+        resp.headers["Cache-Control"] = "public, max-age=604800, immutable"
+    else:
+        resp.headers["Cache-Control"] = "no-cache, must-revalidate"
     return resp
 
 
@@ -739,8 +801,19 @@ def normalize_for_filter(raw: str) -> str:
     return s
 
 
+SAFE_WORD_EXCEPTIONS = ("섹션", "시바견", "한남동", "가슴", "노출", "사정")
+
+
+def _mask_safe_words(s: str) -> str:
+    """금칙어 오탐 예외: 일상 단어는 같은 길이의 자리표시자로 가려 금칙어 검사에서 제외."""
+    for w in SAFE_WORD_EXCEPTIONS:
+        if w in s:
+            s = s.replace(w, "□" * len(w))
+    return s
+
+
 def is_blocked_text(raw: str) -> bool:
-    s = normalize_for_filter(raw)
+    s = _mask_safe_words(normalize_for_filter(raw))
     low = s.lower()
     # 숫자/특수기호 우회 영문 욕설 정규화 (sh1t, f*ck, b!tch, a$$hole 등)
     leet = (
@@ -800,9 +873,7 @@ def is_blocked_text(raw: str) -> bool:
     return False
 
 
-def get_db():
-    conn = sqlite3.connect(DB_PATH, timeout=10)
-    conn.row_factory = sqlite3.Row
+def _init_db_schema(conn):
     conn.execute(
         """
         CREATE TABLE IF NOT EXISTS chats (
@@ -946,13 +1017,136 @@ def get_db():
     conn.execute(
         "CREATE INDEX IF NOT EXISTS idx_daily_visits_day ON daily_visits (day)"
     )
+
+
+DB_INIT_LOCK = threading.Lock()
+_db_initialized = False
+
+
+def _open_db_connection():
+    conn = sqlite3.connect(DB_PATH, timeout=10)
+    conn.row_factory = sqlite3.Row
+    conn.execute("PRAGMA busy_timeout=5000")
+    conn.execute("PRAGMA synchronous=NORMAL")
     return conn
 
 
+def init_db():
+    """앱 시작 시 1회만 스키마 초기화 + WAL 모드 설정 (예전에는 get_db()마다 DDL 12회 실행)."""
+    global _db_initialized
+    with DB_INIT_LOCK:
+        if _db_initialized:
+            return
+        conn = sqlite3.connect(DB_PATH, timeout=10)
+        try:
+            conn.execute("PRAGMA journal_mode=WAL")
+            conn.execute("PRAGMA synchronous=NORMAL")
+            conn.execute("PRAGMA busy_timeout=5000")
+            _init_db_schema(conn)
+            conn.commit()
+        finally:
+            conn.close()
+        _db_initialized = True
+
+
+def get_db():
+    """요청 단위로 재사용하는 SQLite 연결 (teardown에서 닫힘)."""
+    conn = getattr(g, "_db", None)
+    if conn is None:
+        conn = _open_db_connection()
+        g._db = conn
+    return conn
+
+
+@app.teardown_appcontext
+def _close_db(exc):
+    conn = g.pop("_db", None)
+    if conn is not None:
+        try:
+            conn.close()
+        except Exception:
+            pass
+
+
+def _load_or_create_secret_key():
+    """SECRET_KEY 고정: 환경변수 → DB settings → 최초 1회 생성 후 DB에 영구 저장."""
+    if _ENV_SECRET_KEY:
+        app.secret_key = _ENV_SECRET_KEY
+        return
+    try:
+        conn = sqlite3.connect(DB_PATH, timeout=10)
+        conn.row_factory = sqlite3.Row
+        try:
+            row = conn.execute("SELECT value FROM settings WHERE key = 'secret_key'").fetchone()
+            if row and row["value"]:
+                app.secret_key = row["value"]
+                return
+            key = secrets.token_hex(32)
+            conn.execute("INSERT OR IGNORE INTO settings (key, value) VALUES ('secret_key', ?)", (key,))
+            conn.commit()
+            row = conn.execute("SELECT value FROM settings WHERE key = 'secret_key'").fetchone()
+            app.secret_key = row["value"] if row and row["value"] else key
+        finally:
+            conn.close()
+    except Exception:
+        pass
+
+
+# ===== 공개 쓰기 API 레이트리밋 (프로세스 내 슬라이딩 윈도우) =====
+_rl_lock = threading.Lock()
+_rl_buckets = {}
+
+
+def _rate_limit(bucket, limit, window_sec):
+    """True면 허용, False면 429. (버킷, 클라이언트 IP) 기준 슬라이딩 윈도우."""
+    key = (bucket, _client_key())
+    now = time.monotonic()
+    with _rl_lock:
+        arr = _rl_buckets.get(key)
+        if arr is None:
+            arr = []
+            _rl_buckets[key] = arr
+        cutoff = now - window_sec
+        if arr and arr[0] < cutoff:
+            keep_from = 0
+            for i, t in enumerate(arr):
+                if t >= cutoff:
+                    keep_from = i
+                    break
+            else:
+                keep_from = len(arr)
+            del arr[:keep_from]
+        if len(_rl_buckets) > 5000:
+            for k in [k for k, v in list(_rl_buckets.items()) if not v or v[-1] < cutoff][:2500]:
+                _rl_buckets.pop(k, None)
+        if len(arr) >= limit:
+            return False
+        arr.append(now)
+        return True
+
+
+def _valid_ip(candidate: str):
+    try:
+        return str(ipaddress.ip_address((candidate or "").strip()))
+    except ValueError:
+        return None
+
+
 def _client_key() -> str:
-    fwd = (request.headers.get("X-Forwarded-For") or "").split(",")[0].strip()
-    ip = fwd or (request.remote_addr or "unknown")
-    return ip
+    """신뢰할 수 있는 클라이언트 IP.
+
+    PythonAnywhere 로드밸런서는 X-Real-IP에 실제 IP를 세팅하고, X-Forwarded-For의 마지막 항목은
+    'LB가 요청을 받은 상대 IP'로 보장한다. 클라이언트가 임의로 넣은 앞쪽 항목은 신뢰하지 않는다.
+    """
+    xff = request.headers.get("X-Forwarded-For") or ""
+    parts = [p.strip() for p in xff.split(",") if p.strip()]
+    last_xff = _valid_ip(parts[-1]) if parts else None
+    xri = _valid_ip(request.headers.get("X-Real-IP") or "")
+    if last_xff:
+        return last_xff
+    if xri:
+        return xri
+    return _valid_ip(request.remote_addr or "") or "unknown"
 
 
 def _kst_today() -> str:
@@ -1032,6 +1226,8 @@ def is_owner() -> bool:
 def admin_login():
     body = request.get_json(silent=True) or {}
     pw = str(body.get("password") or "")
+    if len(pw) > 128:
+        return jsonify(ok=False, error="비밀번호가 너무 길어요."), 400
     now = int(time.time())
     key = _client_key()
     with get_db() as conn:
@@ -1070,9 +1266,13 @@ def admin_login():
 def admin_change_password():
     if not is_owner():
         return jsonify(ok=False, error="관리자만 비밀번호를 바꿀 수 있어요."), 403
+    if not _rate_limit("admin-password", 5, 600):
+        return jsonify(ok=False, error="요청이 너무 많아요. 잠시 후 다시 시도해 주세요."), 429
     body = request.get_json(silent=True) or {}
     cur_pw = str(body.get("current_password") or "")
     new_pw = str(body.get("new_password") or "")
+    if len(cur_pw) > 128:
+        return jsonify(ok=False, error="현재 비밀번호가 너무 길어요."), 400
     if len(new_pw) < 6:
         return jsonify(ok=False, error="새 비밀번호는 6자 이상으로 입력해 주세요."), 400
     if len(new_pw) > 128:
@@ -1122,7 +1322,19 @@ def get_notices(conn):
 @app.get("/api/load")
 def load():
     with get_db() as conn:
-        return jsonify(chats=get_chats(conn), photos=get_photo_meta(conn), notices=get_notices(conn))
+        payload = dict(chats=get_chats(conn), photos=get_photo_meta(conn), notices=get_notices(conn))
+    body = json.dumps(payload, ensure_ascii=False, separators=(",", ":"), sort_keys=True)
+    etag = '"' + hashlib.sha256(body.encode("utf-8")).hexdigest()[:24] + '"'
+    inm = request.headers.get("If-None-Match") or ""
+    if etag in [t.strip() for t in inm.split(",")] or inm.strip() == "*":
+        resp = Response(status=304)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "no-cache"
+        return resp
+    resp = Response(body, mimetype="application/json")
+    resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "no-cache"
+    return resp
 
 
 @app.get("/api/me")
@@ -1240,6 +1452,7 @@ def set_maintenance():
             _set_setting(conn, "maintenance_message", msg or MAINTENANCE_DEFAULT_MESSAGE)
         conn.commit()
         message = (_get_setting(conn, "maintenance_message", "") or "").strip() or MAINTENANCE_DEFAULT_MESSAGE
+    invalidate_maintenance_cache()
     return jsonify(ok=True, enabled=enabled, message=message)
 
 
@@ -1348,6 +1561,8 @@ def get_reports(conn):
 @app.post("/api/chat/<cid>/report")
 def report_chat(cid):
     reporter = get_uid()
+    if not _rate_limit("report", 12, 300):
+        return jsonify(ok=False, error="신고 요청이 너무 많아요. 잠시 후 다시 시도해 주세요."), 429
     body = request.get_json(silent=True) or {}
     reason = str(body.get("reason") or "부적절한 내용").strip()[:80] or "부적절한 내용"
     with get_db() as conn:
@@ -1402,9 +1617,12 @@ def list_my_events():
 @app.post("/api/my-events")
 def save_my_event():
     uid = get_uid()
+    if not _rate_limit("my-events", 30, 60):
+        return jsonify(ok=False, error="요청이 너무 많아요. 잠시 후 다시 시도해 주세요."), 429
     body = request.get_json(silent=True) or {}
     date_key = str(body.get("date_key") or "").strip()[:10]
-    text = str(body.get("text") or "").strip()[:60]
+    # 저장형 XSS 차단: 서버에서 <> 등 위험 문자를 제거하고 길이를 제한
+    text = _arcade_clean_text(body.get("text"), 60)
     if not re.match(r"^\d{4}-\d{2}-\d{2}$", date_key) or not text:
         return jsonify(ok=False, error="날짜와 내용을 확인해 주세요."), 400
     with get_db() as conn:
@@ -1450,6 +1668,8 @@ def get_my_bugs(conn, uid: str):
 @app.post("/api/bugs")
 def submit_bug():
     uid = get_uid()
+    if not _rate_limit("bugs", 8, 300):
+        return jsonify(ok=False, error="버그 신고가 너무 많아요. 잠시 후 다시 시도해 주세요."), 429
     body = request.get_json(silent=True) or {}
     text = str(body.get("text") or "").strip()[:300]
     time_label = str(body.get("time_label") or "").strip()[:20]
@@ -1534,7 +1754,18 @@ def get_photo(pid):
         row = conn.execute("SELECT mime, data FROM photos WHERE id = ?", (pid,)).fetchone()
     if not row:
         return Response("Not found", status=404)
-    return Response(row["data"], mimetype=row["mime"])
+    data = row["data"] or b""
+    etag = '"' + hashlib.sha256(data).hexdigest()[:24] + '"'
+    inm = request.headers.get("If-None-Match") or ""
+    if etag in [t.strip() for t in inm.split(",")] or inm.strip() == "*":
+        resp = Response(status=304)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "public, max-age=86400"
+        return resp
+    resp = Response(data, mimetype=row["mime"])
+    resp.headers["ETag"] = etag
+    resp.headers["Cache-Control"] = "public, max-age=86400"
+    return resp
 
 
 
@@ -1568,3 +1799,42 @@ def delete_photo(pid):
         conn.execute("DELETE FROM photos WHERE id = ?", (pid,))
         conn.commit()
         return jsonify(ok=True, photos=get_photo_meta(conn))
+
+
+
+# ===== /api/ 전용 JSON 에러 핸들러 (404 / 405 / 500 통일) =====
+def _api_error(status: int, message: str):
+    resp = jsonify(ok=False, error=message)
+    resp.status_code = status
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.errorhandler(404)
+def handle_404(err):
+    if (request.path or "").startswith("/api/"):
+        return _api_error(404, "요청한 API를 찾을 수 없어요.")
+    return err
+
+
+@app.errorhandler(405)
+def handle_405(err):
+    if (request.path or "").startswith("/api/"):
+        return _api_error(405, "허용되지 않는 요청 방식이에요.")
+    return err
+
+
+@app.errorhandler(500)
+def handle_500(err):
+    try:
+        app.logger.exception("unhandled error")
+    except Exception:
+        pass
+    if (request.path or "").startswith("/api/"):
+        return _api_error(500, "서버 오류가 발생했어요. 잠시 후 다시 시도해 주세요.")
+    return err
+
+
+# ===== 앱 시작 1회 초기화 (스키마 · WAL · SECRET_KEY 고정) =====
+init_db()
+_load_or_create_secret_key()

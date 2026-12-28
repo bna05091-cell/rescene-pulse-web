@@ -5,14 +5,17 @@
 (function () {
   'use strict';
   var W = 480, H = 720;
-  var THREE = window.THREE || null;
+  // three.min.js는 첫 3D 게임 실행 시 지연 로드되므로, 모듈 로드 시점이 아니라 사용 시점에 window.THREE를 읽는다
+  var THREE = null;
 
   function matFromHex(hex) {
+    THREE = window.THREE || THREE;
     return new THREE.Color(String(hex));
   }
 
   function createStage(opts) {
     opts = opts || {};
+    THREE = window.THREE || null;
     if (!THREE) return null;
     var wrap = document.getElementById('canvasWrap');
     var base = document.getElementById('gameCanvas');
@@ -212,6 +215,7 @@
     canvasTex: canvasTex,
     color: matFromHex,
     available: function () {
+      THREE = window.THREE || null;
       if (!THREE) return false;
       try {
         var c = document.createElement('canvas');

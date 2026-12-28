@@ -19,10 +19,14 @@
 <meta property="og:description" content="리센느(RESCENE) 팬 아카이브. 전곡 미리듣기, 공식 MV, 자동 D-day 달력, 소통방, 3초 듣기 게임." />
 <meta property="og:url" content="https://ji1313.pythonanywhere.com/" />
 <meta property="og:image" content="https://ji1313.pythonanywhere.com/hero-bg.jpg" />
+<meta property="og:image:width" content="843" />
+<meta property="og:image:height" content="1122" />
+<meta property="og:image:alt" content="RESCENE · PULSE — 리센느 팬 아카이브" />
 <meta name="twitter:card" content="summary_large_image" />
 <meta name="twitter:title" content="RESCENE · PULSE — 리센느 팬 아카이브" />
 <meta name="twitter:description" content="리센느(RESCENE) 팬 아카이브. 전곡 미리듣기, 공식 MV, 자동 D-day 달력, 소통방, 3초 듣기 게임." />
 <meta name="twitter:image" content="https://ji1313.pythonanywhere.com/hero-bg.jpg" />
+<meta name="twitter:image:alt" content="RESCENE · PULSE — 리센느 팬 아카이브" />
 <script type="application/ld+json">
 {
   "@context": "https://schema.org",
@@ -4274,6 +4278,220 @@
   }
 
 </style>
+<style id="rp-video-archive-style">
+  /* ===== 🎬 리센느 영상 아카이브 (YouTube 시리즈) ===== */
+  #panel-videos { scroll-margin-top: 92px; }
+  .hero-desc { word-break: keep-all; overflow-wrap: anywhere; }
+  @media (max-width: 480px) {
+    /* 상단 ❄️/☀️ 토글(우측 2개, y 42~86px)과 크리스마스 배지가 겹치지 않도록 배지를 그 아래로 내림 */
+    .rp-xmas-herobar { margin-top: 46px; }
+  }
+  /* 모바일 소형 폰트 최소 11px (하단 독 내비 라벨) */
+  @media (max-width: 640px) { .lg-nav-btn { font-size: 11px; } }
+
+  /* :focus-visible 키보드 포커스 링 (접근성) */
+  a:focus-visible, button:focus-visible, [tabindex]:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible {
+    outline: 3px solid rgba(93, 142, 245, 0.9);
+    outline-offset: 2px;
+  }
+
+  /* YouTube 썸네일 파사드 (iframe은 클릭 시에만 로드) */
+  .yt-facade {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    padding: 0; border: 0; background: #000; cursor: pointer; display: block;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .yt-facade img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .yt-facade-play {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 64px; height: 64px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 24px; color: #fff; padding-left: 4px;
+    background: rgba(255, 70, 90, 0.94);
+    box-shadow: 0 10px 30px rgba(255, 60, 80, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .yt-facade:active .yt-facade-play { transform: translate(-50%, -50%) scale(0.92); }
+  .yt-frame-wrap.is-playing .yt-facade { display: none; }
+
+  .rva-channel-bar { display: flex; flex-wrap: wrap; gap: 8px; margin: 2px 0 14px; }
+  .rva-ch-btn {
+    display: inline-flex; align-items: center; gap: 7px;
+    min-height: 42px; padding: 0 15px; border-radius: 999px;
+    font-size: 12.5px; font-weight: 800; letter-spacing: -0.01em; text-decoration: none; color: #fff;
+    background: linear-gradient(135deg, #ff4d5e, #e02d44);
+    border: 1px solid rgba(255, 255, 255, 0.42);
+    box-shadow: 0 8px 20px rgba(224, 45, 68, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.35);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  }
+  .rva-ch-btn:active { transform: scale(0.95); }
+  .rva-ch-btn.sub {
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.88), rgba(228, 238, 255, 0.72));
+    color: #244a8c; border-color: rgba(61, 108, 185, 0.26);
+    box-shadow: 0 6px 16px rgba(48, 86, 158, 0.12), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+
+  .rva-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
+  @media (min-width: 720px) { .rva-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+  @media (min-width: 1120px) { .rva-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+  .rva-card {
+    position: relative; display: flex; align-items: center; gap: 12px; width: 100%;
+    text-align: left; padding: 14px 14px 14px 16px; border-radius: 20px;
+    border: 1px solid rgba(255, 255, 255, 0.86);
+    background: rgba(255, 255, 255, 0.82);
+    backdrop-filter: blur(10px) saturate(140%);
+    -webkit-backdrop-filter: blur(10px) saturate(140%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 10px 26px rgba(38, 66, 128, 0.1);
+    color: var(--ink); cursor: pointer; overflow: hidden;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), box-shadow 0.2s ease;
+  }
+  .rva-card::before {
+    content: ""; position: absolute; left: 0; top: 14px; bottom: 14px; width: 4px;
+    border-radius: 0 4px 4px 0; background: var(--rva-accent, #5d8ef5);
+  }
+  .rva-card:hover { transform: translateY(-2px); box-shadow: 0 16px 36px rgba(48, 86, 158, 0.16); }
+  .rva-card:active { transform: scale(0.985); }
+  .rva-card-ico {
+    flex: 0 0 auto; width: 52px; height: 52px; border-radius: 16px;
+    display: grid; place-items: center; font-size: 25px;
+    background: linear-gradient(135deg, rgba(255, 255, 255, 0.9), rgba(226, 237, 255, 0.7));
+    border: 1px solid rgba(255, 255, 255, 0.85);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 12px rgba(40, 70, 130, 0.1);
+  }
+  .rva-card-body { min-width: 0; flex: 1; display: block; }
+  .rva-card-title { display: block; font-size: 15px; font-weight: 800; letter-spacing: -0.02em; }
+  .rva-card-sub { display: block; font-size: 11.5px; color: var(--ink-soft); margin-top: 2px; }
+  .rva-card-desc { display: block; font-size: 12px; color: var(--ink-soft); margin-top: 5px; line-height: 1.5; word-break: keep-all; overflow-wrap: anywhere; }
+  .rva-card-meta { flex: 0 0 auto; display: flex; flex-direction: column; align-items: flex-end; gap: 4px; }
+  .rva-count {
+    font-size: 11px; font-weight: 800; padding: 4px 9px; border-radius: 999px; white-space: nowrap;
+    background: rgba(93, 142, 245, 0.14); color: #2f55b8;
+  }
+  .rva-arrow { font-size: 17px; color: #8a9bc4; line-height: 1; }
+
+  .rva-back {
+    display: inline-flex; align-items: center; gap: 6px; min-height: 40px; padding: 0 14px;
+    border-radius: 999px; border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.82); color: var(--ink);
+    font-size: 12.5px; font-weight: 800; cursor: pointer; margin-bottom: 12px;
+    backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px);
+  }
+  .rva-back:active { transform: scale(0.96); }
+
+  .rva-player {
+    background: rgba(16, 22, 36, 0.82);
+    backdrop-filter: blur(10px) saturate(150%);
+    -webkit-backdrop-filter: blur(10px) saturate(150%);
+    border: 1px solid rgba(255, 255, 255, 0.26);
+    border-radius: 26px; padding: 14px; margin-bottom: 14px; color: #fff;
+    box-shadow: 0 22px 48px rgba(15, 23, 42, 0.28), inset 0 1px 0 rgba(255, 255, 255, 0.22);
+  }
+  .rva-player-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 10px; margin-bottom: 10px; padding: 0 4px; }
+  .rva-now-title {
+    font-size: 14px; font-weight: 800; line-height: 1.42; letter-spacing: -0.02em;
+    word-break: keep-all; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .rva-frame-wrap {
+    position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px;
+    overflow: hidden; background: #000; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+  }
+  .rva-frame-wrap #rva-yt-player,
+  .rva-frame-wrap iframe {
+    position: absolute; inset: 0; width: 100%; height: 100%; border: 0;
+  }
+  .rva-facade {
+    position: absolute; inset: 0; width: 100%; height: 100%; padding: 0; border: 0;
+    background: #000; cursor: pointer; display: block;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rva-facade img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rva-facade-play {
+    position: absolute; left: 50%; top: 50%; transform: translate(-50%, -50%);
+    width: 66px; height: 66px; border-radius: 50%;
+    display: grid; place-items: center; font-size: 25px; color: #fff; padding-left: 4px;
+    background: rgba(255, 70, 90, 0.94);
+    box-shadow: 0 10px 30px rgba(255, 60, 80, 0.45), inset 0 1px 0 rgba(255, 255, 255, 0.45);
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+  }
+  .rva-facade:active .rva-facade-play { transform: translate(-50%, -50%) scale(0.92); }
+  .rva-frame-wrap.is-playing .rva-facade { display: none; }
+
+  .rva-controls { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px; }
+  .rva-ctrl {
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    min-height: 38px; padding: 0 13px; border-radius: 999px;
+    border: 1px solid rgba(255, 255, 255, 0.24); background: rgba(255, 255, 255, 0.12);
+    color: #eef4ff; font-size: 12px; font-weight: 800; cursor: pointer; text-decoration: none;
+    transition: transform 0.2s cubic-bezier(0.22, 1, 0.36, 1), background 0.2s ease;
+  }
+  .rva-ctrl:hover { background: rgba(255, 255, 255, 0.2); }
+  .rva-ctrl:active { transform: scale(0.95); }
+  .rva-ctrl:disabled { opacity: 0.38; cursor: default; }
+  .rva-ctrl.primary { background: linear-gradient(135deg, #5d8ef5, #9b7dff); border-color: rgba(255, 255, 255, 0.5); box-shadow: 0 6px 16px rgba(93, 142, 245, 0.4); }
+  .rva-ctrl.on { background: linear-gradient(135deg, #2fb59a, #36c9ad); border-color: rgba(255, 255, 255, 0.45); }
+  .rva-ctrl.off { opacity: 0.72; }
+  .rva-yt-link { margin-left: auto; background: rgba(255, 60, 80, 0.22); border-color: rgba(255, 120, 140, 0.4); }
+  .rva-counter { font-size: 11.5px; font-weight: 800; color: rgba(255, 255, 255, 0.72); padding: 0 4px; font-variant-numeric: tabular-nums; }
+  .rva-hint { margin: 9px 4px 0; font-size: 11px; color: rgba(255, 255, 255, 0.62); line-height: 1.55; word-break: keep-all; overflow-wrap: anywhere; }
+
+  .rva-list-head { display: flex; align-items: baseline; justify-content: space-between; gap: 8px; margin: 4px 2px 8px; font-size: 12px; color: var(--ink-soft); }
+  .rva-list-head strong { font-size: 14px; font-weight: 800; color: var(--ink); }
+  .rva-list { display: flex; flex-direction: column; gap: 8px; }
+  .rva-row {
+    display: flex; align-items: center; gap: 10px; width: 100%; text-align: left;
+    padding: 8px; border-radius: 16px; border: 1px solid rgba(255, 255, 255, 0.82);
+    background: rgba(255, 255, 255, 0.8);
+    backdrop-filter: blur(8px) saturate(140%);
+    -webkit-backdrop-filter: blur(8px) saturate(140%);
+    box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.9), 0 4px 14px rgba(38, 66, 128, 0.07);
+    color: var(--ink); cursor: pointer;
+    transition: transform 0.18s ease, border-color 0.2s ease, background 0.2s ease, box-shadow 0.2s ease;
+  }
+  .rva-row:hover { transform: translateY(-1px); }
+  .rva-row:active { transform: scale(0.99); }
+  .rva-row.playing {
+    border-color: rgba(93, 142, 245, 0.75);
+    background: linear-gradient(135deg, rgba(231, 240, 255, 0.96), rgba(240, 235, 255, 0.94));
+    box-shadow: 0 8px 22px rgba(93, 142, 245, 0.24), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+  }
+  .rva-thumb { position: relative; flex: 0 0 auto; width: 118px; aspect-ratio: 16 / 9; border-radius: 11px; overflow: hidden; background: #0b1020; }
+  .rva-thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .rva-dur { position: absolute; right: 4px; bottom: 4px; font-size: 10px; font-weight: 800; padding: 1px 5px; border-radius: 6px; background: rgba(0, 0, 0, 0.72); color: #fff; font-variant-numeric: tabular-nums; }
+  .rva-row-body { min-width: 0; flex: 1; display: block; }
+  .rva-row-ep { display: inline-block; font-size: 11px; font-weight: 800; color: #2f55b8; background: rgba(93, 142, 245, 0.14); border-radius: 999px; padding: 2px 8px; margin-bottom: 3px; }
+  .rva-row.playing .rva-row-ep { background: #5d8ef5; color: #fff; }
+  .rva-row-title {
+    font-size: 13px; font-weight: 700; line-height: 1.42; word-break: keep-all; overflow-wrap: anywhere;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .rva-row-meta { display: block; font-size: 11px; color: var(--ink-soft); margin-top: 3px; }
+  .rva-now-dot { flex: 0 0 auto; font-size: 14px; color: #3d6cb9; width: 14px; text-align: center; }
+  .rva-row.playing .rva-now-dot::before { content: "🔊"; }
+
+  html[data-theme="dark"] .rva-card,
+  html[data-theme="dark"] .rva-row,
+  html[data-theme="dark"] .rva-back {
+    background: rgba(22, 28, 52, 0.8);
+    border-color: rgba(120, 140, 220, 0.28);
+    color: #e9eeff;
+    box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  }
+  html[data-theme="dark"] .rva-card-ico { background: linear-gradient(135deg, rgba(40, 48, 84, 0.9), rgba(28, 34, 64, 0.8)); border-color: rgba(120, 140, 220, 0.3); }
+  html[data-theme="dark"] .rva-card-sub,
+  html[data-theme="dark"] .rva-card-desc,
+  html[data-theme="dark"] .rva-row-meta,
+  html[data-theme="dark"] .rva-list-head { color: #9aa7cc; }
+  html[data-theme="dark"] .rva-list-head strong { color: #e9eeff; }
+  html[data-theme="dark"] .rva-count { background: rgba(120, 150, 255, 0.2); color: #bcd0ff; }
+  html[data-theme="dark"] .rva-row.playing {
+    background: linear-gradient(135deg, rgba(40, 58, 112, 0.92), rgba(52, 40, 102, 0.9));
+    border-color: rgba(126, 160, 255, 0.7);
+  }
+  html[data-theme="dark"] .rva-row-ep { background: rgba(120, 150, 255, 0.2); color: #bcd0ff; }
+  html[data-theme="dark"] .rva-row.playing .rva-row-ep { background: #5d8ef5; color: #fff; }
+  html[data-theme="dark"] .rva-ch-btn.sub { background: linear-gradient(135deg, rgba(40, 48, 84, 0.88), rgba(28, 34, 64, 0.84)); color: #cfe0ff; border-color: rgba(120, 140, 220, 0.34); }
+
+</style>
 </head>
 <body>
 <div id="rp-splash-static" class="rp-splash">
@@ -4301,6 +4519,26 @@
   <div class="rp-splash-tree" id="rp-splash-tree" aria-hidden="true"></div>
 </div>
 <canvas id="rp-snow-canvas" aria-hidden="true"></canvas>
+<script>
+(() => {
+  // ===== /api/me 공유 캐시: 초기 5회 중복 호출 → 1회 통합 + 탭 복귀 30초 스로틀 =====
+  const TTL = 30000;
+  const cache = { data: null, at: 0, promise: null };
+  window.__rpMeCache = cache;
+  window.__rpFetchMe = function (force) {
+    const now = Date.now();
+    if (!force && cache.data && now - cache.at < TTL) return Promise.resolve(cache.data);
+    if (!force && cache.promise) return cache.promise;
+    const p = fetch("/api/me", { cache: "no-store", credentials: "same-origin" })
+      .then((r) => (r.ok ? r.json() : null))
+      .then((d) => { if (d) { cache.data = d; cache.at = Date.now(); } if (cache.promise === p) cache.promise = null; return d; })
+      .catch(() => { if (cache.promise === p) cache.promise = null; return null; });
+    cache.promise = p;
+    return p;
+  };
+  window.__rpMeInvalidateMe = function () { cache.data = null; cache.at = 0; cache.promise = null; };
+})();
+</script>
 <script>
 (() => {
   const ART_MAP = {"love attack": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "uhuh": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/e6/7c/f3e67cb1-c445-6906-fa76-a16b8f7c9b17/8804775349089.jpg/600x600bb.jpg", "deja vu": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/600x600bb.jpg", "with": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "runaway": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/6c/94/62/6c946232-183b-9e28-01c8-d630b41ca3a8/888272179019_Cover.jpg/600x600bb.jpg", "bloom": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "pinball": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/47/5e/a3/475ea39f-cd39-e71b-e6d5-2c49443f0b1e/ANTCD-A0000018807.jpg/600x600bb.jpg", "glow up": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "pretty girl": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/44/70/65/44706599-2480-efab-7cfe-564b5e254b25/888272184075_Cover.jpg/600x600bb.jpg", "yoyo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/f3/e6/7c/f3e67cb1-c445-6906-fa76-a16b8f7c9b17/8804775349089.jpg/600x600bb.jpg", "heart drop": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "bambambam": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e6/c9/3b/e6c93b9e-3057-542f-e5b4-dae0453990da/8800303189066.jpg/600x600bb.jpg", "busy boy": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/04/87/f4/0487f448-50a5-59d6-fdb5-21e440d969f7/191953518954.jpg/600x600bb.jpg", "inside out": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "finest thing": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "new world": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "crash": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "in my lotion": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "hello xo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "counting star": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/53/86/fb5386eb-f9df-0eca-ef1b-85d127125e96/cover_KM0020027_1.jpg/600x600bb.jpg", "love echo": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "glow up (english version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/e9/ad/09/e9ad0942-5e90-b4ae-56e9-9be8cb9fd5c5/cover_KM0021298_1.jpg/600x600bb.jpg", "going on": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "mood": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e3/4e/e4/e34ee4d9-47a3-8b51-b6cc-4d991508f0b5/cover_KM0023041_1.jpg/600x600bb.jpg", "lucky you": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/43/0b/4c/430b4c8e-3cb8-da27-648f-435ec3b391a6/8804775334160.jpg/600x600bb.jpg", "dragon": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "love frequency": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e5/d2/98/e5d29818-0491-0d4e-2c27-a5d6215fcaa4/cover_KM0023424_1.jpg/600x600bb.jpg", "higher": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/81/d1/69/81d16984-853d-7e9f-edca-86068ffa21a2/820200309990.jpg/600x600bb.jpg", "cotton candy": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/b6/72/c9/b672c9d1-e8a1-4def-363e-dc0e86042761/cover_KM0020943_1.jpg/600x600bb.jpg", "mvp": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/91/66/5a/91665a02-b5c1-8336-e973-88746539ab71/8804775401787.jpg/600x600bb.jpg", "magic (from \"hexed\"/korean single version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/c1/c0/1d/c1c01d4d-0ead-a921-616d-1b176df98d02/26UM1IM49024.rgb.jpg/600x600bb.jpg", "busy boy (galantis remix)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/00/14/d5/0014d5a7-218a-8450-7fbd-f297944346b3/191953521718.jpg/600x600bb.jpg", "meme": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/b3/df/b7/b3dfb7ba-715f-1f5a-5528-eb82acd5225a/888272191394_Cover.jpg/600x600bb.jpg", "deja vu (sped up version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/1c/68/361c688a-8bf3-d67f-6b92-469587b1449c/cover_KM0023168_1.jpg/600x600bb.jpg", "counting star (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/fb/53/86/fb5386eb-f9df-0eca-ef1b-85d127125e96/cover_KM0020027_1.jpg/600x600bb.jpg", "bambambam (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/c1/4b/95/c14b95a9-1bc8-a4a4-4c02-f9c3d428aaef/8800303114402.jpg/600x600bb.jpg", "love frequency (instrumental)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e5/d2/98/e5d29818-0491-0d4e-2c27-a5d6215fcaa4/cover_KM0023424_1.jpg/600x600bb.jpg", "mood (sped up version)": "https://is1-ssl.mzstatic.com/image/thumb/Music221/v4/36/1c/68/361c688a-8bf3-d67f-6b92-469587b1449c/cover_KM0023168_1.jpg/600x600bb.jpg", "yoyo (japanese version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/3c/bb/bb/3cbbbb58-c8fb-2cc5-7a8d-0062ec6ad5f6/198830999783.jpg/600x600bb.jpg", "uhuh (japanese version)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/e8/e1/04/e8e104aa-8be7-49f5-4d1f-0a80fe233496/5034644290539.jpg/600x600bb.jpg", "busy boy (inst.)": "https://is1-ssl.mzstatic.com/image/thumb/Music211/v4/04/87/f4/0487f448-50a5-59d6-fdb5-21e440d969f7/191953518954.jpg/600x600bb.jpg"};
@@ -4422,20 +4660,22 @@
 
       <div class="hero-actions">
         <button class="btn btn-primary" type="button" onclick="const t=document.querySelector('[data-tab=\'calendar\']'); if(t) t.click(); const p=document.getElementById('panel-calendar'); if(p) p.scrollIntoView({behavior:'smooth', block:'start'});">리센느 일정 확인하러 가기</button>
+        <button class="btn" type="button" onclick="const t=document.querySelector('[data-tab=\'videos\']'); if(t) t.click(); const p=document.getElementById('panel-videos'); if(p) p.scrollIntoView({behavior:'smooth', block:'start'});">🎬 영상 아카이브 둘러보기</button>
       </div>
     </div>
   </section>
 
   <!-- 탭 -->
   <nav class="tabs" role="tablist" aria-label="리센느 PULSE 메뉴">
-    <button class="tab" role="tab" aria-selected="true" data-tab="calendar">일정 달력</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="news">소통방</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="tracks">트랙 · 찜 미리듣기</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="media">MV 보기</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="gallery">멤버 사진</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="members">멤버 5명</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="youtube">채널 · SNS</button>
-    <button class="tab" role="tab" aria-selected="false" data-tab="bugs" id="tab-bugs-btn" style="font-size:12px; padding:8px 10px; opacity:0.85;">버그신고</button>
+    <button class="tab" role="tab" aria-selected="true" data-tab="calendar" aria-controls="panel-calendar">일정 달력</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="news" aria-controls="panel-news">소통방</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="tracks" aria-controls="panel-tracks">트랙 · 찜 미리듣기</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="media" aria-controls="panel-media">MV 보기</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="videos" aria-controls="panel-videos">🎬 영상 아카이브</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="gallery" aria-controls="panel-gallery">멤버 사진</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="members" aria-controls="panel-members">멤버 5명</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="youtube" aria-controls="panel-youtube">채널 · SNS</button>
+    <button class="tab" role="tab" aria-selected="false" data-tab="bugs" id="tab-bugs-btn" aria-controls="panel-bugs" style="font-size:12px; padding:8px 10px; opacity:0.85;">버그신고</button>
   </nav>
 
   <!-- 일정 달력 -->
@@ -4662,12 +4902,16 @@
         <div class="yt-cinema-title" id="yt-cinema-title">RESCENE - With Official MV</div>
         <span class="yt-cinema-badge">▶ YOUTUBE</span>
       </div>
-      <div class="yt-frame-wrap">
+      <div class="yt-frame-wrap" id="yt-frame-wrap">
         <iframe id="yt-cinema-frame"
-          src="https://www.youtube.com/embed/pey3E47eSc8?rel=0&modestbranding=1"
+          data-src="https://www.youtube.com/embed/pey3E47eSc8?rel=0&modestbranding=1"
           title="RESCENE Official MV"
-          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
+          allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture"
           allowfullscreen></iframe>
+        <button type="button" class="yt-facade" id="yt-cinema-facade" aria-label="RESCENE - With Official MV 재생">
+          <img id="yt-cinema-facade-img" src="https://i.ytimg.com/vi/pey3E47eSc8/hqdefault.jpg" alt="RESCENE - With Official MV 썸네일" loading="lazy" decoding="async" />
+          <span class="yt-facade-play" aria-hidden="true">▶</span>
+        </button>
       </div>
       <div class="yt-chips" id="yt-chips">
         <button class="yt-chip active" type="button" data-yt="pey3E47eSc8" data-title="RESCENE - With Official MV">With</button>
@@ -4723,6 +4967,22 @@
         <small class="itunes-credit">Preview provided courtesy of iTunes</small>
       </article>
     </div>
+  </section>
+
+  <!-- 🎬 영상 아카이브 (YouTube 시리즈) -->
+  <section id="panel-videos" class="panel" role="tabpanel" aria-label="리센느 영상 아카이브">
+    <div id="rva-series-view">
+      <div class="section-head">
+        <h2>🎬 리센느 영상 아카이브</h2>
+        <span>시리즈를 골라 모아 보기</span>
+      </div>
+      <div class="rva-channel-bar">
+        <a class="rva-ch-btn" href="https://www.youtube.com/@RESCENE_official" target="_blank" rel="noopener">▶ RESCENE 공식 유튜브 채널</a>
+        <a class="rva-ch-btn sub" href="https://www.youtube.com/@helloiamwoninicetomeetyou" target="_blank" rel="noopener">🎤 안원잘부 채널</a>
+      </div>
+      <div class="rva-grid" id="rva-series-grid"></div>
+    </div>
+    <div id="rva-series-detail" hidden></div>
   </section>
 
   <!-- 멤버 사진 갤러리 -->
@@ -5276,6 +5536,7 @@
     calendar: document.getElementById("panel-calendar"),
     tracks: document.getElementById("panel-tracks"),
     media: document.getElementById("panel-media"),
+    videos: document.getElementById("panel-videos"),
     gallery: document.getElementById("panel-gallery"),
     members: document.getElementById("panel-members"),
     youtube: document.getElementById("panel-youtube"),
@@ -5394,7 +5655,7 @@
     if (mine) {
       const div = document.createElement("div");
       div.className = "evt-item mine";
-      div.innerHTML = `<div><span class="evt-badge">내 일정</span> ${mine}</div><button class="evt-del" type="button">삭제</button>`;
+      div.innerHTML = `<div><span class="evt-badge">내 일정</span> ${escHtml(mine)}</div><button class="evt-del" type="button">삭제</button>`;
       div.querySelector(".evt-del").addEventListener("click", async () => {
         const res = await fetch("api/my-events/" + encodeURIComponent(selectedKey), { method: "DELETE" });
         if (res.ok) {
@@ -5650,7 +5911,7 @@
       const card = document.createElement("div");
       card.className = "gal-card";
       const delBtn = isAdmin ? `<button class="gal-del" type="button">삭제</button>` : "";
-      card.innerHTML = `<div class="gal-photo"><img src="${item.src}" alt="사진 ${idx + 1}" /></div><div class="gal-foot"><span>#${idx + 1}</span><div class="gal-btns"><a class="gal-save" href="${item.src}" download="${item.name}">저장</a>${delBtn}</div></div>`;
+      card.innerHTML = `<div class="gal-photo"><img src="${item.src}" alt="사진 ${idx + 1}" loading="lazy" decoding="async" /></div><div class="gal-foot"><span>#${idx + 1}</span><div class="gal-btns"><a class="gal-save" href="${item.src}" download="${item.name}">저장</a>${delBtn}</div></div>`;
       const btn = card.querySelector(".gal-del");
       if (btn) {
         btn.addEventListener("click", async () => {
@@ -6380,7 +6641,7 @@
         if (res.ok) {
           const d = await res.json();
           serverBugs = d.bugs || [];
-          await syncRoleAndData();
+          await syncRoleAndData(true);
         }
       });
     });
@@ -6412,18 +6673,18 @@
         bugInput.value = "";
         if (Array.isArray(data.my_bugs)) myBugs = data.my_bugs;
         renderMyBugs();
-        if (isAdmin) syncRoleAndData();
+        if (isAdmin) syncRoleAndData(true);
       }
     });
   }
 
-  async function syncRoleAndData() {
+  let lastRoleSync = 0;
+  async function syncRoleAndData(force) {
+    if (!force && Date.now() - lastRoleSync < 30000) return;
+    lastRoleSync = Date.now();
     try {
-      const meRes = await fetch("api/me");
-      if (meRes.ok) {
-        const me = await meRes.json();
-        isAdmin = Boolean(me.is_owner);
-      }
+      const me = await window.__rpFetchMe(Boolean(force));
+      if (me) isAdmin = Boolean(me.is_owner);
     } catch {}
     try {
       const loadRes = await fetch("api/load");
@@ -6476,7 +6737,7 @@
   document.addEventListener("visibilitychange", () => {
     if (document.visibilityState === "visible") syncRoleAndData();
   });
-  syncRoleAndData();
+  syncRoleAndData(true);
   const adminAuthBtn = document.getElementById("admin-auth-btn");
   const adminModal = document.getElementById("admin-modal");
   const adminLoginForm = document.getElementById("admin-login-form");
@@ -6494,9 +6755,10 @@
       if (isAdmin) {
         await fetch("api/admin/logout", { method: "POST" });
         isAdmin = false;
+        window.__rpMeInvalidateMe?.();
         syncAdminAuthBtn();
         applyAdminUI();
-        if (typeof syncRoleAndData === "function") syncRoleAndData();
+        if (typeof syncRoleAndData === "function") syncRoleAndData(true);
       } else {
         adminLoginMsg.textContent = "";
         adminPwInput.value = "";
@@ -6511,20 +6773,27 @@
   if (adminLoginForm) {
     adminLoginForm.addEventListener("submit", async (e) => {
       e.preventDefault();
-      const res = await fetch("api/admin/login", {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ password: adminPwInput.value || "" })
-      });
-      if (!res.ok) {
-        adminLoginMsg.textContent = "비밀번호가 맞지 않아요.";
-        return;
+      adminLoginMsg.textContent = "";
+      try {
+        const res = await fetch("api/admin/login", {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ password: adminPwInput.value || "" })
+        });
+        const data = await res.json().catch(() => ({}));
+        if (!res.ok || data.ok === false) {
+          adminLoginMsg.textContent = data.error || "비밀번호가 맞지 않아요.";
+          return;
+        }
+        isAdmin = true;
+        window.__rpMeInvalidateMe?.();
+        adminModal.style.display = "none";
+        syncAdminAuthBtn();
+        applyAdminUI();
+        if (typeof syncRoleAndData === "function") syncRoleAndData(true);
+      } catch (err) {
+        adminLoginMsg.textContent = "서버와 연결하지 못했어요. 잠시 후 다시 시도해 주세요.";
       }
-      isAdmin = true;
-      adminModal.style.display = "none";
-      syncAdminAuthBtn();
-      applyAdminUI();
-      if (typeof syncRoleAndData === "function") syncRoleAndData();
     });
   }
   const _origApplyAdminUI = typeof applyAdminUI === "function" ? applyAdminUI : null;
@@ -6573,6 +6842,7 @@
     <div class="lg-more-grid">
       <button class="lg-more-item" type="button" data-more-tab="gallery"><strong>📸 멤버 사진</strong><span>관리자 업로드·저장</span></button>
       <button class="lg-more-item" type="button" data-more-tab="members"><strong>💗 멤버 5명</strong><span>응원 하트·SNS</span></button>
+      <button class="lg-more-item" type="button" data-more-tab="videos"><strong>🎬 영상 아카이브</strong><span>안원잘부 · MV · 무대 모아보기</span></button>
       <button class="lg-more-item" type="button" data-more-tab="channels"><strong>📺 채널 · SNS</strong><span>오픈톡·유튜브·인스타</span></button>
       <button class="lg-more-item" type="button" data-more-tab="bugs"><strong>🐞 버그신고</strong><span>제보 및 처리 확인</span></button>
     </div>
@@ -6661,7 +6931,7 @@
   function syncDockNav(tabName) {
     lgNavBtns.forEach((b) => b.classList.toggle("active", b.dataset.lgTab === tabName));
     const moreBtn = document.getElementById("lg-more-btn");
-    const inMore = ["gallery", "members", "channels", "bugs"].includes(tabName);
+    const inMore = ["gallery", "members", "channels", "bugs", "videos"].includes(tabName);
     if (moreBtn) moreBtn.classList.toggle("active", inMore);
   }
   function goTab(tabName) {
@@ -6675,18 +6945,33 @@
     t.addEventListener("click", () => syncDockNav(t.dataset.tab));
   });
 
-  // ===== 3. YouTube Cinema Switcher =====
+  // ===== 3. YouTube Cinema Switcher (썸네일 파사드: 클릭 시에만 iframe 로드) =====
   const ytFrame = document.getElementById("yt-cinema-frame");
   const ytTitle = document.getElementById("yt-cinema-title");
   const ytChips = document.querySelectorAll(".yt-chip[data-yt]");
+  const ytWrap = document.getElementById("yt-frame-wrap");
+  const ytFacade = document.getElementById("yt-cinema-facade");
+  const ytFacadeImg = document.getElementById("yt-cinema-facade-img");
+  let ytCurVid = "pey3E47eSc8";
+  let ytCurTitle = "RESCENE - With Official MV";
+  function syncYtFacade(vid, title) {
+    ytCurVid = vid; ytCurTitle = title || "RESCENE Official MV";
+    if (ytFacadeImg) ytFacadeImg.src = `https://i.ytimg.com/vi/${vid}/hqdefault.jpg`;
+    if (ytFacade) ytFacade.setAttribute("aria-label", `${ytCurTitle} 재생`);
+    if (ytFrame) ytFrame.title = ytCurTitle;
+  }
   function loadYoutube(vid, title, autoplay = true) {
     if (!ytFrame) return;
     document.querySelectorAll("audio").forEach((a) => a.pause());
     updateDockUi(false);
     ytFrame.src = `https://www.youtube.com/embed/${vid}?rel=0&modestbranding=1${autoplay ? "&autoplay=1" : ""}`;
+    if (ytWrap) ytWrap.classList.add("is-playing");
     if (ytTitle) ytTitle.textContent = title;
     ytChips.forEach((c) => c.classList.toggle("active", c.dataset.yt === vid));
+    syncYtFacade(vid, title);
   }
+  ytFacade?.addEventListener("click", () => loadYoutube(ytCurVid, ytCurTitle, true));
+  syncYtFacade(ytCurVid, ytCurTitle);
   ytChips.forEach((chip) => {
     chip.addEventListener("click", () => loadYoutube(chip.dataset.yt, chip.dataset.title, true));
   });
@@ -6931,6 +7216,7 @@
   let mode = "cover";
   const favSet = new Set(JSON.parse(localStorage.getItem("np_favs") || "[]"));
 
+  function smallArt(url) { return String(url || "").replace(/\/600x600bb\.jpg/, "/200x200bb.jpg"); }
   function fmt(sec) {
     if (!isFinite(sec) || sec < 0) return "0:00";
     const m = Math.floor(sec / 60);
@@ -6991,7 +7277,7 @@
     const found = items.findIndex((x) => x.title === curTitle);
     curIdx = found >= 0 ? found : 0;
     try { localStorage.setItem("np_queue_order", JSON.stringify(items.map((x) => x.title))); } catch {}
-    renderQueue();
+    if (np.classList.contains("open")) renderQueue();
   };
 
   function renderQueue() {
@@ -7007,7 +7293,7 @@
       const b = document.createElement("button");
       b.type = "button";
       b.className = "np-q-row" + (isNow ? " now" : "");
-      b.innerHTML = `<img src="${item.art}" alt="" /><div class="np-q-row-txt"><strong></strong><small></small></div>${isNow ? "<span>🔊</span>" : ""}`;
+      b.innerHTML = `<img src="${smallArt(item.art)}" alt="" loading="lazy" decoding="async" /><div class="np-q-row-txt"><strong></strong><small></small></div>${isNow ? "<span>🔊</span>" : ""}`;
       b.querySelector("strong").textContent = item.title;
       b.querySelector("small").textContent = item.sub;
       b.addEventListener("click", () => playIdx(idx));
@@ -7129,8 +7415,8 @@
     npPlayBtn.textContent = playing ? "❚❚" : "▶";
     syncFavUi();
     renderInfo();
-    // Always keep the queue DOM fresh (desktop split view shows it alongside the cover)
-    renderQueue();
+    // Queue DOM은 풀스크린 플레이어가 열려 있을 때만 렌더 (초기 모바일 로드에서 앨범커버 45장 로드 방지)
+    if (np.classList.contains("open")) renderQueue();
   }
 
   function playIdx(idx) {
@@ -7155,6 +7441,7 @@
     });
     it.audio.addEventListener("ended", () => {
       if (window.__rpAutoNext === false) return;
+      if (window.__rpSleepStopPending) return; // '이 곡 끝' 취침 타이머: 다음 곡 자동재생과 경쟁하지 않게 여기서 멈춤
       if (curIdx !== idx) return;
       if (repeatOne) playIdx(idx);
       else if (shuffleOn) playIdx(Math.floor(Math.random() * items.length));
@@ -7167,6 +7454,7 @@
     if (e.target.closest("button")) return;
     syncUi(!items[curIdx]?.audio?.paused);
     np.classList.add("open");
+    renderQueue();
   });
   document.getElementById("np-grab-close").addEventListener("click", () => np.classList.remove("open"));
   document.getElementById("np-close-btn").addEventListener("click", () => np.classList.remove("open"));
@@ -7285,7 +7573,13 @@
   const recentKey = "np_recent_list";
   function loadCounts() { try { return JSON.parse(localStorage.getItem(countsKey) || "{}"); } catch { return {}; } }
   function loadRecent() { try { return JSON.parse(localStorage.getItem(recentKey) || "[]"); } catch { return []; } }
+  const countedAudio = new WeakSet();
   function recordPlay(track) {
+    // 같은 곡을 일시정지 후 재개할 때는 중복 카운트하지 않음 (한 번 끝나면 ended에서 해제)
+    if (track && track.audio) {
+      if (countedAudio.has(track.audio)) return;
+      countedAudio.add(track.audio);
+    }
     const counts = loadCounts();
     counts[track.title] = (counts[track.title] || 0) + 1;
     try { localStorage.setItem(countsKey, JSON.stringify(counts)); } catch {}
@@ -7368,6 +7662,7 @@
     if (timerHandle) { clearTimeout(timerHandle); timerHandle = null; }
     activeTimerLabel = label;
     stopAfterEnd = Boolean(onEnd);
+    window.__rpSleepStopPending = Boolean(onEnd);
     if (timerBtn) {
       timerBtn.textContent = (mins === 0 && !onEnd) ? "⏱ 타이머" : `⏱ ${label}`;
       timerBtn.classList.toggle("active", mins > 0 || Boolean(onEnd));
@@ -7375,7 +7670,7 @@
     if (mins > 0) {
       timerHandle = setTimeout(() => {
         document.querySelectorAll("audio").forEach((a) => a.pause());
-        activeTimerLabel = "끄기"; stopAfterEnd = false;
+        activeTimerLabel = "끄기"; stopAfterEnd = false; window.__rpSleepStopPending = false;
         if (timerBtn) { timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active"); }
       }, mins * 60 * 1000);
     }
@@ -7417,11 +7712,13 @@
       recordPlay(tr);
     });
     tr.audio.addEventListener("ended", () => {
+      countedAudio.delete(tr.audio);
       if (stopAfterEnd) {
         stopAfterEnd = false;
+        window.__rpSleepStopPending = false;
         activeTimerLabel = "끄기";
         if (timerBtn) { timerBtn.textContent = "⏱ 타이머"; timerBtn.classList.remove("active"); }
-        setTimeout(() => document.querySelectorAll("audio").forEach((a) => a.pause()), 40);
+        document.querySelectorAll("audio").forEach((a) => a.pause());
       }
     });
   });
@@ -7597,11 +7894,8 @@
   // Check admin state cleanly and keep button synced
   async function syncAdminPwBtn() {
     try {
-      const r = await fetch("/api/me");
-      if (r.ok) {
-        const d = await r.json();
-        footerBtn.style.display = d.is_owner ? "inline-flex" : "none";
-      }
+      const d = await window.__rpFetchMe();
+      if (d) footerBtn.style.display = d.is_owner ? "inline-flex" : "none";
     } catch {}
   }
   syncAdminPwBtn();
@@ -7863,9 +8157,8 @@
   async function syncMaint() {
     const wasAdmin = mtAdmin;
     try {
-      const r = await fetch("/api/me", { cache: "no-store" });
-      if (r.ok) {
-        const d = await r.json();
+      const d = await window.__rpFetchMe();
+      if (d) {
         mtAdmin = Boolean(d.is_owner);
         if (typeof d.maintenance === "boolean") mtEnabled = d.maintenance;
         if (typeof d.maintenance_message === "string" && d.maintenance_message.trim()) mtMessage = d.maintenance_message.trim();
@@ -7885,6 +8178,10 @@
     });
     const d = await r.json().catch(() => ({}));
     if (!r.ok || !d.ok) throw new Error(d.error || "점검 모드 변경에 실패했어요.");
+    if (window.__rpMeCache && window.__rpMeCache.data) {
+      window.__rpMeCache.data.maintenance = Boolean(d.enabled);
+      if (typeof d.message === "string") window.__rpMeCache.data.maintenance_message = d.message;
+    }
     return d;
   }
 
@@ -8007,11 +8304,8 @@
 
   async function syncDedupeBtn() {
     try {
-      const r = await fetch("/api/me");
-      if (r.ok) {
-        const d = await r.json();
-        bar.style.display = d.is_owner ? "flex" : "none";
-      }
+      const d = await window.__rpFetchMe();
+      if (d) bar.style.display = d.is_owner ? "flex" : "none";
     } catch {}
   }
   syncDedupeBtn();
@@ -8070,6 +8364,7 @@
     { icon: "💿", text: "미니 4집 《PULSE》 · 타이틀곡 'With' 전곡 수록", tab: "tracks" },
     { icon: "🎤", text: "2027.02.19~21 첫 단독 콘서트 〈NOTES : BLOOMING〉", tab: "calendar" },
     { icon: "📖", text: "리센느 나무위키 · 공식 채널 · 오픈톡 한눈에 보기", tab: "channels" },
+    { icon: "🎬", text: "리센느 영상 아카이브 오픈! 안원잘부 · MV · 무대 모아보기", tab: "videos" },
   ];
   // Also pull live news titles from DOM if present
   document.querySelectorAll(".news-title, .news-item strong").forEach((el) => {
@@ -9296,11 +9591,8 @@
   async function syncVisitsAdmin() {
     let admin = false;
     try {
-      const r = await fetch("/api/me", { cache: "no-store", credentials: "same-origin" });
-      if (r.ok) {
-        const d = await r.json();
-        admin = Boolean(d && d.is_owner);
-      }
+      const d = await window.__rpFetchMe();
+      admin = Boolean(d && d.is_owner);
     } catch {}
     if (!admin) {
       card.style.display = "none";
@@ -9330,6 +9622,288 @@
   });
 
   syncVisitsAdmin();
+})();
+</script>
+<script id="rp-video-archive-script">
+(() => {
+  // ===== 🎬 리센느 영상 아카이브: 시리즈 목록 · 극장 플레이어 · 자동 다음 화 =====
+  // 모든 영상 ID는 YouTube oEmbed HTTP 200으로 검증된 실제 영상만 사용 (2026-12-28 검증)
+  const RVA_SERIES = [{"key":"anwon","emoji":"🎤","title":"안원잘부","sub":"안녕하세요 원이입니다 잘부탁드립니다","desc":"리더 원이의 유튜브 채널! 리센느 멤버들이 함께한 회차를 1화부터 차례로 모아봐요.","accent":"#ff6b8a","items":[{"id":"lSxqQYipZoU","t":"선민 삼촌과 콩나물 국밥","m":"EP.01 · 2026.02.05 · 13:28","ep":"EP.01"},{"id":"fbgmOeTkKHw","t":"곰을 만났을 때 대처법 (상상편)","m":"EP.02 · 2026.02.10 · 1:58","ep":"EP.02"},{"id":"6sIeZF5_ixU","t":"곰을 만났을 때 대처법 (실전편)","m":"EP.03 · 2026.02.10 · 1:35","ep":"EP.03"},{"id":"1O4hJxumimA","t":"정일영 교수님과 달팽이 요리","m":"EP.04 · 2026.02.20 · 15:12","ep":"EP.04"},{"id":"ZLWqgD03tFU","t":"인간에게 가장 위험한 동물 TOP 5 (사망률 기준)","m":"EP.05 · 2026.02.27 · 1:58","ep":"EP.05"},{"id":"bvUS-ri9nqQ","t":"갸루 출신 일본인에게 일본어 배우기","m":"EP.06 · 2026.03.06 · 17:37","ep":"EP.06"},{"id":"heifaIjlSUc","t":"갸루의 자세에 대해서 배워보았습니다","m":"EP.07 · 2026.03.20 · 23:54","ep":"EP.07"},{"id":"inaTPJiZ734","t":"인생 첫 파인다이닝에 간 셋","m":"EP.08 · 2026.03.29 · 34:59","ep":"EP.08"},{"id":"FcMaC8akSU8","t":"미나미의 갸루라이브 메들리!","m":"EP.09 · 2026.04.09 · 8:35","ep":"EP.09"},{"id":"giWNmOtwsR4","t":"유영우 삼촌과 눈물 참기 대결","m":"EP.10 · 2026.04.17 · 14:18","ep":"EP.10"},{"id":"NS7tSrMrWsc","t":"하루종일 사투리만 써봤습니다","m":"EP.11 · 2026.05.01 · 32:02","ep":"EP.11"},{"id":"_AqXSSQ0Cmo","t":"미나미에게 위협을 느끼나요? | 10만 기념 Q&A","m":"EP.12 · 2026.05.08 · 21:22","ep":"EP.12"},{"id":"TpajmJJlHSE","t":"선배지만 친구가 하고 싶어","m":"EP.13 · 2026.05.15 · 15:40","ep":"EP.13"},{"id":"OrCOflk2QmQ","t":"갸루와 거제에 왔습니다 (거제 1편)","m":"EP.14 · 2026.05.22 · 27:12","ep":"EP.14"},{"id":"JJBf0jCcfrQ","t":"떡상 전 성수나들이 (사투리2편)","m":"EP.15 · 2026.05.29 · 22:37","ep":"EP.15"},{"id":"SF29doLuBfc","t":"갸루와 거제 2편","m":"EP.16 · 2026.06.05 · 24:31","ep":"EP.16"},{"id":"5JZ5biQ_hMI","t":"저희도 리센느입니다...","m":"EP.17 · 2026.06.12 · 28:16","ep":"EP.17"},{"id":"XD3rCGvMPJE","t":"진짜 '야호' 하는지 물어봤습니다","m":"EP.18 · 2026.06.19 · 20:15","ep":"EP.18"},{"id":"xYLNDE4RXsg","t":"갑자기 떡상해서 찍는 댓글읽기","m":"EP.19 · 2026.06.26 · 19:02","ep":"EP.19"},{"id":"wdH5_I7UiHA","t":"미나미의 본모습","m":"EP.20 · 2026.06.28 · 27:46","ep":"EP.20"},{"id":"Yy58f1A6F-c","t":"미나미의 뿌리를 찾아서 | 최종화","m":"EP.21 · 2026.07.03 · 28:12","ep":"EP.21"},{"id":"5spDxl-yzUQ","t":"양키의 하루 배워보기 | 캐릭터 외전","m":"EP.22 · 2026.07.10 · 18:19","ep":"EP.22"},{"id":"8r-YPb_tKlM","t":"안원잘부 미방분","m":"EP.23 · 2026.07.17 · 13:23","ep":"EP.23"},{"id":"4m9eLr-NofA","t":"경주에서 올라온 아이돌","m":"EP.24 · 2026.08.07 · 28:43","ep":"EP.24"},{"id":"WTdyA5N4K0k","t":"제나야 말 좀 해라!!!!!!!!!!!!!!","m":"EP.25 · 2026.08.11 · 29:54","ep":"EP.25"},{"id":"hqSzEdrSpno","t":"너 도와주러 온거야","m":"EP.26 · 2026.08.14 · 24:10","ep":"EP.26"},{"id":"6y_g78FQ3io","t":"고윤정을 좋아하세요?","m":"EP.27 · 2026.08.21 · 19:02","ep":"EP.27"},{"id":"EsKmhBMmqIM","t":"원이 근황","m":"EP.28 · 2026.08.28 · 37:20","ep":"EP.28"},{"id":"WQIerKK8zUQ","t":"지금 기분이 어때요?","m":"EP.29 · 2026.09.04 · 33:00","ep":"EP.29"},{"id":"GJuMbGXXedY","t":"살과의 전쟁: 20kg의 진실","m":"EP.30 · 2026.09.11 · 36:28","ep":"EP.30"},{"id":"JYUilbw34Z0","t":"[추석 특집] 제나의 트로트 메들리","m":"EP.31 · 2026.09.18 · 11:19","ep":"EP.31"},{"id":"8tmaJYDMp5w","t":"오사카에서 생긴 일","m":"EP.32 · 2026.10.04 · 25:46","ep":"EP.32"},{"id":"8e0FfuwOI9M","t":"ㅁㅁㅁㅁㅁㅁㅁㅁㅁㅁ","m":"EP.33 · 2026.10.12 · 25:00","ep":"EP.33"},{"id":"3Vb2TGjxDes","t":"언니 나 빼고 촬영 갔어?","m":"EP.34 · 2026.10.17 · 34:04","ep":"EP.34"},{"id":"1kHqK1oqHzc","t":"4인조 걸그룹 리센느","m":"EP.35 · 2026.10.25 · 28:48","ep":"EP.35"},{"id":"Ky4R8o5cTKQ","t":"원이를 찾아서 (특별편)","m":"EP.36 · 2026.11.01 · 10:39","ep":"EP.36"},{"id":"oR--AmI7iHc","t":"리센느 연습실 급습","m":"EP.37 · 2026.11.03 · 21:57","ep":"EP.37"},{"id":"o6ozXTTCowU","t":"지금으로부터 한 달 전, 컴백을 앞둔 리센느는 꽉찬 스케쥴로 인해 쉴틈이 없어졌고, 이후 촬영이 힘들다고 들은 피디는 한 달 후에 올라갈 영상을 미리 촬영하게 되는데…","m":"EP.38 · 2026.12.01 · 22:58","ep":"EP.38"},{"id":"fnL5kiz1Q6I","t":"원이가 예측한 미래","m":"EP.39 · 2026.12.06 · 31:52","ep":"EP.39"},{"id":"JSSeRwunfDI","t":"연말기념 멤버별로 선물주기","m":"EP.40 · 2026.12.13 · 22:02","ep":"EP.40"},{"id":"AGNx3m1KJOQ","t":"안녕하세요원이입니다잘부탁드립니다","m":"EP.41 · 2026.12.20 · 25:08","ep":"EP.41"}]},{"key":"mv","emoji":"🎬","title":"공식 MV · 퍼포먼스","sub":"Official MV · Performance Video · Dance Practice","desc":"데뷔곡 YoYo부터 《PULSE》 타이틀곡 With까지 — 공식 MV와 퍼포먼스·안무 영상 모음.","accent":"#5d8ef5","items":[{"id":"pey3E47eSc8","t":"RESCENE (리센느) 'With' Official MV","m":"RESCENE · 3:22"},{"id":"9XttLI0oH0I","t":"RESCENE (리센느) ‘LOVE ATTACK’ Official MV","m":"RESCENE · 3:18"},{"id":"qZlu2j2SiBA","t":"RESCENE (리센느) 'Pretty Girl' Special Video","m":"RESCENE · 3:34"},{"id":"rsZwrTNklos","t":"RESCENE (리센느) 'Runaway' Official MV","m":"RESCENE · 3:16"},{"id":"MC6-82GRK5I","t":"RESCENE (리센느) 'Bloom' Official MV","m":"RESCENE · 3:09"},{"id":"ByX8EZq8500","t":"RESCENE (리센느) 'Heart Drop' Official MV","m":"RESCENE · 3:08"},{"id":"ZbO9PBdFRdc","t":"RESCENE (리센느) 'Deja Vu' Official MV","m":"RESCENE · 3:27"},{"id":"h0xUtrb_JBc","t":"RESCENE (리센느) ‘Glow Up’ Official MV","m":"RESCENE · 3:08"},{"id":"zpSejlkSXLA","t":"RESCENE (리센느) ‘UhUh’ MV","m":"RESCENE · 3:35"},{"id":"uDYy2UyO1X4","t":"RESCENE (리센느) ‘YoYo’ MV","m":"RESCENE · 1:48"},{"id":"B8JJ8RNM-60","t":"RESCENE (리센느) ‘Pinball’ Official MV","m":"RESCENE · 3:18"},{"id":"QNXeGm-Wkms","t":"RESCENE (리센느) ‘New World’ Official MV","m":"RESCENE · 2:59"},{"id":"Gu_4J16N2fY","t":"RESCENE (리센느) 'Runaway' Performance Video","m":"RESCENE · 3:09"},{"id":"wiZhzVP25H8","t":"RESCENE (리센느) 'Runaway' Dance Practice","m":"RESCENE · 3:09"},{"id":"638f3ttCR20","t":"RESCENE (리센느) 'Heart Drop' Performance Video","m":"RESCENE · 3:02"},{"id":"lmuyh52fwGc","t":"RESCENE (리센느) 'Heart Drop' Dance Practice","m":"RESCENE · 3:06"},{"id":"_zzAi5x0cXc","t":"RESCENE (리센느) 'Bloom' Performance Video","m":"RESCENE · 3:02"},{"id":"qYOnNqXcMls","t":"RESCENE (리센느) 'Bloom' Dance Practice","m":"RESCENE · 2:59"},{"id":"d64dH8mnw9Q","t":"RESCENE (리센느) 'Deja Vu' MV (Performance ver.)","m":"RESCENE · 3:09"},{"id":"wbeO_JG9IU0","t":"RESCENE (리센느) 'Deja Vu' Dance Practice","m":"RESCENE · 3:09"},{"id":"WQuoPINWLU8","t":"RESCENE (리센느) 'Glow Up' MV (Performance ver.)","m":"RESCENE · 2:38"},{"id":"ZGftpSHtZ50","t":"RESCENE (리센느) 'Glow Up' Dance Practice","m":"RESCENE · 2:37"},{"id":"WNl67k6StWY","t":"RESCENE (리센느) 'LOVE ATTACK' MV (Performance ver.)","m":"RESCENE · 3:10"},{"id":"ys9nHGt1NA8","t":"RESCENE (리센느) 'LOVE ATTACK' Dance Practice (Moving ver.)","m":"RESCENE · 3:08"},{"id":"6tTsZnKysBc","t":"RESCENE (리센느) 'Pinball' MV (Performance ver.)","m":"RESCENE · 3:19"},{"id":"wXn4OfIqzrs","t":"RESCENE (리센느) 'Pinball' Dance Practice (Fix ver.)","m":"RESCENE · 3:18"},{"id":"Wm1vxMk5YTY","t":"RESCENE (리센느) ‘UhUh’ MV (Performance ver.)","m":"RESCENE · 3:30"},{"id":"dglF9_PJqto","t":"RESCENE (리센느) 'Pretty Girl' Dance Practice","m":"RESCENE · 3:33"},{"id":"bhgNiT3qQgU","t":"RESCENE (리센느) 'YoYo' MV (Performance ver.)","m":"RESCENE · 3:37"},{"id":"nSVsLR9QRrM","t":"RESCENE (리센느) 'LOVE ATTACK' Special Performance","m":"RESCENE · 3:10"}]},{"key":"content","emoji":"📺","title":"자체 콘텐츠 · 예능 · 브이로그","sub":"리센느닷없이 · Re:Creation · Re-log","desc":"리센느가 직접 만든 자체 예능과 브이로그, 생일·기념일 콘텐츠를 모아봐요.","accent":"#8f62ff","items":[{"id":"Tl8f4RWJnUc","t":"덜컹 덜컹 달려간다 동해 버스야~🚌 | 리센느닷없이 EP.01 | RESCENE (리센느)","m":"RESCENE · 26:23"},{"id":"ijkXse3qPG4","t":"장기자랑에서 누가 돌아왔게💃 | 리센느닷없이 EP.02 | RESCENE (리센느)","m":"RESCENE · 26:34"},{"id":"ZdhFhvm7L6I","t":"그 시절, 우리가 좋아했던 소녀들 | 리센느닷없이 EP.03 | RESCENE (리센느)","m":"RESCENE · 23:21"},{"id":"mD2pNO7mbbg","t":"고기다리고 고기다리셨습니다🏃‍♀️✨ | 메이의 걸어서 거제 속으로 | RESCENE (리센느)","m":"RESCENE · 11:46"},{"id":"Gdez_IKDK-I","t":"[Re:Creation] 리센느의 방방곡곡 in 거제 | RESCENE (리센느)","m":"RESCENE · 18:25"},{"id":"jyQnpPFQ2PA","t":"💗리마인의 하트를 픽업~💗 | Re:Creation 센느 센느 룬 | RESCENE (리센느)","m":"RESCENE · 14:56"},{"id":"4NvNGILmy0Y","t":"어서와~ 게릴라 콘서트는 처음이지?😎 | 'GIRL GROOVE' GUERRILLA CONCERT | RESCENE (리센느)","m":"RESCENE · 22:45"},{"id":"uOOJQqXyTh0","t":"리미니(x) 레미니(o) 이렇게 부르면 발음이 더 귀엽그든요~🩷 | remini 캐릭터 발표회 | RESCENE (리센느)","m":"RESCENE · 17:55"},{"id":"fZIZYl6QMYQ","t":"[Re:Creation] 함께 꾸며요🎀 신년 맞이 메이의 다이어리 꾸미기📒✨ | RESCENE (리센느)","m":"RESCENE · 20:27"},{"id":"o4ZB_NVoCuw","t":"어질어질 시작된 공놀이 게임 🏓 | 리센느 운동회 | RESCENE (리센느)","m":"RESCENE · 22:32"},{"id":"Qz5c8QVnsFU","t":"[Re:Creation] 리센느 전원일기 EP.03 🍀 | RESCENE (리센느)","m":"RESCENE · 14:53"},{"id":"wyTLakQ1Fdg","t":"[Re:Creation] 리센느 전원일기 EP.02 🍀 | RESCENE (리센느)","m":"RESCENE · 15:09"},{"id":"GV_6frhuxPs","t":"[Re:Creation] 리센느 전원일기 EP.01 🍀 | RESCENE (리센느)","m":"RESCENE · 14:07"},{"id":"faDPwuKSOM4","t":"[Re-log] 까엉티비🐹 in LA US | RESCENE (리센느) vlog","m":"RESCENE · 16:48"},{"id":"qHIW70JZwsQ","t":"승요는 바로 나⚾️✨ | RESCENE (리센느) vlog","m":"RESCENE · 12:05"},{"id":"xclVi9zCFdY","t":"[Re-log] 먹짱 원짱, 대만에 가다 🍴 | RESCENE (리센느) vlog","m":"RESCENE · 9:16"},{"id":"V-Tz0gvDiG4","t":"[Re-log] 미나미의 메이크업 교실🪞💄 with 메이 | RESCENE (리센느) vlog","m":"RESCENE · 14:34"},{"id":"3JHcXOBYERA","t":"[Re-log] 까엉티비 🐹 | 우리 막내가 벌써 성인 준비를?! | RESCENE (리센느) vlog","m":"RESCENE · 5:29"},{"id":"r17X1HWHxsM","t":"[Re-log] 먹짱 원짱 😋🍽️ | RESCENE (리센느) vlog","m":"RESCENE · 13:21"},{"id":"uJ_MG1I_6MU","t":"[Re-log] LIV’s Bertie Bott's Every Flavour Beans Taste Test🍬 | RESCENE (리센느) vlog","m":"RESCENE · 10:00"},{"id":"RiBPfWXPS9Y","t":"[Re-log] 까엉티비 🐹 | RESCENE (리센느) vlog","m":"RESCENE · 17:21"},{"id":"97YE7zPrON8","t":"[Re-log] 미나미의 휴가 브이로그 in JAPAN 🏠 | RESCENE (리센느) vlog","m":"RESCENE · 11:55"},{"id":"UhgtuFEIAys","t":"[Re-log] JAPAN Convenience Store 🍨 | RESCENE (리센느) vlog","m":"RESCENE · 10:07"},{"id":"WkUINlol-OY","t":"[RESCENE HAPPY 2nd ANNIVERSARY] FAKE RE:SCENE ㅣ 리센느, 학교에 가다?!🏫","m":"RESCENE · 23:33"},{"id":"Wa7Cs87L7SU","t":"[RESCENE HAPPY 1st ANNIVERSARY] FAKE RE:SCENE ㅣ 리센느, 연습생으로 돌아가다?!","m":"RESCENE · 10:18"},{"id":"N1WckPLsJ3k","t":"생각이 많을 땐💡 미나미 브이로그지🎁 ㅣ MINAMI HBD TO ME🎂ㅣMINAMI’s B-Day Vlog","m":"RESCENE · 18:22"},{"id":"W6F7n8DDgnk","t":"제나의 생일 어드벤처🎡ㅣ ZENA HBD TO ME🎂ㅣZENA’s B-Day Vlog","m":"RESCENE · 12:53"},{"id":"O623FzKis10","t":"🎀오늘은 리브 하고 싶은 거 다 해🎂ㅣ LIV HBD TO ME🎂ㅣLIV B-Day Vlog","m":"RESCENE · 14:05"},{"id":"G2QpiBYo7Pc","t":"오늘은 메이를 위한 하루 ✨ㅣMAY HBD TO ME🎂ㅣMAY's B-Day Vlog","m":"RESCENE · 17:30"},{"id":"yPRYmyMw4g0","t":"오늘만큼은, 나를 위한 시간 🎁ㅣWONI HBD TO ME🎂ㅣW:One Day Vlog","m":"RESCENE · 11:09"},{"id":"26WwZmXYEuo","t":"리브와 메이를 찾아 | 몰래 온 손님 | RESCENE (리센느)","m":"RESCENE · 13:27"}]},{"key":"behind","emoji":"🎥","title":"비하인드 · 쇼케이스 · 제작기","sub":"BASE NOTES · Recording · MV/Music Show Behind","desc":"앨범 제작기, 녹음·뮤비·음악방송 비하인드, 쇼케이스와 리액션까지.","accent":"#f0a830","items":[{"id":"DoXIBnYtsJs","t":"RESCENE (리센느) 2026 KGMA Behind","m":"RESCENE · 12:28"},{"id":"58SBYuq6wng","t":"엔딩요정만큼 탐나는 썸네일요정 | RESCENE (리센느) ‘With’, ‘백화요란’ 음악방송 Behind","m":"RESCENE · 18:35"},{"id":"LE9uSfzVJp8","t":"RESCENE (리센느) ‘PULSE’ Showcase Behind","m":"RESCENE · 23:07"},{"id":"-glMdOcqLEo","t":"RESCENE (리센느) '백화요란(Inside Out)' Recording Behind","m":"RESCENE · 19:33"},{"id":"iocqXX77eb0","t":"RESCENE (리센느) 'With' Recording Behind","m":"RESCENE · 31:33"},{"id":"uimf1XEv_Ow","t":"더 활짝 피어나 🌺ㅣRESCENE (리센느) ‘PULSE’ Dance Practice Behind","m":"RESCENE · 25:24"},{"id":"DbOcwO0cdqg","t":"RESCENE (리센느) 2027 SEASON'S GREETINGS Behind","m":"RESCENE · 22:18"},{"id":"T7JNQkdLTiI","t":"리마인 우리 안아🫂ㅣRESCENE (리센느) 'With' MV Behind","m":"RESCENE · 23:22"},{"id":"0olI9n7KozQ","t":"러닝온 러닝온 러닝온 유우우우우🏃‍♀️ㅣ RESCENE (리센느) ‘PULSE’ Jacket Photoshoot Behind","m":"RESCENE · 12:44"},{"id":"SsoyXhImVGc","t":"[BASE NOTES] RESCENE (리센느) MLB 광고 Behind","m":"RESCENE · 12:08"},{"id":"xcGwV9UO_ZY","t":"[BASE NOTES] RESCENE (리센느) 2026 더팩트 뮤직 어워즈 Behind","m":"RESCENE · 10:23"},{"id":"3OoTrPkjlyM","t":"[BASE NOTES] RESCENE (리센느) 카카오톡 광고 Behind","m":"RESCENE · 16:51"},{"id":"TqG08KO4kzk","t":"[BASE NOTES] RESCENE (리센느) 2026 K-WORLD DREAM AWARDS & SPOTV K-POP AWARDS","m":"RESCENE · 11:52"},{"id":"1mG07rXW1hM","t":"[BASE NOTES] RESCENE (리센느) KCON LA 2026 Behind","m":"RESCENE · 21:37"},{"id":"QhenoMw_wHU","t":"[BASE NOTES] RESCENE (리센느) 쿠팡플레이 시리즈 하프타임 쇼 Behind","m":"RESCENE · 13:34"},{"id":"1oa2lvQAfUM","t":"챌린지 열차 출발🚂 | RESCENE (리센느) 'Pretty Girl' 챌린지 Behind","m":"RESCENE · 31:02"},{"id":"KBjYld2nKiw","t":"🥟와 🐶 출동 | RESCENE (리센느) 'Pretty Girl' 음악방송 Behind #2","m":"RESCENE · 20:56"},{"id":"sqPUUBJzK1k","t":"고마워 리마인🫶 | RESCENE (리센느) 'Pretty Girl' 음악방송 Behind #1","m":"RESCENE · 19:44"},{"id":"bd42NE8dFDI","t":"카라 선배님 사랑합니다🩷ㅣRESCENE (리센느) 'Pretty Girl' 스페셜 무대 Behind","m":"RESCENE · 10:35"},{"id":"XhYthT7FAIY","t":"난~ 프리티걸🪞ㅣRESCENE (리센느) 'Pretty Girl' Jacket Photoshoot & Special Video Behind","m":"RESCENE · 22:09"},{"id":"4E6aUYPMmas","t":"음방 오이데 오이데 마떼루용~⭐️ | RESCENE (리센느) ‘LOVE ATTACK’ 갸루 ver. 음악방송 Behind","m":"RESCENE · 6:33"},{"id":"pZ0ZM-2jvwg","t":"다들 많이 기다렸지?💃ㅣRESCENE (리센느) 'Runaway' Dance Practice Behind","m":"RESCENE · 13:50"},{"id":"h_hW4FoKadc","t":"[BASE NOTES] RESCENE (리센느) 'Runaway' Recording Behind","m":"RESCENE · 29:07"},{"id":"qrYBehtpojM","t":"찾았다 리센느🦌ㅣRESCENE (리센느) 'Runaway' MV Behind","m":"RESCENE · 20:06"},{"id":"LA46XZjrrZk","t":"너만의 지니가 되어 줄게🧞‍♂️ㅣRESCENE (리센느) 'Runaway' Jacket Photoshoot Behind","m":"RESCENE · 10:17"},{"id":"oVC1aQDDoGI","t":"[BASE NOTES] RESCENE (리센느) 'Bloom' Recording Behind","m":"RESCENE · 22:21"},{"id":"DT8fJqmk8fY","t":"센둥이들 동물의 숲에 놀러 오신 걸 환영 합니다🤗 | RESCENE (리센느) 'Bloom' MV Behind","m":"RESCENE · 22:05"},{"id":"7bSe-42pIlU","t":"(Behind) RESCENE(리센느) 'With' | STUDIO CHOOM ORIGINAL (ENG/JPN)","m":"STUDIO CHOOM · 18:35"},{"id":"2DN8WkTkQ3I","t":"[헥스: 마녀왕국] 리센느의 With MV 비하인드 🪽","m":"Disney Korea · 10:59"},{"id":"iiCtZWjvKeE","t":"[헥스: 마녀왕국] 리센느의 Magic 커버곡 녹음 현장 비하인드 공개!🔮","m":"Disney Korea · 3:10"},{"id":"2-PnDIvhIzc","t":"RESCENE (리센느) 'With' MV Reaction","m":"RESCENE · 8:55"},{"id":"c7n5ZNS_9sg","t":"RESCENE (리센느) 'Runaway' MV Reaction","m":"RESCENE · 9:04"},{"id":"LeZdjeSxZTY","t":"RESCENE (리센느) 'Deja Vu' MV Reaction","m":"RESCENE · 11:44"},{"id":"JdQM9ZoPTWI","t":"RESCENE (리센느) 'Glow Up' MV Reaction","m":"RESCENE · 7:27"},{"id":"cW_T-j47MLI","t":"RESCENE (리센느) 'Bloom' MV Reaction","m":"RESCENE · 8:06"},{"id":"1svqy_8D7eE","t":"RESCENE (리센느) 'Heart Drop' MV Reaction","m":"RESCENE · 9:00"}]},{"key":"stage","emoji":"🏆","title":"방송 · 무대 · 시상식","sub":"SBS 가요대전 · KBS 연예대상 · MAMA · 음악방송","desc":"시상식·음악방송 무대와 예능 출연 클립을 한눈에!","accent":"#2fb59a","items":[{"id":"3VwizOmPhhw","t":"RESCENE(리센느) - LOVE ATTACK + With (Holiday Ver.) @2026 SBS GayoDaejeon 30TH","m":"SBSKPOP X INKIGAYO · 6:56"},{"id":"-jz3qngPS-Y","t":"RESCENE(리센느) - Perfect Man (원곡: 신화) (2002) @2026 SBS GayoDaejeon 30TH","m":"SBSKPOP X INKIGAYO · 2:39"},{"id":"Eb7LfphXmgc","t":"LEESEO x KYUJIN x MINAMI(이서 x 규진 x 미나미) -  주문 (MIROTIC) (원곡 : 동방신기) (2008)","m":"SBSKPOP X INKIGAYO · 2:48"},{"id":"cBNg6ZrdNrE","t":"RESCENE (리센느) - LOVE ATTACK + WITH [2026 KBS연예대상] | KBS 261226 방송","m":"KBS Entertain · 5:26"},{"id":"VCSg1vZ9gvg","t":"[2026 가요대전 30th 4K] 리센느 원이 'Perfect Man (원곡: 신화)' (RESCENE WONI FanCam) @SBS GayoDaejeon 261224","m":"SBSKPOP ZOOM · 3:03"},{"id":"6fl886lZJmA","t":"[#AAA2026] RESCENE (리센느) | Full Stage Cam","m":"스타뉴스 STARNEWS · 3:37"},{"id":"dbQGP_dLOBI","t":"[#AAA2026] RESCENE (리센느) – ‘INTRO + Bloom + With’","m":"AAA · 6:03"},{"id":"ckSTHeNK35E","t":"[#AAA2026] RESCENE (리센느) – ‘LOVE ATTACK’","m":"스타뉴스 STARNEWS · 3:35"},{"id":"XW0jCabK8vU","t":"[#2026MAMA] RESCENE (리센느) - With (MAMA Ver.) + LOVE ATTACK (MAMA Ver.) | Mnet 261120 방송","m":"Mnet K-POP · 6:15"},{"id":"Nja097GTVXE","t":"[#2026MAMA] RESCENE (리센느) - LOVE ATTACK (MAMA Ver.) | Mnet 261120 방송","m":"Mnet K-POP · 3:23"},{"id":"FzC51U9aB4s","t":"[#2026MAMA] RESCENE (리센느) - With (MAMA Ver.) | Mnet 261120 방송","m":"Mnet K-POP · 2:52"},{"id":"LSOE3OKjybs","t":"[#MMA2026] RESCENE - With + Deja Vu + LOVE ATTACK (4K) | #RESCENE #리센느 #20261114","m":"Melon · 7:33"},{"id":"0uTd9Pap9Ug","t":"[안방1열 풀캠4K] 리센느 'With' (RESCENE FullCam) @SBS Inkigayo 261115","m":"SBSKPOP X INKIGAYO · 3:26"},{"id":"jYAg0rybWhQ","t":"[앵콜캠4K] 리센느 'With' 인기가요 1위 앵콜 직캠 (RESCENE Encore Fancam) @SBS Inkigayo 261115","m":"SBSKPOP X INKIGAYO · 3:39"},{"id":"xQWsswKhrQo","t":"With - RESCENE (리센느) | SBS 261115 방송","m":"SBSKPOP X INKIGAYO · 3:33"},{"id":"RSxusLXRQ80","t":"RESCENE (리센느) - With | Show! MusicCore | MBC261114방송","m":"MBCkpop · 3:18"},{"id":"xO3TiQIPA1o","t":"[#음중풀캠] RESCENE (리센느) – With FullCam | 쇼! 음악중심 | MBC261114","m":"MBCkpop · 3:36"},{"id":"jmlBMoCn0Ec","t":"With - RESCENE (리센느) [뮤직뱅크/Music Bank] | KBS 261113 방송","m":"KBS Kpop · 3:39"},{"id":"XyF4L_h7Yp0","t":"[#최애직캠] RESCENE WONI (리센느 원이) – With | 쇼! 음악중심 | MBC261114","m":"MBCkpop · 3:36"},{"id":"3PRm8th6Nok","t":"[#음중직캠] RESCENE MINAMI (리센느 미나미) – With FanCam | 쇼! 음악중심 | MBC261114","m":"MBCkpop · 3:44"},{"id":"9sA1oJq8VD4","t":"[리무진서비스] EP.248 2026 연말특집 | 이무진, 김채원, 미나미 | 파스텔, 그대 내게 다시, Bambi, DAY BY DAY, 화이트 (White)","m":"KBS Kpop · 26:26"},{"id":"a_c2mBMKuBE","t":"[리무진서비스] EP.240 리센느 리브 | RESCENE LIV | With, 그댄 달라요, 내 생에 아름다운, 왜 그래","m":"KBS Kpop · 30:26"},{"id":"fHrDDVz7dJE","t":"[놀면 뭐하니?] 미나미만의 음색으로 물든 먹먹한 무대, ＜날 위한 이별＞🎤, MBC 261219 방송","m":"MBCentertainment · 4:24"},{"id":"lE8hVQKGVg0","t":"[놀면 뭐하니?] 멈추고 싶지 않은 무대🪩 미나미X유영우X곽범의 ＜난 멈추지 않는다＞, MBC 261107 방송","m":"MBCentertainment · 4:00"},{"id":"bFObiM72vMU","t":"RESCENE (리센느) - LOVE ATTACK I [해피투게더🍀혼자가 아니어서 좋아] I KBS 261009 방송","m":"KBS 해피투게더 · 3:51"},{"id":"EVRIdcGLY18","t":"[미공개] 해투 자체 최고 시청률 경신 기념🎉 RESCENE (리센느) - Deja Vu I [해피투게더🍀혼자가 아니어서 좋아]","m":"KBS 해피투게더 · 3:39"},{"id":"E6AGyeG7iT0","t":"[전참시 미방분] 새 숙소에서 춤추고 숨바꼭질하고!💃🙈 함께 놀 때 제일 재밌는 리센느!  #리센느 #rescene #원이 #미나미 #메이 #리브 #제나","m":"전지적참견시점 · 12:21"},{"id":"YCBH298cRQM","t":"[전참시] 니 숟가락도 내꺼, 내 숟가락도 내꺼😋 음식부터 빨대까지 모든 걸 공용으로 쓰는 다섯 자매 리센느 | #리센느 MBC260808방송","m":"MBC · 15:26"},{"id":"Dwp2x53fj0g","t":"[전참시] 메이가 리센느에 없을 뻔 했다고😯? 연습생 관두려던 메이 끝까지 붙잡은 리더 원이 | #리센느 MBC260808방송","m":"MBC · 19:47"},{"id":"1h4v7pLBwm0","t":"[#간식게임] 눈이 부신 리센느를 숨김없이 보여줘✨ 대세 리센느와 함께한 여름 방학🏖️ #highlight#놀라운토요일 | amazingsaturday EP.430","m":"놀라운 토요일 · 18:36"},{"id":"IbDeOSDCEX0","t":"🎤 EP.17 #RESCENE | 리센느 공주님 납시오~!👸 UP코노 왕국 야-호🏰 잠깐! 셋 중 누가 찐? ✧곤듀력 만렙 TEST✧ 프리티걸 선발대회👑 #UP코노","m":"SBSKPOP X INKIGAYO · 15:11"},{"id":"_zTSCOy5iFc","t":"🎤 EP.18 #RESCENE | 리센느 피아노 연주 오이쉬~!🎹 청아한 멜로디의 향연, 『프리티걸 연주회』에 초대합니다💌 #UP코노","m":"SBSKPOP X INKIGAYO · 13:48"},{"id":"88rwuxsJbPQ","t":"🎤 Season2 EP.7 #TWS | 명문高 코스의 완성이자 자존심, 코노벨🔔〰︎︎ ♪ RESCENE高 VS TWS高의 高퀄리티 승부📚 #UP코노2","m":"SBSKPOP X INKIGAYO · 19:44"},{"id":"e11n7yI2PxE","t":"🎤 Season2 EP.10 #TUIDE | 익숙함에 가려진 찐친의 모든 것! 낱낱이 파헤친다(≖⩊≖)💡 우정 사각지대 심층 탐구🔍  #UP코노2","m":"SBSKPOP X INKIGAYO · 19:58"},{"id":"GZyA1bp4zxY","t":"🎤 Season2 EP.9 #TUIDE | 📍올해 산타 좌표 공유합니다 \"UP코노행\" 반가운 파티 소식에 ☀️😘빠라빠빠빠~르게 튜이드 출동=͟͟͞͞   #UP코노2","m":"SBSKPOP X INKIGAYO · 21:26"},{"id":"yXdZIXAlkiY","t":"RESCENE 미나미&메이 “한국어 대결” | #순간뽀짝세상에이런아이돌이","m":"SBSKPOP X INKIGAYO · 29:47"},{"id":"vrWv-Sn6yok","t":"[여담: 餘談 TRIVIA] 아티스트 리센느 '미나미&제나&메이'에 대한 여담 | RESCENE","m":"SBSKPOP X INKIGAYO · 11:24"},{"id":"turRYh3E7Xw","t":"[#습집🗂] 드디어 리센느 나왔다고?💞 비서진~ 야호-✌️ 아기 새 마냥 비서진만 찾는 삐약이들 진짜 귀여움🐣 | 무엇이든 해줄지니 - 비서진 | SBS","m":"SBS · 14:59"},{"id":"frtKgyu5y_g","t":"[SUB] 리센느 리브 & 미나미 & 메이, 미연 선배님과의 첫 만남에 긴장해서 온 몸이 꺾여버린 .. | 전도사 EP.3","m":"전도사 · 33:01"},{"id":"6DnrV_LnJg4","t":"(CC/SUB) [인터뷰] 리센느 \"향기처럼 오래 기억에 남는 그룹이고 싶어\" / SBS 8뉴스","m":"SBS 뉴스 · 7:18"},{"id":"70sONxrItyU","t":"미나미 내가 낳을걸... 앞으로도 보여줄게 많은 미나미의 매력 어택💘 | #라디오스타 #미나미 MBC260916방송","m":"라디오스타 · 25:19"},{"id":"QMyViznjVlE","t":"[사나의 냉터뷰] 미나미의 꿈★은 이루어진다 l EP.22 리센느(RESCENE) 미나미 편","m":"117 · 54:24"},{"id":"biFqFHsuFEo","t":"[#2026MAMA] RESCENE (리센느) | ALL MOMENTS","m":"Mnet K-POP · 12:07"},{"id":"yA0pNb-QqY8","t":"RESCENE와 REMINE의 온도가 완성된 곳, 멜론 STAGE 99 💚","m":"Melon · 15:18"},{"id":"DbhS69fmDsg","t":"[#직캠보고서🔍] #RESCENE #리센느 리센느와 리마인이 함께 달려가는 모든 순간 💙 음중 사전녹화 비하인드⏯️ [ENG/ JPN SUB]","m":"MBCkpop · 21:25"}]},{"key":"live","emoji":"🎧","title":"라이브 · 커버 · 스페셜 클립","sub":"Album Live · Band Live · Cover · Special Clip","desc":"라이브 무대, 멤버별 커버곡, 시즌 인사 스페셜 클립 모음.","accent":"#4da3ff","items":[{"id":"Hi0kFhZi3xE","t":"RESCENE (리센느) 'PULSE' Album Live","m":"RESCENE · 17:20"},{"id":"YD_yMm-e3JI","t":"RESCENE (리센느) 'Glow Up' Album Live","m":"RESCENE · 15:29"},{"id":"sOp-isQ1MAE","t":"RESCENE (리센느) 'lip bomb' Album Live","m":"RESCENE · 15:55"},{"id":"aDtNrdAk5gg","t":"RESCENE (리센느) 'Runaway' Band Live ver.","m":"RESCENE · 3:08"},{"id":"qhLDO3nIYfc","t":"RESCENE (리센느) 'MVP' (Christmas ver.) Special Live","m":"RESCENE · 4:02"},{"id":"Ocby704Ou-E","t":"RESCENE (리센느) 'Underneath the Tree' Special Live","m":"RESCENE · 2:54"},{"id":"_3Wp8i5dfJs","t":"RESCENE (리센느) 'APT.' Special Performance","m":"RESCENE · 1:34"},{"id":"AhJb7wPiOjQ","t":"미나미 (MINAMI) 'TITANIUM' COVER (원곡: David Guetta)","m":"RESCENE · 3:19"},{"id":"i0UW8-8UCvc","t":"미나미 (MINAMI) 'Dry Flower' COVER (원곡: Yuuri)","m":"RESCENE · 3:25"},{"id":"O0BVlom5poY","t":"리브 (LIV) '내 남자 친구에게' COVER (원곡: Fin.K.L) Photo Booth Ver.","m":"RESCENE · 2:44"},{"id":"c13--HEy_8U","t":"메이 (MAY) 'Put Your Records On' COVER (원곡: Corinne Bailey Rae) Photo Booth Ver.","m":"RESCENE · 1:31"},{"id":"OybCC65kqEw","t":"제나 (ZENA) 'Life’s Too Short' COVER (원곡: aespa) Photo Booth Ver.","m":"RESCENE · 1:13"},{"id":"HVsMGlboV_s","t":"RESCENE (리센느) | '중독 (Overdose) Cover' @ 2025 RESCENE 1st FAN-CON : Project 326","m":"RESCENE · 3:33"},{"id":"G-1Nc7tTJns","t":"RESCENE (리센느) '다시 만난 세계 (Into The New World)' Dance Practice (원곡: 소녀시대)","m":"RESCENE · 3:09"},{"id":"rVPh9-CtmiA","t":"RESCENE (리센느) '마지막처럼' Dance Practice (원곡: BLACKPINK)","m":"RESCENE · 3:37"},{"id":"e8CfO3CwiGI","t":"RESCENE (리센느) | ‘중독 (Overdose) Cover’ Dance Practice ver. @ 2025 RESCENE 1st FAN-CON : Project 326","m":"RESCENE · 3:31"},{"id":"TucLh-PYwwE","t":"HAPPY – DAY6 | Cover by 규빈  X 미나미 of RESCENE","m":"RESCENE · 3:10"},{"id":"FzUeh7XBOmI","t":"꽃길 - 김세정 | Cover by 규빈 X 미나미 of RESCENE","m":"RESCENE · 4:10"},{"id":"k2vT9x9_wQE","t":"RESCENE (리센느) 'Deja Vu' After School Live Clip","m":"RESCENE · 3:17"},{"id":"v5we0mJpoDM","t":"RESCENE (리센느) 'Mood': The film","m":"RESCENE · 3:02"},{"id":"xF7lFRhuiwk","t":"RESCENE (리센느) 'Mood': Clean Acapella","m":"RESCENE · 3:01"},{"id":"BV4CrS9QdwU","t":"RESCENE (리센느) X JUSTICEBACTERIA - Deja Vu mini desk ver.","m":"RESCENE · 1:13"},{"id":"rAR6A_y3P68","t":"RESCENE (리센느) | 'Love Echo' @ 2025 RESCENE 3rd Mini Album [lip bomb] SHOWCASE","m":"RESCENE · 3:07"},{"id":"0nIG0brWRao","t":"RESCENE (리센느) | 'Bloom' @ 2025 RESCENE 3rd Mini Album [lip bomb] SHOWCASE","m":"RESCENE · 3:03"},{"id":"UUvDItkBMMY","t":"RESCENE (리센느) | 'Heart Drop' @ 2025 RESCENE 3rd Mini Album [lip bomb] SHOWCASE","m":"RESCENE · 3:11"},{"id":"kYUReoNVrXs","t":"[SHOWCASE LIVE] RESCENE (리센느) 'UhUh'","m":"RESCENE · 3:29"},{"id":"bjYOuDKiZY0","t":"[SHOWCASE LIVE] RESCENE (리센느) 'YoYo'","m":"RESCENE · 3:34"},{"id":"q1UlFoMomxI","t":"[4K] Crush(크러쉬) & MINAMI(미나미)  “삐그덕 (Feat. 아이유)(seesaw (Feat. IU))” Band LIVE | it's Live","m":"it's Live · 5:15"},{"id":"mXveasS7ZRY","t":"한해, 문세윤 - Love Again (feat. 제나 of RESCENE)｜야외녹음실｜Beyond the Studio｜LIVE","m":"1theK · 3:56"},{"id":"IFQYgQ6LEh4","t":"RESCENE(리센느) 'With' (4K) | STUDIO CHOOM ORIGINAL","m":"STUDIO CHOOM · 3:47"},{"id":"24Gl4HEUysU","t":"RESCENE(리센느) 'With' Shuffle Live | 스포티파이 K-Pop ON! RECORD","m":"Spotify · 3:26"},{"id":"xUGLDz9U-k8","t":"[메리 베리 러브 (Merry Berry Love) OST Part 2] 미나미 (MINAMI) - 사랑해볼래, 나 (Ready to Love) MV","m":"STONE MUSIC · 2:59"},{"id":"jQxzOURZsao","t":"(Full Focused) RESCENE(리센느) 'With' (4K) | STUDIO CHOOM ORIGINAL","m":"STUDIO CHOOM · 3:16"},{"id":"1lplrn-CZW4","t":"[Special Clip] RESCENE (리센느) 2026 크리스마스 인사ㅣChristmas Message 💌","m":"RESCENE · 1:32"},{"id":"--s_1b5--w0","t":"[Special Clip] RESCENE (리센느) 2026 추석 인사 영상","m":"RESCENE · 1:05"},{"id":"B47O9OcvCXA","t":"[Special Clip] RESCENE (리센느) 2026 설 인사 영상","m":"RESCENE · 1:23"},{"id":"Krqqjcs6188","t":"[Special Clip] RESCENE (리센느) 2025 크리스마스 인사ㅣChristmas Message 💌","m":"RESCENE · 1:06"},{"id":"kxJNpgmfWjE","t":"[Special Clip] RESCENE (리센느) 2026년 수능 응원 영상","m":"RESCENE · 0:54"}]}];
+
+  const seriesView = document.getElementById("rva-series-view");
+  const detailView = document.getElementById("rva-series-detail");
+  const gridEl = document.getElementById("rva-series-grid");
+  const panelVideos = document.getElementById("panel-videos");
+  if (!seriesView || !detailView || !gridEl) return;
+
+  const AUTO_KEY = "rescene_rva_autonext";
+  const state = { seriesKey: null, idx: 0, autoNext: true, player: null, playerReady: false, wantedId: null, ytApiPromise: null, fallback: false };
+  try { state.autoNext = localStorage.getItem(AUTO_KEY) !== "0"; } catch (e) {}
+
+  const esc = (s) => String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  const durOf = (it) => { const m = String(it.m || "").match(/(\d{1,2}:\d{2})$/); return m ? m[1] : ""; };
+  const thumbBig = (id) => "https://i.ytimg.com/vi/" + id + "/hqdefault.jpg";
+  const thumbSm = (id) => "https://i.ytimg.com/vi/" + id + "/mqdefault.jpg";
+  const curSeries = () => RVA_SERIES.find((s) => s.key === state.seriesKey) || null;
+  const curItem = () => { const s = curSeries(); return s ? s.items[state.idx] : null; };
+  const setHint = (text) => { const el = document.getElementById("rva-hint"); if (el) el.textContent = text; };
+
+  // ---------- 1. 시리즈 목록 카드 ----------
+  function renderSeriesGrid() {
+    gridEl.innerHTML = RVA_SERIES.map((s) =>
+      '<button type="button" class="rva-card" data-rva-series="' + esc(s.key) + '" style="--rva-accent:' + esc(s.accent) + '">' +
+        '<span class="rva-card-ico" aria-hidden="true">' + s.emoji + '</span>' +
+        '<span class="rva-card-body">' +
+          '<span class="rva-card-title">' + esc(s.title) + '</span>' +
+          '<span class="rva-card-sub">' + esc(s.sub) + '</span>' +
+          '<span class="rva-card-desc">' + esc(s.desc) + '</span>' +
+        '</span>' +
+        '<span class="rva-card-meta"><span class="rva-count">' + s.items.length + '개 영상</span><span class="rva-arrow" aria-hidden="true">›</span></span>' +
+      '</button>'
+    ).join("");
+    gridEl.querySelectorAll("[data-rva-series]").forEach((b) => b.addEventListener("click", () => openSeries(b.dataset.rvaSeries)));
+  }
+
+  // ---------- 2. 시리즈 상세 + 플레이어 ----------
+  function openSeries(key) {
+    const s = RVA_SERIES.find((x) => x.key === key);
+    if (!s) return;
+    destroyPlayer();
+    state.seriesKey = key; state.idx = 0; state.wantedId = null; state.fallback = false;
+    renderDetail();
+    seriesView.hidden = true;
+    detailView.hidden = false;
+    try { panelVideos.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+  }
+
+  function backToSeries() {
+    destroyPlayer();
+    state.seriesKey = null;
+    detailView.hidden = true;
+    detailView.innerHTML = "";
+    seriesView.hidden = false;
+    try { panelVideos.scrollIntoView({ behavior: "smooth", block: "start" }); } catch (e) {}
+  }
+
+  function destroyPlayer() {
+    try { if (state.player && state.player.destroy) state.player.destroy(); } catch (e) {}
+    state.player = null; state.playerReady = false; state.fallback = false;
+  }
+
+  function renderDetail() {
+    const s = curSeries();
+    if (!s) return;
+    detailView.innerHTML =
+      '<button type="button" class="rva-back" id="rva-back">← 전체 시리즈</button>' +
+      '<div class="rva-player">' +
+        '<div class="rva-player-head">' +
+          '<div class="rva-now-title" id="rva-now-title"></div>' +
+          '<span class="yt-cinema-badge">▶ YOUTUBE</span>' +
+        '</div>' +
+        '<div class="rva-frame-wrap" id="rva-frame-wrap">' +
+          '<div id="rva-yt-player"></div>' +
+          '<button type="button" class="rva-facade" id="rva-facade" aria-label="영상 재생">' +
+            '<img id="rva-facade-img" alt="" loading="lazy" decoding="async" />' +
+            '<span class="rva-facade-play" aria-hidden="true">▶</span>' +
+          '</button>' +
+        '</div>' +
+        '<div class="rva-controls">' +
+          '<button type="button" class="rva-ctrl" id="rva-prev">◀ 이전</button>' +
+          '<button type="button" class="rva-ctrl primary" id="rva-next">다음 ▶</button>' +
+          '<button type="button" class="rva-ctrl on" id="rva-auto" aria-pressed="true">🔁 자동 다음 화 ON</button>' +
+          '<span class="rva-counter" id="rva-counter"></span>' +
+          '<a class="rva-ctrl rva-yt-link" id="rva-open-yt" href="#" target="_blank" rel="noopener">▶ YouTube에서 열기</a>' +
+        '</div>' +
+        '<p class="rva-hint" id="rva-hint">재생을 누르면 이 자리에서 바로 재생돼요. 한 편이 끝나면 자동으로 다음 회차로 넘어가요!</p>' +
+      '</div>' +
+      '<div class="rva-list-head"><strong>' + s.emoji + ' ' + esc(s.title) + ' 전체 회차</strong><span>' + s.items.length + '개</span></div>' +
+      '<div class="rva-list" id="rva-list">' +
+        s.items.map((it, i) =>
+          '<button type="button" class="rva-row" data-rva-idx="' + i + '">' +
+            '<span class="rva-thumb"><img src="' + thumbSm(it.id) + '" alt="" loading="lazy" decoding="async" />' + (durOf(it) ? '<span class="rva-dur">' + durOf(it) + '</span>' : '') + '</span>' +
+            '<span class="rva-row-body">' +
+              (it.ep ? '<span class="rva-row-ep">' + esc(it.ep) + '</span>' : '') +
+              '<span class="rva-row-title">' + esc(it.t) + '</span>' +
+              '<span class="rva-row-meta">' + esc(it.ep ? String(it.m).replace(/^EP\.\d+ · /, "") : it.m) + '</span>' +
+            '</span>' +
+            '<span class="rva-now-dot" aria-hidden="true"></span>' +
+          '</button>'
+        ).join("") +
+      '</div>';
+
+    document.getElementById("rva-back").addEventListener("click", backToSeries);
+    document.getElementById("rva-facade").addEventListener("click", () => playIndex(state.idx));
+    document.getElementById("rva-prev").addEventListener("click", () => { if (state.idx > 0) playIndex(state.idx - 1); });
+    document.getElementById("rva-next").addEventListener("click", () => { const cs = curSeries(); if (cs && state.idx < cs.items.length - 1) playIndex(state.idx + 1); });
+    document.getElementById("rva-auto").addEventListener("click", toggleAutoNext);
+    detailView.querySelectorAll("[data-rva-idx]").forEach((row) => row.addEventListener("click", () => playIndex(Number(row.dataset.rvaIdx))));
+    syncAutoBtn();
+    syncNowUi(false);
+  }
+
+  function syncAutoBtn() {
+    const b = document.getElementById("rva-auto");
+    if (!b) return;
+    b.textContent = state.autoNext ? "🔁 자동 다음 화 ON" : "⏸ 자동 다음 화 OFF";
+    b.setAttribute("aria-pressed", state.autoNext ? "true" : "false");
+    b.classList.toggle("on", state.autoNext);
+    b.classList.toggle("off", !state.autoNext);
+  }
+
+  function toggleAutoNext() {
+    state.autoNext = !state.autoNext;
+    try { localStorage.setItem(AUTO_KEY, state.autoNext ? "1" : "0"); } catch (e) {}
+    syncAutoBtn();
+  }
+
+  function syncNowUi(playing) {
+    const s = curSeries();
+    if (!s) return;
+    const it = s.items[state.idx];
+    const titleEl = document.getElementById("rva-now-title");
+    if (titleEl) titleEl.textContent = (it.ep ? it.ep + " · " : "") + it.t;
+    const img = document.getElementById("rva-facade-img");
+    if (img && img.dataset.vid !== it.id) { img.src = thumbBig(it.id); img.dataset.vid = it.id; }
+    const fac = document.getElementById("rva-facade");
+    if (fac) fac.setAttribute("aria-label", it.t + " 재생");
+    const wrap = document.getElementById("rva-frame-wrap");
+    if (wrap) wrap.classList.toggle("is-playing", Boolean(playing));
+    const prev = document.getElementById("rva-prev"); if (prev) prev.disabled = state.idx <= 0;
+    const next = document.getElementById("rva-next"); if (next) next.disabled = state.idx >= s.items.length - 1;
+    const cnt = document.getElementById("rva-counter"); if (cnt) cnt.textContent = (state.idx + 1) + " / " + s.items.length;
+    const link = document.getElementById("rva-open-yt"); if (link) link.href = "https://www.youtube.com/watch?v=" + it.id;
+    detailView.querySelectorAll(".rva-row").forEach((row) => {
+      const on = Number(row.dataset.rvaIdx) === state.idx;
+      row.classList.toggle("playing", on);
+      if (on) row.setAttribute("aria-current", "true"); else row.removeAttribute("aria-current");
+    });
+  }
+
+  // ---------- 3. YouTube IFrame Player API (재생 시작 시에만 지연 로드) ----------
+  function loadYtApi() {
+    if (window.YT && window.YT.Player) return Promise.resolve();
+    if (state.ytApiPromise) return state.ytApiPromise;
+    state.ytApiPromise = new Promise((resolve) => {
+      let settled = false;
+      const done = () => { if (!settled) { settled = true; resolve(); } };
+      const prev = window.onYouTubeIframeAPIReady;
+      window.onYouTubeIframeAPIReady = function () {
+        if (typeof prev === "function") { try { prev(); } catch (e) {} }
+        done();
+      };
+      if (!document.querySelector('script[data-rva-yt-api="1"]')) {
+        const sc = document.createElement("script");
+        sc.src = "https://www.youtube.com/iframe_api";
+        sc.async = true;
+        sc.setAttribute("data-rva-yt-api", "1");
+        sc.addEventListener("error", done);
+        document.head.appendChild(sc);
+      }
+      setTimeout(done, 9000);
+    }).then(() => {
+      if (!(window.YT && window.YT.Player)) state.ytApiPromise = null;
+    });
+    return state.ytApiPromise;
+  }
+
+  function createPlayer(videoId) {
+    const wrap = document.getElementById("rva-frame-wrap");
+    if (!wrap) return;
+    if (state.player && state.playerReady && state.player.loadVideoById) {
+      try { state.player.loadVideoById(videoId); return; } catch (e) {}
+    }
+    try { if (state.player && state.player.destroy) state.player.destroy(); } catch (e) {}
+    state.player = null; state.playerReady = false;
+    // YT.Player는 host div를 iframe으로 교체하므로, 새 플레이어를 만들 땐 항상 새 div를 확보
+    let host = document.getElementById("rva-yt-player");
+    if (!host || host.tagName === "IFRAME") {
+      host = document.createElement("div");
+      host.id = "rva-yt-player";
+      wrap.insertBefore(host, wrap.firstChild);
+    }
+    state.player = new window.YT.Player(host, {
+      videoId: videoId,
+      width: "100%",
+      height: "100%",
+      playerVars: { rel: 0, modestbranding: 1, autoplay: 1, playsinline: 1 },
+      events: {
+        onReady: () => {
+          state.playerReady = true;
+          const want = state.wantedId;
+          const cur = curItem();
+          if (want && cur && want !== cur.id) { try { state.player.loadVideoById(want); } catch (e) {} }
+          setHint("한 편이 끝나면 자동으로 다음 회차로 넘어가요 · 자동 다음 화는 위 버튼으로 끄고 켤 수 있어요.");
+        },
+        onStateChange: (ev) => {
+          if (!window.YT || !window.YT.PlayerState) return;
+          if (ev.data === window.YT.PlayerState.ENDED) {
+            const cs = curSeries();
+            if (!cs) return;
+            if (state.autoNext && state.idx < cs.items.length - 1) playIndex(state.idx + 1);
+            else setHint(state.autoNext ? "마지막 회차까지 다 봤어요! 🎉" : "자동 다음 화가 꺼져 있어 여기서 멈췄어요.");
+          } else if (ev.data === window.YT.PlayerState.PLAYING) {
+            syncNowUi(true);
+          }
+        },
+        onError: () => {
+          setHint("이 영상은 사이트 안에서 재생할 수 없어요. 'YouTube에서 열기'를 눌러 주세요.");
+        }
+      }
+    });
+  }
+
+  function mountFallbackIframe(videoId) {
+    const wrap = document.getElementById("rva-frame-wrap");
+    if (!wrap) return;
+    const old = wrap.querySelector("iframe.rva-fallback");
+    if (old) old.remove();
+    const fr = document.createElement("iframe");
+    fr.className = "rva-fallback";
+    fr.src = "https://www.youtube.com/embed/" + videoId + "?rel=0&modestbranding=1&autoplay=1";
+    fr.title = (curItem() ? curItem().t : "YouTube");
+    fr.setAttribute("allow", "accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture");
+    fr.allowFullscreen = true;
+    wrap.appendChild(fr);
+    wrap.classList.add("is-playing");
+  }
+
+  function playIndex(i) {
+    const s = curSeries();
+    if (!s) return;
+    const idx = Math.max(0, Math.min(s.items.length - 1, i));
+    state.idx = idx;
+    const it = s.items[idx];
+    state.wantedId = it.id;
+    syncNowUi(true);
+    if (state.fallback) { mountFallbackIframe(it.id); return; }
+    if (state.player && state.playerReady && state.player.loadVideoById) {
+      try { state.player.loadVideoById(it.id); return; } catch (e) {}
+    }
+    if (state.player && !state.playerReady) return; // 이미 API 로딩 중 (onReady에서 wantedId로 맞춤)
+    setHint("플레이어 불러오는 중…");
+    loadYtApi().then(() => {
+      const cur = curSeries();
+      if (!cur || state.wantedId !== it.id) return;
+      if (window.YT && window.YT.Player) createPlayer(it.id);
+      else {
+        state.fallback = true;
+        mountFallbackIframe(it.id);
+        setHint("YouTube 플레이어를 불러오지 못해 기본 플레이어로 재생했어요. 'YouTube에서 열기'로도 볼 수 있어요.");
+      }
+    });
+  }
+
+  // 다른 탭으로 이동하거나 오디오를 재생하면 아카이브 영상은 일시정지
+  document.querySelectorAll(".tab[data-tab]").forEach((t) => {
+    t.addEventListener("click", () => {
+      if (t.dataset.tab !== "videos" && state.player && state.playerReady) { try { state.player.pauseVideo(); } catch (e) {} }
+    });
+  });
+  document.addEventListener("play", (e) => {
+    if (e.target && e.target.tagName === "AUDIO" && state.player && state.playerReady) { try { state.player.pauseVideo(); } catch (e) {} }
+  }, true);
+
+  renderSeriesGrid();
 })();
 </script>
 </body>

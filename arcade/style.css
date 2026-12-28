@@ -879,3 +879,19 @@ html[data-theme="dark"] .tab:hover{color:#fff}
 .canvas-wrap.has-gl{background:#0b0d18}
 .canvas-wrap.has-gl canvas.gl-canvas{display:block}
 html[data-theme="dark"] .corner-badges .pill.three-d{background:linear-gradient(135deg, rgba(124,92,255,.96), rgba(70,170,255,.94)); border-color:rgba(255,255,255,.3); box-shadow:0 4px 14px rgba(90,110,255,.45), inset 0 1px 0 rgba(255,255,255,.3)}
+
+/* ===== 가독성 · 접근성 보강 (2026-12-28) ===== */
+.hero h1 { word-break: keep-all; overflow-wrap: anywhere; }
+.hero-sub { word-break: keep-all; overflow-wrap: anywhere; }
+a:focus-visible, button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-visible, [tabindex]:focus-visible {
+  outline: 3px solid rgba(255, 107, 74, .85);
+  outline-offset: 2px;
+}
+/* 모바일에서는 너무 작은 글씨를 최소 11px로 */
+@media (max-width: 640px) {
+  .brand-text em, .search-clear, .stat-lbl, .pill, .chip, .hall-row .nick .me-tag, .hall-row .new-tag,
+  .hall-trow.head, .hall-trow .t-nick .me-tag, .hall-trow .t-nick .new-tag, .foot-brand span, .hud-label,
+  .hud-right, .result-kicker, .rank-done small, .btn.primary small, .player-hint kbd, .sheet .hall-row .dt,
+  .admin-stat span, .admin-row .ar-date, .admin-row .ar-del, .admin-mini, .card-sub, .card-rule, .card-foot,
+  .hall-trow .t-detail, .player-hint, .rail-note { font-size: 11px; }
+}

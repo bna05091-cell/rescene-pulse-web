@@ -1201,6 +1201,7 @@
     rankSheetOpen = false; rankSheet.hidden = true;
     // 포커스가 남은 카드/버튼에 Space·Enter가 다시 전달되지 않도록 해제
     try { if (document.activeElement && document.activeElement.blur) document.activeElement.blur(); } catch (e) {}
+    startLoop();
     startRun();
     // keep the in-game ranking fresh
     LB.refresh().then(function () { updateRankButton(); updateRails(); if (rankSheetOpen) renderRankSheet(); });
@@ -1226,9 +1227,62 @@
     };
   }
 
+  /* ---------------- Lazy 3D runtime: three.min.js + three-stage.js (첫 3D 게임 실행 시에만 로드) ---------------- */
+  var THREE_ASSET_V = '20261228';
+  var threeLoadPromise = null;
+  function loadScriptOnce(src, flag) {
+    return new Promise(function (resolve, reject) {
+      var ex = document.querySelector('script[data-qa-lib="' + flag + '"]');
+      if (ex) {
+        if (ex.dataset.loaded === '1') { resolve(); return; }
+        ex.addEventListener('load', function () { resolve(); });
+        ex.addEventListener('error', function () { reject(new Error('load failed: ' + src)); });
+        return;
+      }
+      var sc = document.createElement('script');
+      sc.src = src;
+      sc.async = true;
+      sc.setAttribute('data-qa-lib', flag);
+      sc.addEventListener('load', function () { sc.dataset.loaded = '1'; resolve(); });
+      sc.addEventListener('error', function () { if (sc.parentNode) sc.parentNode.removeChild(sc); reject(new Error('load failed: ' + src)); });
+      document.head.appendChild(sc);
+    });
+  }
+  function ensureThreeRuntime() {
+    if (window.THREE && QA.three) return Promise.resolve(true);
+    if (threeLoadPromise) return threeLoadPromise;
+    threeLoadPromise = loadScriptOnce('vendor/three.min.js?v=' + THREE_ASSET_V, 'three')
+      .then(function () { return loadScriptOnce('games/three-stage.js?v=' + THREE_ASSET_V, 'three-stage'); })
+      .then(function () { return !!(window.THREE && QA.three); })
+      .catch(function (err) {
+        try { console.warn('[quick-arcade] 3D runtime load failed, falling back to 2D:', err); } catch (e) {}
+        threeLoadPromise = null;
+        return false;
+      });
+    return threeLoadPromise;
+  }
+
+  var runToken = 0;
   function startRun() {
     if (!openDef) return;
     var def = openDef;
+    if (def.three3d && !(window.THREE && QA.three)) {
+      var myToken = ++runToken;
+      pSub.textContent = '3D 준비 중…';
+      ensureThreeRuntime().then(function () {
+        if (myToken !== runToken || openDef !== def) return;
+        doStartRun();
+      });
+      return;
+    }
+    doStartRun();
+  }
+
+  function doStartRun() {
+    if (!openDef) return;
+    var def = openDef;
+    runToken++;
+    startLoop();
     hideOverlay();
     rankSheetOpen = false; rankSheet.hidden = true;
     pendingRank = null; rankSubmitted = false;
@@ -1389,6 +1443,8 @@
 
   function closePlayer() {
     if (!openDef) return;
+    runToken++;
+    stopLoop();
     if (currentGame && currentGame.destroy) { try { currentGame.destroy(); } catch (e) {} }
     currentGame = null; currentAPI = null; status = 'idle'; openDef = null; lastResult = null;
     playerEl.hidden = true;
@@ -1866,9 +1922,10 @@
     if (currentGame.blur) { try { currentGame.blur(); } catch (e) {} }
   });
 
-  /* ---------------- Main loop ---------------- */
+  /* ---------------- Main loop (플레이어가 열려 있을 때만 rAF 동작, 닫히면 정지) ---------------- */
+  var rafId = 0;
   function frame(now) {
-    requestAnimationFrame(frame);
+    rafId = 0;
     if (!openDef) { lastFrame = now; return; }
     var dt = (now - lastFrame) / 1000;
     lastFrame = now;
@@ -1885,8 +1942,16 @@
         if (currentGame.draw) currentGame.draw(ctx, runT);
       } catch (err) { console.error(err); }
     }
+    rafId = requestAnimationFrame(frame);
   }
-  requestAnimationFrame(frame);
+  function startLoop() {
+    if (rafId) return;
+    lastFrame = performance.now();
+    rafId = requestAnimationFrame(frame);
+  }
+  function stopLoop() {
+    if (rafId) { cancelAnimationFrame(rafId); rafId = 0; }
+  }
 
   /* ---------------- Debug / test hooks ---------------- */
   window.__qa = {
