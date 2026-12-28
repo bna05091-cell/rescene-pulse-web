@@ -974,6 +974,10 @@
     overflow: hidden;
     background: #000;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    /* Perf: 유튜브 iframe을 독립 GPU 합성 레이어로 분리 (바깥 블러 글래스와의 합성 충돌 방지) */
+    transform: translateZ(0);
+    isolation: isolate;
+    contain: paint;
   }
   .yt-frame-wrap iframe {
     position: absolute;
@@ -3534,6 +3538,8 @@
     z-index: 90;
   }
   html[data-snow="off"] #rp-snow-canvas { display: none; }
+  /* Perf: 유튜브 영상 재생 중에만 눈송이 캔버스 합성을 완전히 제거 (영상이 멈추거나 닫히면 즉시 복구) */
+  html[data-yt-playing="1"] #rp-snow-canvas { visibility: hidden; }
 
   /* Snow ON/OFF toggle — sits left of the ☀️/🌙 theme toggle, same liquid glass */
   #snow-toggle {
@@ -4435,6 +4441,8 @@
   .rva-frame-wrap {
     position: relative; width: 100%; aspect-ratio: 16 / 9; border-radius: 18px;
     overflow: hidden; background: #000; box-shadow: 0 10px 28px rgba(0, 0, 0, 0.38);
+    /* Perf: 유튜브 iframe을 독립 GPU 합성 레이어로 분리 (바깥 블러 글래스와의 합성 충돌 방지) */
+    transform: translateZ(0); isolation: isolate; contain: paint;
   }
   .rva-frame-wrap #rva-yt-player,
   .rva-frame-wrap iframe {
@@ -5589,9 +5597,19 @@
     news: document.getElementById("panel-news"),
     bugs: document.getElementById("panel-bugs")
   };
+  // 유튜브 영상이 실제로 화면에 떠서 재생 중일 때만 눈송이 캔버스를 일시정지 (MV 탭 · 영상 아카이브 공통)
+  function syncYtPlayingFromUi() {
+    if (typeof window.__rpSetYtPlaying !== "function") return;
+    const mediaOn = !!document.querySelector("#panel-media.active #yt-frame-wrap.is-playing");
+    const rvaOn = window.__rvaYtPlaying === true && !!document.querySelector("#panel-videos.active");
+    window.__rpSetYtPlaying(mediaOn || rvaOn);
+  }
+  window.__rpSyncYtPlayingFromUi = syncYtPlayingFromUi;
+
   function showTab(name) {
     tabs.forEach(t => t.setAttribute("aria-selected", t.dataset.tab === name ? "true" : "false"));
     Object.keys(panels).forEach(k => panels[k].classList.toggle("active", k === name));
+    syncYtPlayingFromUi();
     try { sessionStorage.setItem("rescene_tab", name); } catch (e) {}
   }
   tabs.forEach(t => t.addEventListener("click", () => showTab(t.dataset.tab)));
@@ -7012,6 +7030,7 @@
     updateDockUi(false);
     ytFrame.src = `https://www.youtube.com/embed/${vid}?rel=0&modestbranding=1${autoplay ? "&autoplay=1" : ""}`;
     if (ytWrap) ytWrap.classList.add("is-playing");
+    if (typeof window.__rpSetYtPlaying === "function") window.__rpSetYtPlaying(true);
     if (ytTitle) ytTitle.textContent = title;
     ytChips.forEach((c) => c.classList.toggle("active", c.dataset.yt === vid));
     syncYtFacade(vid, title);
@@ -9218,6 +9237,8 @@
 
   function drawSnow(now) {
     if (!ctx || !snowActive) return;
+    // Safety net: 유튜브 재생 중이면 프레임을 더 그리지 않음 (영상 종료 시 __rpSetYtPlaying(false)로 재개)
+    if (document.documentElement.dataset.ytPlaying === "1") { snowActive = false; snowRaf = 0; return; }
     // Hard pause while the tab/app is hidden; visibilitychange resumes it
     if (document.hidden) { snowActive = false; snowPaused = true; snowRaf = 0; return; }
     // Cap the snow loop to ~30fps on phones/tablets (desktop stays at full refresh rate)
@@ -9260,6 +9281,7 @@
   function startSnow() {
     if (!snowCanvas || !ctx) return;
     if (reduceMotion && reduceMotion.matches) { ctx.clearRect(0, 0, sw, sh); return; }
+    if (document.documentElement.dataset.ytPlaying === "1") return;
     if (!snowOn || snowActive) return;
     snowActive = true;
     snowLast = 0;
@@ -9274,6 +9296,18 @@
     snowRaf = 0;
     if (ctx) ctx.clearRect(0, 0, sw, sh);
   }
+
+  // 유튜브 영상 재생 중 눈송이 캔버스 완전 일시정지 (사용자 ❄️ 설정·data-snow 저장값은 절대 변경하지 않음)
+  window.__rpSetYtPlaying = function (on) {
+    const playing = Boolean(on);
+    if (playing) {
+      rootEl.setAttribute("data-yt-playing", "1");
+      if (snowActive) stopSnow();
+    } else {
+      rootEl.removeAttribute("data-yt-playing");
+      if (!document.hidden && rootEl.getAttribute("data-snow") !== "off") startSnow();
+    }
+  };
 
   applySnowPref();
   resizeSnow();
@@ -9696,6 +9730,11 @@
   const curItems = () => { const s = curSeries(); if (!s) return []; if (s.groups) { const g = curGroup(); return g ? g.items : []; } return s.items; };
   const curItem = () => { const items = curItems(); return items[state.idx] || null; };
   const setHint = (text) => { const el = document.getElementById("rva-hint"); if (el) el.textContent = text; };
+  // 유튜브 재생 상태를 눈송이 캔버스(전역)와 탭 스크립트에 전달
+  const setFramePlaying = (on) => {
+    window.__rvaYtPlaying = Boolean(on);
+    if (typeof window.__rpSyncYtPlayingFromUi === "function") window.__rpSyncYtPlayingFromUi();
+  };
 
   // ---------- 1. 시리즈 목록 카드 ----------
   function renderSeriesGrid() {
@@ -9834,6 +9873,7 @@
   function destroyPlayer() {
     try { if (state.player && state.player.destroy) state.player.destroy(); } catch (e) {}
     state.player = null; state.playerReady = false; state.fallback = false;
+    setFramePlaying(false);
   }
 
   function renderDetail() {
@@ -9922,6 +9962,7 @@
     if (fac) fac.setAttribute("aria-label", it.t + " 재생");
     const wrap = document.getElementById("rva-frame-wrap");
     if (wrap) wrap.classList.toggle("is-playing", Boolean(playing));
+    setFramePlaying(playing);
     const prev = document.getElementById("rva-prev"); if (prev) prev.disabled = state.idx <= 0;
     const next = document.getElementById("rva-next"); if (next) next.disabled = state.idx >= items.length - 1;
     const cnt = document.getElementById("rva-counter"); if (cnt) cnt.textContent = (state.idx + 1) + " / " + items.length;
@@ -9990,14 +10031,18 @@
         },
         onStateChange: (ev) => {
           if (!window.YT || !window.YT.PlayerState) return;
-          if (ev.data === window.YT.PlayerState.ENDED) {
+          const PS = window.YT.PlayerState;
+          if (ev.data === PS.ENDED) {
+            setFramePlaying(false);
             const cs = curSeries();
             if (!cs) return;
             const its = curItems();
             if (state.autoNext && state.idx < its.length - 1) playIndex(state.idx + 1);
             else setHint(state.autoNext ? "마지막 회차까지 다 봤어요! 🎉" : "자동 다음 화가 꺼져 있어 여기서 멈췄어요.");
-          } else if (ev.data === window.YT.PlayerState.PLAYING) {
+          } else if (ev.data === PS.PLAYING || ev.data === PS.BUFFERING) {
             syncNowUi(true);
+          } else if (ev.data === PS.PAUSED) {
+            setFramePlaying(false);
           }
         },
         onError: () => {
@@ -10020,6 +10065,7 @@
     fr.allowFullscreen = true;
     wrap.appendChild(fr);
     wrap.classList.add("is-playing");
+    setFramePlaying(true);
   }
 
   function playIndex(i) {
@@ -10054,6 +10100,7 @@
   document.querySelectorAll(".tab[data-tab]").forEach((t) => {
     t.addEventListener("click", () => {
       if (t.dataset.tab !== "videos" && state.player && state.playerReady) { try { state.player.pauseVideo(); } catch (e) {} }
+      if (t.dataset.tab !== "videos") setFramePlaying(false);
     });
   });
   document.addEventListener("play", (e) => {
