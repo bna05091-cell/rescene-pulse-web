@@ -635,6 +635,246 @@
     cursor: pointer;
   }
 
+  /* ===== 🗳️ 투표 방법 가이드 (일정 탭 · 접힘 카드) ===== */
+  .rp-vote-guide {
+    position: relative;
+    margin-top: 14px;
+    border-radius: 22px;
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(122, 167, 255, 0.16), transparent 58%),
+      radial-gradient(110% 130% at 100% 100%, rgba(255, 205, 120, 0.14), transparent 62%),
+      var(--surface);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: var(--shadow), inset 0 1px 0 rgba(255, 255, 255, 0.9);
+    backdrop-filter: blur(14px) saturate(150%);
+    -webkit-backdrop-filter: blur(14px) saturate(150%);
+    overflow: hidden;
+    isolation: isolate;
+  }
+  .rp-vg-summary {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 14px 16px;
+    cursor: pointer;
+    list-style: none;
+    user-select: none;
+    -webkit-user-select: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rp-vg-summary::-webkit-details-marker { display: none; }
+  .rp-vg-summary:focus-visible { outline: 3px solid rgba(91, 140, 255, 0.55); outline-offset: -3px; border-radius: 22px; }
+  .rp-vg-ico {
+    flex: 0 0 auto;
+    width: 38px;
+    height: 38px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 13px;
+    background: linear-gradient(135deg, #4f7fe0 0%, #8a63e8 58%, #e89a3c 100%);
+    box-shadow: 0 6px 16px rgba(79, 127, 224, 0.34);
+    font-size: 19px;
+    line-height: 1;
+  }
+  .rp-vg-title { display: flex; flex-direction: column; gap: 2px; min-width: 0; flex: 1 1 auto; }
+  .rp-vg-title strong {
+    font-family: "Hahmlet", "Pretendard", serif;
+    font-size: 16px;
+    font-weight: 700;
+    color: var(--accent-deep);
+    letter-spacing: -0.01em;
+    line-height: 1.3;
+  }
+  .rp-vg-title small { font-size: 12px; color: var(--ink-soft); line-height: 1.4; word-break: keep-all; overflow-wrap: anywhere; }
+  .rp-vg-toggle {
+    flex: 0 0 auto;
+    display: inline-flex;
+    align-items: center;
+    gap: 5px;
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--accent-deep);
+    white-space: nowrap;
+  }
+  .rp-vg-chev { display: inline-block; font-size: 12px; transition: transform 0.25s cubic-bezier(0.22, 1, 0.36, 1); }
+  .rp-vote-guide[open] .rp-vg-chev { transform: rotate(180deg); }
+  .rp-vg-st-open { display: none; }
+  .rp-vote-guide[open] .rp-vg-st-open { display: inline; }
+  .rp-vote-guide[open] .rp-vg-st-closed { display: none; }
+  .rp-vg-body {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+    gap: 12px;
+    padding: 14px 16px 16px;
+    border-top: 1px dashed var(--line);
+  }
+  .rp-vote-guide[open] .rp-vg-body { animation: rpVgReveal 0.28s ease both; }
+  @keyframes rpVgReveal {
+    from { opacity: 0; transform: translateY(-4px); }
+    to { opacity: 1; transform: none; }
+  }
+  .rp-vg-card {
+    min-width: 0;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.66);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: 0 4px 14px rgba(42, 74, 140, 0.07);
+    padding: 13px 14px 14px;
+  }
+  .rp-vg-card-head { display: flex; align-items: center; gap: 10px; margin-bottom: 10px; }
+  .rp-vg-card-emoji {
+    flex: 0 0 auto;
+    width: 32px;
+    height: 32px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 11px;
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+    font-size: 16px;
+    line-height: 1;
+  }
+  .rp-vg-card-title { min-width: 0; }
+  .rp-vg-card-title h3 {
+    margin: 0;
+    font-size: 14.5px;
+    font-weight: 800;
+    color: var(--accent-deep);
+    line-height: 1.35;
+    letter-spacing: -0.01em;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .rp-vg-card-title p { margin: 2px 0 0; font-size: 12px; font-weight: 700; color: var(--ink-soft); }
+  .rp-vg-abbr {
+    display: inline-block;
+    margin-left: 4px;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--lilac-soft);
+    color: var(--lilac);
+    font-size: 10.5px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    vertical-align: 1px;
+    white-space: nowrap;
+  }
+  .rp-vg-rows { margin: 0; display: grid; gap: 8px; }
+  .rp-vg-row {
+    display: grid;
+    grid-template-columns: 66px minmax(0, 1fr);
+    gap: 8px;
+    align-items: start;
+    padding-top: 8px;
+    border-top: 1px solid var(--line);
+  }
+  .rp-vg-row:first-child { border-top: 0; padding-top: 0; }
+  .rp-vg-row dt {
+    font-size: 11.5px;
+    font-weight: 800;
+    color: var(--accent);
+    letter-spacing: 0.02em;
+    line-height: 1.75;
+    white-space: nowrap;
+  }
+  .rp-vg-row dd {
+    margin: 0;
+    font-size: 13px;
+    line-height: 1.6;
+    color: var(--ink);
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .rp-vg-row dd b { color: var(--accent-deep); font-weight: 800; }
+  .rp-vg-times { list-style: none; margin: 0; padding: 0; display: grid; gap: 5px; }
+  .rp-vg-times li { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; font-weight: 600; }
+  .rp-vg-times b {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 34px;
+    padding: 2px 8px;
+    border-radius: 999px;
+    background: linear-gradient(135deg, #4f7fe0, #8270d9);
+    color: #fff;
+    font-size: 11px;
+    font-weight: 800;
+    line-height: 1.4;
+  }
+  .rp-vg-times em { font-style: normal; font-size: 11.5px; font-weight: 800; color: var(--gold); }
+  .rp-vg-steps { display: flex; flex-wrap: wrap; align-items: center; gap: 5px; }
+  .rp-vg-steps span {
+    display: inline-flex;
+    align-items: center;
+    padding: 3px 9px;
+    border-radius: 999px;
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+    color: var(--accent-deep);
+    font-size: 12px;
+    font-weight: 800;
+    line-height: 1.45;
+    word-break: keep-all;
+  }
+  .rp-vg-steps i { font-style: normal; color: var(--ink-soft); font-weight: 800; font-size: 11px; }
+  .rp-vg-row.rp-vg-tip {
+    margin-top: 2px;
+    padding: 8px 11px;
+    border-top: 0;
+    border: 1px solid rgba(255, 255, 255, 0.9);
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(255, 244, 219, 0.86), rgba(232, 241, 255, 0.82));
+  }
+  .rp-vg-tip dd { color: var(--accent-deep); font-weight: 700; }
+  .rp-vg-card.rp-vg-muted { background: rgba(255, 255, 255, 0.42); box-shadow: none; padding: 11px 14px 12px; }
+  .rp-vg-muted .rp-vg-card-head { margin-bottom: 4px; }
+  .rp-vg-note { margin: 0; font-size: 12.5px; line-height: 1.6; color: var(--ink-soft); word-break: keep-all; overflow-wrap: anywhere; }
+  .rp-vg-note b { color: var(--accent-deep); font-weight: 800; }
+
+  /* 투표 가이드 — 다크 모드 */
+  html[data-theme="dark"] .rp-vote-guide {
+    background:
+      radial-gradient(120% 140% at 0% 0%, rgba(122, 167, 255, 0.20), transparent 58%),
+      radial-gradient(110% 130% at 100% 100%, rgba(255, 205, 120, 0.10), transparent 62%),
+      rgba(20, 28, 48, 0.80);
+    border-color: rgba(255, 255, 255, 0.15);
+    box-shadow: 0 14px 34px rgba(0, 0, 0, 0.42), inset 0 1px 0 rgba(255, 255, 255, 0.18);
+  }
+  html[data-theme="dark"] .rp-vg-title strong { color: #dbe7ff; }
+  html[data-theme="dark"] .rp-vg-title small { color: #a8b7d8; }
+  html[data-theme="dark"] .rp-vg-toggle { color: #a8c4ff; }
+  html[data-theme="dark"] .rp-vg-card { background: rgba(255, 255, 255, 0.06); border-color: rgba(168, 198, 255, 0.20); box-shadow: 0 4px 14px rgba(0, 0, 0, 0.22); }
+  html[data-theme="dark"] .rp-vg-card.rp-vg-muted { background: rgba(255, 255, 255, 0.035); }
+  html[data-theme="dark"] .rp-vg-card-title h3 { color: #dbe7ff; }
+  html[data-theme="dark"] .rp-vg-card-title p { color: #a8b7d8; }
+  html[data-theme="dark"] .rp-vg-card-emoji { border-color: rgba(168, 198, 255, 0.24); }
+  html[data-theme="dark"] .rp-vg-row { border-top-color: rgba(190, 210, 255, 0.14); }
+  html[data-theme="dark"] .rp-vg-row dt { color: #9fc0ff; }
+  html[data-theme="dark"] .rp-vg-row dd { color: #eef3ff; }
+  html[data-theme="dark"] .rp-vg-row dd b { color: #cfe0ff; }
+  html[data-theme="dark"] .rp-vg-times em { color: #ffd27a; }
+  html[data-theme="dark"] .rp-vg-steps span { background: rgba(122, 167, 255, 0.16); border-color: rgba(168, 198, 255, 0.24); color: #cfe0ff; }
+  html[data-theme="dark"] .rp-vg-steps i { color: #9aa7cc; }
+  html[data-theme="dark"] .rp-vg-row.rp-vg-tip { background: rgba(122, 167, 255, 0.12); border-color: rgba(168, 198, 255, 0.22); }
+  html[data-theme="dark"] .rp-vg-tip dd { color: #dbe7ff; }
+  html[data-theme="dark"] .rp-vg-note { color: #a8b7d8; }
+  html[data-theme="dark"] .rp-vg-note b { color: #cfe0ff; }
+  @media (max-width: 480px) {
+    .rp-vg-summary { padding: 13px 14px; gap: 9px; }
+    .rp-vg-ico { width: 34px; height: 34px; font-size: 17px; border-radius: 12px; }
+    .rp-vg-title strong { font-size: 15px; }
+    .rp-vg-body { padding: 12px 12px 14px; gap: 10px; }
+    .rp-vg-card { padding: 12px 12px 13px; }
+    .rp-vg-row { grid-template-columns: minmax(0, 1fr); gap: 2px; }
+    .rp-vg-row dt { white-space: normal; line-height: 1.4; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rp-vg-chev { transition: none; }
+    .rp-vote-guide[open] .rp-vg-body { animation: none; }
+  }
+
   /* MV & 미리듣기 */
   .media-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
   @media (min-width: 720px) { .media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -3250,6 +3490,18 @@
     .evt-add { min-height: 46px; padding: 0 18px; }
     .evt-add:hover { filter: brightness(1.06); }
 
+    /* --- 🗳️ 투표 방법 가이드: 달력·날짜 카드 아래 전체 폭 2열 카드 --- */
+    #panel-calendar > .rp-vote-guide { grid-column: 1 / -1; margin-top: 0; }
+    .rp-vg-summary { padding: 16px 22px; }
+    .rp-vg-ico { width: 42px; height: 42px; font-size: 21px; border-radius: 14px; }
+    .rp-vg-title strong { font-size: 18px; }
+    .rp-vg-title small { font-size: 12.5px; }
+    .rp-vg-body { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; padding: 16px 22px 20px; align-items: start; }
+    .rp-vg-card { padding: 16px 18px 18px; border-radius: 18px; }
+    .rp-vg-card.rp-vg-muted { grid-column: 1 / -1; }
+    .rp-vg-card-title h3 { font-size: 15.5px; }
+    .rp-vg-row dd { font-size: 13.5px; }
+
     /* --- Tracks & Instrumental: 2-column card grid + hover lift --- */
     #panel-tracks .song-list { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; align-items: start; }
     #panel-tracks .song-item {
@@ -4882,6 +5134,93 @@
         <button class="evt-add" type="submit">추가</button>
       </form>
     </div>
+
+    <!-- 🗳️ 투표 방법 가이드 -->
+    <details class="rp-vote-guide" id="rp-vote-guide" open>
+      <summary class="rp-vg-summary">
+        <span class="rp-vg-ico" aria-hidden="true">🗳️</span>
+        <span class="rp-vg-title">
+          <strong>투표 방법 가이드</strong>
+          <small>한터뮤직어워즈 2026 · 골든디스크 최애돌 인기상</small>
+        </span>
+        <span class="rp-vg-toggle" aria-hidden="true"><span class="rp-vg-st-closed">펼치기</span><span class="rp-vg-st-open">접기</span><span class="rp-vg-chev">▾</span></span>
+      </summary>
+      <div class="rp-vg-body">
+        <article class="rp-vg-card">
+          <div class="rp-vg-card-head">
+            <span class="rp-vg-card-emoji" aria-hidden="true">🏆</span>
+            <div class="rp-vg-card-title">
+              <h3>한터뮤직어워즈 2026 <span class="rp-vg-abbr">HMA 2026</span></h3>
+              <p>본상 · 인기상</p>
+            </div>
+          </div>
+          <dl class="rp-vg-rows">
+            <div class="rp-vg-row">
+              <dt>일정</dt>
+              <dd>
+                <ul class="rp-vg-times">
+                  <li><b>1차</b> 12/18 11:00 ~ 12/30 23:59 <em>40% 반영</em></li>
+                  <li><b>2차</b> 12/31 11:00 ~ 2027/01/14 23:59 <em>60% 반영</em></li>
+                  <li><b>결과</b> 2027/01/25 12:00 발표</li>
+                </ul>
+              </dd>
+            </div>
+            <div class="rp-vg-row">
+              <dt>투표 앱</dt>
+              <dd>공식 투표 앱 3곳 (1:1:1 동일 합산 · 계정당 부문별 횟수 제한 없음): <b>후즈팬(Whosfan)</b> · <b>엠넷플러스(Mnet Plus)</b> · <b>쿠궁(coogoong)</b></dd>
+            </div>
+            <div class="rp-vg-row">
+              <dt>반영 비율</dt>
+              <dd>본상(HANTEO TOP 10, 40팀 후보) = 한터글로벌 데이터 40% + 투표 30% + 심사 30%<br />국내·글로벌 인기상 = 투표 100% (국내는 한국 IP, 글로벌은 해외 IP)</dd>
+            </div>
+            <div class="rp-vg-row rp-vg-tip">
+              <dt>💡 팁</dt>
+              <dd>1차와 2차가 따로 집계되므로 2차에도 꼭 참여하기! 합산 순위는 공식 홈페이지에서 10분마다 공개.</dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="rp-vg-card">
+          <div class="rp-vg-card-head">
+            <span class="rp-vg-card-emoji" aria-hidden="true">✨</span>
+            <div class="rp-vg-card-title">
+              <h3>제41회 골든디스크어워즈</h3>
+              <p>최애돌 인기상</p>
+            </div>
+          </div>
+          <dl class="rp-vg-rows">
+            <div class="rp-vg-row">
+              <dt>일정</dt>
+              <dd>12/08 00:00 ~ 2027/01/03(일) 23:30 (매일 00:00 ~ 23:30)</dd>
+            </div>
+            <div class="rp-vg-row">
+              <dt>참여 방법</dt>
+              <dd>
+                <span class="rp-vg-steps"><span>최애돌 앱</span><i>→</i><span>골든디스크어워즈 투표 페이지</span><i>→</i><span>본상 부문(36팀)</span><i>→</i><span>리센느에 하트 투표</span></span>
+              </dd>
+            </div>
+            <div class="rp-vg-row">
+              <dt>방식</dt>
+              <dd>팬 투표 100% · 하트 1개 = 1표 (일일 횟수 제한 없음) · 매일 순위 점수(1위 36점 ~ 36위 1점) 27일간 누적 합산 → <b>하루 몰아주기보다 매일 꾸준히!</b></dd>
+            </div>
+            <div class="rp-vg-row">
+              <dt>시상식</dt>
+              <dd>2027/01/10(일) 20:00 DAY 2 (베트남 하노이 VEC) <b>리센느 출연</b></dd>
+            </div>
+          </dl>
+        </article>
+
+        <article class="rp-vg-card rp-vg-muted">
+          <div class="rp-vg-card-head">
+            <span class="rp-vg-card-emoji" aria-hidden="true">ℹ️</span>
+            <div class="rp-vg-card-title">
+              <h3>디 어워즈 2027</h3>
+            </div>
+          </div>
+          <p class="rp-vg-note">인기상 결선(아이돌픽·키잉)은 <b>12/22</b> 마감 완료.</p>
+        </article>
+      </div>
+    </details>
   </section>
 
   <!-- 트랙 · 찜 미리듣기 (링크는 정적 HTML로 직접 배치해 앱에서 바로 열림) -->
@@ -5573,14 +5912,18 @@
     "2026-12-26": ["🏆 21:20 2026 KBS 연예대상 40주년 축하 무대 · 원이·미나미 시상자 (KBS2)", "📦 2027 안원잘부 다이어리 2차 물량 배송 시작"],
     "2026-12-27": ["💌 13:00 2027 시즌그리팅 [PAGES OF YOUTH] 대면 팬사인회 (위드뮤)", "🛍 디아더스테이지×리센느 향수 팝업 마지막 날 (성수)"],
     "2026-12-29": ["📺 10:00 MBC 가요대제전 단독 사전녹화 (500명+예비 20명 원복 확정)", "🏆 20:50 2026 MBC 방송연예대상 — 🎉 2관왕! 리센느 여자 신인상 · 원이 베스트 커플상 (이선민·유영우) · 미나미 MC · 원이 시상자", "🛍 CU 리센느 삼각김밥 6종 출시"],
-    "2026-12-30": ["🏆 20:50 2026 SBS 연예대상 'Pretty Girl' 축하 무대 (카라 리메이크 · 베스티와 함께) + 원이 시상자 (이지혜·태리 합동 무대 취소)", "📺 20:30 KBS2 〈뮤직뱅크 글로벌 페스티벌 in JAPAN〉 DAY 2 (RESCENE 'With'·'Pretty Girl' · 원이·미나미 '만찬가')", "📺 12:10 인원체크 · 14:00 MBC 가요대제전 미나미 스페셜 무대 사녹 (상암 MBC)", "📺 13:00 인원체크 · 15:30 MBC 가요대제전 메이&제나 스페셜 무대 사녹 (일산 MBC 드림센터)"],
-    "2026-12-31": ["📺 19:00 UP 코노 시즌 2 MC (메이·제나)", "🎤 20:50 2026 MBC 가요대제전 : 샤라웃"],
-    "2027-01-01": ["📺 07:40 SBS 〈모닝와이드〉 3부 생방송 (예정 · 티저·팬 일정 기준 · 공식 발표 대기)"],
-    "2027-01-02": ["📺 18:30 MBC 〈놀면 뭐하니?〉 359회 (리브·미나미·메이·제나)", "📺 23:10 MBC 〈전지적 참견 시점〉 431회 (리브·미나미·메이·제나)"],
-    "2027-01-10": ["🏆 20:00 제41회 골든디스크어워즈 DAY 2 (베트남 하노이)"],
+    "2026-12-30": ["🏆 20:50 2026 SBS 연예대상 'Pretty Girl' 축하 무대 (카라 리메이크 · 베스티와 함께) + 원이 시상자 (이지혜·태리 합동 무대 취소)", "📺 20:30 KBS2 〈뮤직뱅크 글로벌 페스티벌 in JAPAN〉 DAY 2 (RESCENE 'With'·'Pretty Girl' · 원이·미나미 '만찬가')", "📺 12:10 인원체크 · 14:00 MBC 가요대제전 미나미 스페셜 무대 사녹 (상암 MBC)", "📺 13:00 인원체크 · 15:30 MBC 가요대제전 메이&제나 스페셜 무대 사녹 (일산 MBC 드림센터)", "🗳️ 23:59 한터뮤직어워즈 1차 투표 마감 (40% 반영 · 후즈팬·엠넷플러스·쿠궁)"],
+    "2026-12-31": ["📺 19:00 UP 코노 시즌 2 MC (메이·제나)", "🎤 20:50 2026 MBC 가요대제전 : 샤라웃", "🗳️ 11:00 한터뮤직어워즈 2차 투표 오픈 (~1/14 23:59 · 60% 반영)"],
+    "2027-01-01": ["📺 07:40 SBS 〈모닝와이드〉 3부 생방송 (예정 · 티저·팬 일정 기준 · 공식 발표 대기)", "🎵 KBS2 〈뮤직뱅크〉 결방 (1/8 재개 예정)"],
+    "2027-01-02": ["📺 18:30 MBC 〈놀면 뭐하니?〉 359회 (리브·미나미·메이·제나)", "📺 23:10 MBC 〈전지적 참견 시점〉 431회 (리브·미나미·메이·제나)", "🎵 MBC 〈쇼! 음악중심〉 결방 (연말 시상식 일정)"],
+    "2027-01-03": ["🗳️ 23:30 골든디스크 최애돌 인기상 투표 마감 (최애돌 앱 · 매일 순위 누적)", "🎵 SBS 〈인기가요〉 결방 (1/10 재개 예정)"],
+    "2027-01-08": ["🎵 KBS2 〈뮤직뱅크〉 2027년 방송 재개 (금 17:15 · 출연 미정)"],
+    "2027-01-10": ["🏆 20:00 제41회 골든디스크어워즈 DAY 2 (베트남 하노이)", "🎵 SBS 〈인기가요〉 2027년 방송 재개 (일 15:20 · 출연 미정)"],
+    "2027-01-14": ["🗳️ 23:59 한터뮤직어워즈 2차 투표 마감 (60% 반영 · 후즈팬·엠넷플러스·쿠궁)"],
     "2027-01-15": ["📦 2027 안원잘부 다이어리 3차 물량 배송 시작"],
     "2027-01-16": ["🏆 디 어워즈 2027 (인천 남동체육관 · 레드카펫 16:00 / 본식 17:30)"],
     "2027-01-21": ["🛍 CU 리센느 스낵 5종 출시 (띠부씰 80종 동봉)"],
+    "2027-01-25": ["📢 12:00 한터뮤직어워즈 2026 수상 결과 발표"],
     "2027-01-29": ["🏆 34주년 한터뮤직어워즈 2026 (고양 킨텍스 제1전시장 · 1차 라인업 출연 확정! · Mnet 생방송 · 엠넷플러스 전 세계 중계 · 본상 후보 40팀 — 1차 투표 12/30 마감 · 2차 투표 12/31 11:00~1/14 · 결과 1/25 발표)"],
     "2027-01-31": ["💌 18:00 [PULSE] 대면·영통 팬사인회 (뮤직앤드라마)"],
     "2027-02-19": ["🎤 20:00 첫 단독 콘서트 〈NOTES : BLOOMING〉 서울 (올림픽홀 · DAY 1)"],
