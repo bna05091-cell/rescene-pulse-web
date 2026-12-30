@@ -3314,6 +3314,7 @@ def match_vote_faq(question, category=""):
 # 소통방 금칙어 필터의 초성 오탐(예: '반영 비율'→ㅂㅇㅂㅇ 속 'ㅇㅂㅇ', '1일 방영'→ㅇㅂㅇ)을 피하기 위한 안내 도메인 안전어
 # — 이 단어들만 같은 길이의 □로 가린 뒤 기존 필터를 그대로 통과시킨다. 진짜 욕설이 섞이면 그대로 차단된다.
 VOTE_QNA_FILTER_SAFE = ("반영비율", "반영", "비율", "방영", "예능", "만에")
+_JAMO_RUN_RE = re.compile(r"[ㄱ-ㅎ]{2,}")
 
 
 def _vote_qna_is_blocked(question):
@@ -3322,7 +3323,15 @@ def _vote_qna_is_blocked(question):
     masked = question
     for w in VOTE_QNA_FILTER_SAFE:
         masked = masked.replace(w, "□" * len(w))
-    return is_blocked_text(masked)
+    if not is_blocked_text(masked):
+        return False
+    # 초성 질문(예: 'ㅎㅌ 투표 어디서')이 일반 단어의 초성 경계 오탐(ㅍㅇ 등)에 걸린 경우:
+    # 욕설 초성(ㅅㅂ 등)이 들어 있지 않으면 초성 토큰을 가리고 다시 검사한다.
+    jamo_runs = _JAMO_RUN_RE.findall(masked)
+    if jamo_runs and not any(p in j for j in jamo_runs for p in BLOCKED_CHOSEONG_RAW):
+        if not is_blocked_text(_JAMO_RUN_RE.sub("□", masked)):
+            return False
+    return True
 
 
 @app.get("/api/vote-assistant/faq")
