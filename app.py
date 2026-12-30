@@ -3021,6 +3021,347 @@ def admin_backup():
     return resp
 
 
+# ===== 🤖 궁금한 거 물어보세요 (투표·일정 AI 도우미) =====
+# 유료 외부 LLM 없이 서버 내 지식베이스 + 한국어 키워드/초성/빅그램 점수 매칭으로 즉시 답변한다.
+VOTE_FAQ_UPDATED = "2026-12-30"
+VOTE_FAQ_CATEGORIES = ("한터", "골든디스크", "디 어워즈", "음방·일정", "콘서트·굿즈")
+VOTE_FAQ_SOURCE = "투표 방법 가이드 · 일정 달력"
+VOTE_FAQ = [
+    {
+        "id": "hma-apps", "category": "한터",
+        "q": "한터뮤직어워즈 투표 어디서 해?",
+        "a": "공식 투표 앱 3곳에서 할 수 있어요!\n• 후즈팬 (Whosfan)\n• 엠넷플러스 (Mnet Plus)\n• 쿠궁 (coogoong)\n\n3개 앱은 1:1:1 동일하게 합산되고, 계정당 부문별 투표 횟수 제한은 없어요. 리센느는 본상(HANTEO TOP 10, 40팀 후보)과 국내·글로벌 인기상에 올라 있어요.",
+        "keywords": ["한터뮤직어워즈", "한터", "hma", "투표", "어디서", "앱", "후즈팬", "whosfan", "엠넷플러스", "엠넷", "mnet", "쿠궁", "coogoong", "투표앱"],
+    },
+    {
+        "id": "vote-apps-only", "category": "한터",
+        "q": "투표 다 앱 깔아야 해? 웹에서는 안 돼?",
+        "a": "네, 공식 안내 기준 전부 모바일 앱을 설치해야 투표할 수 있어요! 한터뮤직어워즈는 후즈팬·엠넷플러스·쿠궁 앱(공식 홈페이지에선 10분마다 합산 순위만 확인), 골든디스크 인기상은 최애돌 앱(모바일 전용)에서 진행해요. 출석·미션·광고 시청으로 무료 투표권/하트를 모아 돈 안 들이고도 참여할 수 있어요.",
+        "keywords": ["설치", "어플", "다운로드", "다운", "pc", "pc로", "웹에서", "웹으로", "무료", "유료", "모바일", "깔아", "앱으로", "앱에서", "앱설치", "깔아야", "투표", "가능해"],
+    },
+    {
+        "id": "hma-schedule", "category": "한터",
+        "q": "한터뮤직어워즈 1차·2차 기간과 반영 비율은?",
+        "a": "한터뮤직어워즈 2026 투표 일정이에요.\n• 1차: 2026.12.18 11:00 ~ 12.30 23:59 — 40% 반영 (오늘 마감!)\n• 2차: 2026.12.31 11:00 ~ 2027.01.14 23:59 — 60% 반영\n• 결과 발표: 2027.01.25 12:00\n\n1차와 2차가 따로 집계되니 2차에도 꼭 참여해 주세요!",
+        "keywords": ["기간", "일정", "마감", "언제", "1차", "2차", "반영", "비율", "40%", "60%", "1월14일", "12월30일"],
+    },
+    {
+        "id": "hma-round2", "category": "한터",
+        "q": "1차에 투표했어도 2차에 또 해야 해?",
+        "a": "네, 꼭 다시 해야 해요!\n1차(12/18~12/30, 40%)와 2차(12/31 11:00~2027/01/14 23:59, 60%)는 따로 집계돼서 합산돼요. 1차에 투표했어도 2차에 또 투표해야 점수가 빠지지 않아요. 3개 앱(후즈팬·엠넷플러스·쿠궁) 모두 1:1:1 동일 반영이에요!",
+        "keywords": ["1차", "2차", "또", "다시", "해야", "따로", "합산", "계속"],
+    },
+    {
+        "id": "hma-limit", "category": "한터",
+        "q": "한터 투표 계정당 횟수 제한 있어?",
+        "a": "계정당 부문별 투표 횟수 제한은 없어요.\n매일 꾸준히 투표할 수 있고, 후즈팬·엠넷플러스·쿠궁 3개 앱의 표는 1:1:1 동일하게 합산돼요.",
+        "keywords": ["횟수", "제한", "몇번", "하루", "계정", "제한있어", "매일"],
+    },
+    {
+        "id": "hma-score", "category": "한터",
+        "q": "한터 본상 반영 비율은 어떻게 돼?",
+        "a": "본상(HANTEO TOP 10, 40팀 후보)은 이렇게 반영돼요.\n• 한터글로벌 데이터 40%\n• 투표 30%\n• 심사 30%\n\n국내·글로벌 인기상은 투표 100%로 뽑아요.",
+        "keywords": ["본상", "반영", "비율", "데이터", "심사", "100%"],
+    },
+    {
+        "id": "hma-awards", "category": "한터",
+        "q": "한터 국내 인기상이랑 글로벌 인기상 차이는?",
+        "a": "국내·글로벌 인기상은 둘 다 투표 100%로 결정돼요.\n• 국내 인기상: 한국 IP에서 투표\n• 글로벌 인기상: 해외 IP에서 투표\n\n해외 팬은 글로벌 인기상에, 국내 팬은 국내 인기상에 영향이 커요.",
+        "keywords": ["국내", "글로벌", "해외", "ip", "인기상", "차이"],
+    },
+    {
+        "id": "hma-ranking", "category": "한터",
+        "q": "한터 순위는 언제 공개되고 결과는 언제 발표돼?",
+        "a": "합산 순위는 한터뮤직어워즈 공식 홈페이지에서 10분마다 공개돼요.\n최종 수상 결과는 2027년 1월 25일 12:00에 발표돼요.",
+        "keywords": ["순위", "공개", "10분", "결과", "발표", "언제", "1월25일"],
+    },
+    {
+        "id": "hma-ceremony", "category": "한터",
+        "q": "한터뮤직어워즈 시상식은 언제 어디서 해?",
+        "a": "34주년 한터뮤직어워즈 2026은 2027년 1월 29일, 고양 킨텍스 제1전시장에서 열려요.\n리센느는 1차 라인업에 출연 확정됐고, Mnet 생방송 · 엠넷플러스 전 세계 중계로 볼 수 있어요.",
+        "keywords": ["시상식", "장소", "어디", "고양", "킨텍스", "1월29일", "출연", "라인업", "중계", "생방송"],
+    },
+    {
+        "id": "gd-how", "category": "골든디스크",
+        "q": "골든디스크 최애돌 투표 어디서 해?",
+        "a": "최애돌 앱에서 투표해요!\n최애돌 앱 → 골든디스크어워즈 투표 페이지 → 본상 부문(36팀) → 리센느에 하트 투표!\n하트 1개 = 1표이고 일일 횟수 제한은 없어요.",
+        "keywords": ["골든디스크", "골디", "최애돌", "하트", "어디서", "투표", "앱"],
+    },
+    {
+        "id": "gd-deadline", "category": "골든디스크",
+        "q": "골든디스크 최애돌 투표 마감 언제야?",
+        "a": "2026년 12월 8일 00:00부터 2027년 1월 3일(일) 23:30까지예요.\n매일 00:00 ~ 23:30에 투표할 수 있어요. 마감 전에 하트 꼭 눌러 주세요!",
+        "keywords": ["마감", "기간", "언제", "1월3일", "12월8일", "최애돌", "골든디스크", "골디"],
+    },
+    {
+        "id": "gd-score", "category": "골든디스크",
+        "q": "골든디스크 최애돌 점수는 어떻게 매겨?",
+        "a": "팬 투표 100%로 결정돼요.\n매일 순위 점수(1위 36점 ~ 36위 1점)가 27일간 누적 합산돼요. 그래서 하루 몰아주기보다 매일 꾸준히 투표하는 게 훨씬 유리해요!",
+        "keywords": ["점수", "방식", "누적", "순위", "36점", "매일", "하트", "꾸준히"],
+    },
+    {
+        "id": "gd-ceremony", "category": "골든디스크",
+        "q": "골든디스크 시상식 언제 어디서 열려?",
+        "a": "제41회 골든디스크어워즈는 2027년 1월 10일(일) 20:00, 베트남 하노이 VEC에서 DAY 2로 열려요. 리센느도 출연해요!",
+        "keywords": ["시상식", "1월10일", "하노이", "베트남", "출연", "day2", "골든디스크", "골디"],
+    },
+    {
+        "id": "da-vote", "category": "디 어워즈",
+        "q": "디 어워즈 인기상 투표 아직 할 수 있어?",
+        "a": "아니요, 디 어워즈 2027 인기상 결선(아이돌픽·키잉) 투표는 12월 22일 마감됐어요.\n지금은 투표할 수 없고, 다음 투표가 열리면 이 사이트 일정 달력에도 바로 올려드릴게요.",
+        "keywords": ["디어워즈", "아이돌픽", "키잉", "인기상", "투표", "마감", "결선", "아직"],
+    },
+    {
+        "id": "da-ceremony", "category": "디 어워즈",
+        "q": "디 어워즈 시상식은 언제 어디서 해?",
+        "a": "디 어워즈 2027은 2027년 1월 16일, 인천 남동체육관에서 열려요.\n레드카펫 16:00 · 본식 17:30이에요.",
+        "keywords": ["디어워즈", "시상식", "1월16일", "인천", "남동체육관", "레드카펫", "본식", "어디"],
+    },
+    {
+        "id": "musicbank", "category": "음방·일정",
+        "q": "뮤직뱅크 결방 언제고 언제 다시 해?",
+        "a": "KBS2 〈뮤직뱅크〉는 1월 1일에 결방하고, 2027년 1월 8일(금) 17:15에 방송을 재개해요. 출연진은 아직 미정이에요.",
+        "keywords": ["뮤뱅", "뮤직뱅크", "결방", "재개", "다시", "언제", "1월8일", "kbs"],
+    },
+    {
+        "id": "musiccore", "category": "음방·일정",
+        "q": "음악중심 결방 언제야?",
+        "a": "MBC 〈쇼! 음악중심〉은 연말 시상식 일정 때문에 1월 2일에 결방해요.\n2027년 첫 방송 일정이 공개되면 일정 달력에 바로 올려드릴게요.",
+        "keywords": ["음중", "음악중심", "결방", "언제", "mbc", "1월2일"],
+    },
+    {
+        "id": "inki", "category": "음방·일정",
+        "q": "인기가요 결방하고 언제 재개해?",
+        "a": "SBS 〈인기가요〉는 1월 3일에 결방하고, 2027년 1월 10일(일) 15:20에 방송을 재개해요. 출연진은 아직 미정이에요.",
+        "keywords": ["인가", "인기가요", "결방", "재개", "언제", "1월10일", "sbs"],
+    },
+    {
+        "id": "morningwide", "category": "음방·일정",
+        "q": "모닝와이드 1월 1일 방영 확정됐어?",
+        "a": "2027년 1월 1일 07:40 SBS 〈모닝와이드〉 3부 생방송에 리센느가 나올 예정이에요.\n아직 공식 발표 전이라 티저·팬 일정 기준이고, 확정 소식이 뜨면 일정 달력에 바로 반영할게요!",
+        "keywords": ["모닝와이드", "1월1일", "sbs", "생방송", "방영", "확정", "출연", "몇시"],
+    },
+    {
+        "id": "jan2-shows", "category": "음방·일정",
+        "q": "1월 2일 예능 뭐 나와?",
+        "a": "2027년 1월 2일에는 두 개 예능에 리브·미나미·메이·제나가 출연해요!\n• 18:30 MBC 〈놀면 뭐하니?〉 359회\n• 23:10 MBC 〈전지적 참견 시점〉 431회",
+        "keywords": ["놀면뭐하니", "놀면", "전참시", "전지적참견시점", "전지적", "1월2일", "예능", "359", "431", "몇시"],
+    },
+    {
+        "id": "yearend-stages", "category": "음방·일정",
+        "q": "12월 30일·31일 연말 무대 일정 알려줘",
+        "a": "연말 무대 일정이에요!\n• 12/30 20:30 KBS2 〈뮤직뱅크 글로벌 페스티벌 in JAPAN〉 DAY 2 ('With'·'Pretty Girl', 원이·미나미 '만찬가')\n• 12/30 20:50 2026 SBS 연예대상 'Pretty Girl' 축하 무대 + 원이 시상자\n• 12/31 19:00 UP 코노 시즌 2 MC (메이·제나)\n• 12/31 20:50 2026 MBC 가요대제전 : 샤라웃",
+        "keywords": ["연예대상", "가요대제전", "글로벌페스티벌", "뮤직뱅크글로벌", "12월30일", "12월31일", "연말", "무대", "코노", "출연", "나와", "몇시"],
+    },
+    {
+        "id": "mbc-awards", "category": "음방·일정",
+        "q": "MBC 방송연예대상 2관왕 뭐 받았어?",
+        "a": "2026 MBC 방송연예대상에서 리센느가 2관왕을 차지했어요!\n• 리센느 — 여자 신인상\n• 원이 — 베스트 커플상 (이선민·유영우)\n미나미는 MC, 원이는 시상자로도 나왔어요.",
+        "keywords": ["2관왕", "방송연예대상", "신인상", "베스트커플상", "수상", "mbc", "연예대상"],
+    },
+    {
+        "id": "concert-seoul", "category": "콘서트·굿즈",
+        "q": "리센느 첫 단독 콘서트 일정·장소·예매?",
+        "a": "리센느 첫 단독 콘서트 〈NOTES : BLOOMING〉 서울 공연이에요!\n• 일시: 2027.02.19(금) 20:00 · 02.20(토) 18:00 · 02.21(일) 17:00\n• 장소: 서울 올림픽홀\n• 예매: 팬클럽 선예매 12/10, 일반 예매 12/11 — 5분 만에 전석 매진!",
+        "keywords": ["콘서트", "단독콘서트", "노츠", "블루밍", "notes", "blooming", "서울", "올림픽홀", "2월19일", "예매", "매진"],
+    },
+    {
+        "id": "concert-regions", "category": "콘서트·굿즈",
+        "q": "대전·광주·부산 추가 콘서트 일정 나왔어?",
+        "a": "아직 공식 일정은 발표되지 않았어요.\n대전·광주·부산 추가 공연 확정 소식은 있었지만 날짜·장소는 아직 미공개예요. 발표되면 일정 달력에 바로 올려드릴게요!",
+        "keywords": ["대전", "광주", "부산", "추가", "지방", "투어", "콘서트", "공연", "미발표"],
+    },
+    {
+        "id": "cu-goods", "category": "콘서트·굿즈",
+        "q": "CU 리센느 굿즈 언제 나와?",
+        "a": "CU 편의점 리센느 컬래버 일정이에요!\n• 호빵 3종: 2026.12.23 순차 출시 (띠부씰 동봉)\n• 삼각김밥 6종: 2026.12.29 출시\n• 스낵 5종: 2027.01.21 출시 (띠부씰 80종 동봉)",
+        "keywords": ["cu", "편의점", "스낵", "삼각김밥", "호빵", "띠부씰", "굿즈", "1월21일", "컬래버"],
+    },
+    {
+        "id": "diary-shipping", "category": "콘서트·굿즈",
+        "q": "안원잘부 다이어리 배송 언제 돼?",
+        "a": "2027 안원잘부 다이어리 배송 일정이에요!\n• 2차 물량: 2026.12.26 배송 시작\n• 3차 물량: 2027.01.15 배송 시작",
+        "keywords": ["안원잘부", "다이어리", "배송", "3차", "2차"],
+    },
+    {
+        "id": "fansign", "category": "콘서트·굿즈",
+        "q": "다음 팬사인회 일정 알려줘",
+        "a": "가장 가까운 팬사인회는 2027년 1월 31일 18:00 [PULSE] 대면·영통 팬사인회 (뮤직앤드라마)예요.\n2027 시즌그리팅 [PAGES OF YOUTH] 대면 팬사인회는 12월 27일에 끝났어요.",
+        "keywords": ["팬사인회", "사인회", "영통", "대면", "1월31일", "뮤직앤드라마", "시즌그리팅"],
+    },
+]
+
+
+def _qna_norm(text):
+    s = unicodedata.normalize("NFC", str(text or "")).lower()
+    return re.sub(r"[^0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]+", "", s)
+
+
+def _qna_tokens(text):
+    s = unicodedata.normalize("NFC", str(text or "")).lower()
+    return [t for t in re.findall(r"[0-9a-z가-힣ㄱ-ㅎㅏ-ㅣ]+", s) if len(t) >= 2]
+
+
+def _qna_bigrams(s):
+    if len(s) < 2:
+        return set()
+    return {s[i:i + 2] for i in range(len(s) - 1)}
+
+
+def _qna_dice(a, b):
+    if not a or not b:
+        return 0.0
+    return (2.0 * len(a & b)) / (len(a) + len(b))
+
+
+def _build_vote_faq_index():
+    idx = []
+    for e in VOTE_FAQ:
+        kws = []
+        for kw in e.get("keywords", []):
+            nk = _qna_norm(kw)
+            if len(nk) >= 2:
+                kws.append((nk, to_choseong(nk)))
+        qn = _qna_norm(e["q"])
+        an = _qna_norm(e["a"])
+        bg_text = qn + "".join(k[0] for k in kws)
+        idx.append({
+            "id": e["id"], "category": e["category"], "q": e["q"], "a": e["a"],
+            "_kw": kws, "_qn": qn, "_an": an,
+            "_qcho": to_choseong(qn), "_bg": _qna_bigrams(bg_text),
+        })
+    return idx
+
+
+_VOTE_FAQ_INDEX = _build_vote_faq_index()
+
+
+def _score_vote_faq(entry, qn, q_tokens, q_bg, q_jamo, category):
+    score = 0.0
+    for nk, kcho in entry["_kw"]:
+        if nk in qn:
+            if len(nk) >= 5:
+                score += 3.0
+            elif len(nk) >= 3:
+                score += 2.5
+            else:
+                score += 2.0
+    for tok in q_tokens:
+        if tok in entry["_qn"]:
+            score += 1.5
+        elif tok in entry["_an"]:
+            score += 0.5
+    # 초성 질문(예: ㅎㅌ, ㄱㄷ) → 질문·키워드 초성과 매칭 (질문 자체가 그 초성으로 시작하면 더 높게)
+    for jt in q_jamo:
+        if entry["_qcho"].startswith(jt):
+            score += 4.0
+        elif any(kcho.startswith(jt) for _, kcho in entry["_kw"]):
+            score += 2.5
+    score += 1.5 * _qna_dice(q_bg, entry["_bg"])
+    if category and category == entry["category"]:
+        score += 1.5
+    return score
+
+
+def _vote_faq_chip(e):
+    return {"id": e["id"], "category": e["category"], "q": e["q"]}
+
+
+def match_vote_faq(question, category=""):
+    """질문 문장을 지식베이스와 점수 매칭해 답변 또는 예상 질문 칩을 돌려준다."""
+    qn = _qna_norm(question)
+    q_tokens = _qna_tokens(question)
+    q_bg = _qna_bigrams(qn)
+    q_jamo = [t for t in re.findall(r"[ㄱ-ㅎ]{2,}", unicodedata.normalize("NFC", str(question or "")))]
+    scored = []
+    for e in _VOTE_FAQ_INDEX:
+        scored.append((_score_vote_faq(e, qn, q_tokens, q_bg, q_jamo, category), e))
+    scored.sort(key=lambda x: x[0], reverse=True)
+    top_score, top = scored[0]
+    second_score = scored[1][0] if len(scored) > 1 else 0.0
+    found = top_score >= 3.5 and (top_score >= 5.0 or (top_score - second_score) >= 0.8)
+    if found:
+        related = [e for _, e in scored if e["id"] != top["id"] and e["category"] == top["category"]]
+        if len(related) < 3:
+            seen = {top["id"]} | {e["id"] for e in related}
+            for _, e in scored:
+                if e["id"] not in seen:
+                    related.append(e)
+                    seen.add(e["id"])
+                if len(related) >= 3:
+                    break
+        chips = [_vote_faq_chip(e) for e in related[:3]]
+        return {
+            "found": True,
+            "answer": {
+                "id": top["id"], "category": top["category"], "q": top["q"], "a": top["a"],
+                "updated": VOTE_FAQ_UPDATED, "source": VOTE_FAQ_SOURCE,
+            },
+            "related": chips,
+            "suggestions": chips,
+            "confidence": round(min(top_score, 10.0), 2),
+        }
+    suggestions = [_vote_faq_chip(e) for _, e in scored[:3]]
+    return {
+        "found": False,
+        "message": "정확히 맞는 공식 안내를 못 찾았어요. 아래 예상 질문을 눌러보거나 '한터', '골든디스크', '콘서트'처럼 조금 더 구체적으로 물어봐 주세요.",
+        "related": suggestions,
+        "suggestions": suggestions,
+        "confidence": round(min(top_score, 10.0), 2),
+    }
+
+
+# 소통방 금칙어 필터의 초성 오탐(예: '반영 비율'→ㅂㅇㅂㅇ 속 'ㅇㅂㅇ', '1일 방영'→ㅇㅂㅇ)을 피하기 위한 안내 도메인 안전어
+# — 이 단어들만 같은 길이의 □로 가린 뒤 기존 필터를 그대로 통과시킨다. 진짜 욕설이 섞이면 그대로 차단된다.
+VOTE_QNA_FILTER_SAFE = ("반영비율", "반영", "비율", "방영", "예능", "만에")
+
+
+def _vote_qna_is_blocked(question):
+    if not is_blocked_text(question):
+        return False
+    masked = question
+    for w in VOTE_QNA_FILTER_SAFE:
+        masked = masked.replace(w, "□" * len(w))
+    return is_blocked_text(masked)
+
+
+@app.get("/api/vote-assistant/faq")
+def vote_assistant_faq():
+    resp = jsonify(
+        ok=True,
+        categories=list(VOTE_FAQ_CATEGORIES),
+        faq=[{"id": e["id"], "category": e["category"], "q": e["q"]} for e in VOTE_FAQ],
+        updated=VOTE_FAQ_UPDATED,
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/vote-assistant")
+def vote_assistant_ask():
+    """🤖 궁금한 거 물어보세요: 금칙어 필터 통과 후 예상 질문에서 즉시 답변을 찾아준다."""
+    body = request.get_json(silent=True) or {}
+    question = "".join(ch for ch in str(body.get("question") or "") if ch >= " " or ch == "\t")
+    question = re.sub(r"[ \t]+", " ", question).strip()
+    category = str(body.get("category") or "").strip()
+    if category not in VOTE_FAQ_CATEGORIES:
+        category = ""
+    if not question:
+        return _api_error(400, "궁금한 걸 물어봐 주세요! 예: 한터 투표 어디서 해?")
+    if len(question) > 240:
+        return _api_error(400, "질문은 240자 이하로 짧게 적어 주세요.")
+    if _vote_qna_is_blocked(question):
+        return _api_error(400, "비속어·성적 표현·신음·혐오·패드립이 포함된 질문은 답할 수 없어요. 예의 바른 말로 다시 물어봐 주세요.")
+    if re.search(r"(.)\1{9,}", question):
+        return _api_error(400, "같은 글자를 너무 많이 반복한 도배 질문은 답할 수 없어요.")
+    if not _rate_limit("vote-assistant", 30, 60):
+        return _api_error(429, "질문이 너무 많아요. 잠시 후 다시 물어봐 주세요.")
+    result = match_vote_faq(question, category)
+    resp = jsonify(ok=True, question=question, **result)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # ===== /api/ 전용 JSON 에러 핸들러 (404 / 405 / 500 통일) =====
 def _api_error(status: int, message: str):
     resp = jsonify(ok=False, error=message)

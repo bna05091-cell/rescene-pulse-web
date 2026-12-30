@@ -875,6 +875,259 @@
     .rp-vote-guide[open] .rp-vg-body { animation: none; }
   }
 
+  /* ===== 🤖 궁금한 거 물어보세요 (AI 투표·일정 도우미) ===== */
+  .rp-qna-card .rp-qna-ico {
+    background: linear-gradient(135deg, #2e9e6b 0%, #4f7fe0 58%, #8a63e8 100%);
+    box-shadow: 0 6px 16px rgba(46, 158, 107, 0.30);
+  }
+  .rp-qna-body {
+    display: flex;
+    flex-direction: column;
+    gap: 10px;
+    padding: 14px 16px 16px;
+    border-top: 1px dashed var(--line);
+    min-width: 0;
+  }
+  .rp-qna-card[open] .rp-qna-body { animation: rpVgReveal 0.28s ease both; }
+  .rp-qna-filters { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rp-qna-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.66);
+    color: var(--ink-soft);
+    font-family: inherit;
+    font-size: 12px;
+    font-weight: 800;
+    padding: 6px 12px;
+    border-radius: 999px;
+    cursor: pointer;
+    line-height: 1.4;
+    white-space: nowrap;
+    transition: background 0.18s ease, color 0.18s ease, transform 0.18s ease, box-shadow 0.18s ease;
+  }
+  .rp-qna-chip:hover { transform: translateY(-1px); color: var(--accent-deep); }
+  .rp-qna-chip.active {
+    background: linear-gradient(135deg, #4f7fe0, #8270d9);
+    border-color: transparent;
+    color: #fff;
+    box-shadow: 0 6px 14px rgba(79, 127, 224, 0.30);
+  }
+  .rp-qna-chat {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    padding: 14px 12px;
+    min-height: 120px;
+    max-height: 380px;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    border-radius: 16px;
+    background: rgba(255, 255, 255, 0.46);
+    border: 1px solid rgba(255, 255, 255, 0.92);
+    box-shadow: inset 0 1px 6px rgba(42, 74, 140, 0.06);
+    scrollbar-width: thin;
+  }
+  .rp-qna-msg { display: flex; gap: 8px; align-items: flex-start; max-width: 100%; min-width: 0; }
+  .rp-qna-msg.user { justify-content: flex-end; }
+  .rp-qna-avatar {
+    flex: 0 0 auto;
+    width: 28px;
+    height: 28px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    border-radius: 10px;
+    background: var(--accent-soft);
+    border: 1px solid var(--line);
+    font-size: 15px;
+    line-height: 1;
+  }
+  .rp-qna-bubble-wrap { display: flex; flex-direction: column; gap: 5px; min-width: 0; max-width: 90%; align-items: flex-start; }
+  .rp-qna-who { font-size: 11px; font-weight: 800; color: var(--ink-soft); display: flex; align-items: center; gap: 5px; }
+  .rp-qna-tag {
+    display: inline-block;
+    padding: 1px 7px;
+    border-radius: 999px;
+    background: var(--lilac-soft);
+    color: var(--lilac);
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .rp-qna-bubble {
+    min-width: 0;
+    max-width: 100%;
+    padding: 10px 13px;
+    border-radius: 16px 16px 16px 4px;
+    background: rgba(255, 255, 255, 0.86);
+    border: 1px solid rgba(255, 255, 255, 0.95);
+    box-shadow: 0 4px 14px rgba(42, 74, 140, 0.08);
+    color: var(--ink);
+    font-size: 13px;
+    line-height: 1.62;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+  }
+  .rp-qna-msg.user .rp-qna-bubble {
+    border-radius: 16px 16px 4px 16px;
+    background: linear-gradient(135deg, #4f7fe0, #8a63e8);
+    border-color: transparent;
+    color: #fff;
+    font-weight: 700;
+    box-shadow: 0 8px 18px rgba(79, 127, 224, 0.28);
+  }
+  .rp-qna-q { font-size: 11.5px; font-weight: 800; color: var(--accent); margin-bottom: 5px; }
+  .rp-qna-a b { color: var(--accent-deep); font-weight: 800; }
+  .rp-qna-meta { margin-top: 8px; padding-top: 7px; border-top: 1px dashed var(--line); font-size: 10.5px; font-weight: 700; color: var(--ink-soft); }
+  .rp-qna-miss { font-weight: 600; }
+  .rp-qna-bubble.rp-qna-warn { border-color: rgba(232, 154, 60, 0.5); background: rgba(255, 246, 228, 0.92); }
+  .rp-qna-typing { display: inline-flex; align-items: center; gap: 4px; padding: 12px 14px; }
+  .rp-qna-typing i {
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: var(--accent);
+    opacity: 0.45;
+    animation: rpQnaDot 0.9s infinite ease-in-out;
+  }
+  .rp-qna-typing i:nth-child(2) { animation-delay: 0.15s; }
+  .rp-qna-typing i:nth-child(3) { animation-delay: 0.30s; }
+  @keyframes rpQnaDot {
+    0%, 80%, 100% { transform: translateY(0); opacity: 0.35; }
+    40% { transform: translateY(-4px); opacity: 1; }
+  }
+  .rp-qna-rel { display: flex; flex-wrap: wrap; gap: 5px; }
+  .rp-qna-rel-chip {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.72);
+    color: var(--accent-deep);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 5px 10px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    transition: transform 0.16s ease, background 0.16s ease;
+  }
+  .rp-qna-rel-chip:hover { transform: translateY(-1px); background: var(--accent-soft); }
+  .rp-qna-suggest-wrap { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+  .rp-qna-suggest-label { font-size: 11.5px; font-weight: 800; color: var(--ink-soft); }
+  .rp-qna-suggest { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rp-qna-schip {
+    appearance: none;
+    -webkit-appearance: none;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--accent-deep);
+    font-family: inherit;
+    font-size: 11.5px;
+    font-weight: 800;
+    padding: 6px 11px;
+    border-radius: 999px;
+    cursor: pointer;
+    text-align: left;
+    line-height: 1.4;
+    word-break: keep-all;
+    overflow-wrap: anywhere;
+    max-width: 100%;
+    transition: transform 0.16s ease, background 0.16s ease, box-shadow 0.16s ease;
+  }
+  .rp-qna-schip:hover { transform: translateY(-1px); background: var(--accent-soft); box-shadow: 0 6px 14px rgba(79, 127, 224, 0.16); }
+  .rp-qna-form { display: flex; gap: 6px; align-items: stretch; min-width: 0; }
+  .rp-qna-input {
+    flex: 1 1 auto;
+    min-width: 0;
+    height: 44px;
+    padding: 0 14px;
+    border-radius: 14px;
+    border: 1px solid var(--line-strong);
+    background: rgba(255, 255, 255, 0.82);
+    color: var(--ink);
+    font-family: inherit;
+    font-size: 13.5px;
+    font-weight: 600;
+    outline: none;
+  }
+  .rp-qna-input::placeholder { color: var(--ink-soft); opacity: 0.85; }
+  .rp-qna-input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(91, 140, 255, 0.18); }
+  .rp-qna-send {
+    flex: 0 0 auto;
+    height: 44px;
+    padding: 0 16px;
+    border: 0;
+    border-radius: 14px;
+    background: linear-gradient(135deg, #4f7fe0, #8a63e8);
+    color: #fff;
+    font-family: inherit;
+    font-size: 13px;
+    font-weight: 800;
+    cursor: pointer;
+    box-shadow: 0 8px 18px rgba(79, 127, 224, 0.28);
+  }
+  .rp-qna-send:hover { filter: brightness(1.06); }
+  .rp-qna-send:disabled { opacity: 0.55; cursor: default; filter: none; }
+  .rp-qna-clear {
+    flex: 0 0 auto;
+    width: 44px;
+    height: 44px;
+    padding: 0;
+    border-radius: 14px;
+    border: 1px solid var(--line);
+    background: rgba(255, 255, 255, 0.7);
+    color: var(--ink-soft);
+    font-size: 16px;
+    cursor: pointer;
+  }
+  .rp-qna-clear:hover { background: var(--accent-soft); }
+
+  /* 궁금한 거 물어보세요 — 다크 모드 */
+  html[data-theme="dark"] .rp-qna-chip { background: rgba(255, 255, 255, 0.07); border-color: rgba(168, 198, 255, 0.20); color: #a8b7d8; }
+  html[data-theme="dark"] .rp-qna-chip:hover { color: #dbe7ff; }
+  html[data-theme="dark"] .rp-qna-chip.active { background: linear-gradient(135deg, #4f7fe0, #8270d9); border-color: transparent; color: #fff; }
+  html[data-theme="dark"] .rp-qna-chat { background: rgba(255, 255, 255, 0.04); border-color: rgba(168, 198, 255, 0.16); box-shadow: inset 0 1px 6px rgba(0, 0, 0, 0.25); }
+  html[data-theme="dark"] .rp-qna-avatar { background: rgba(122, 167, 255, 0.16); border-color: rgba(168, 198, 255, 0.24); }
+  html[data-theme="dark"] .rp-qna-who { color: #a8b7d8; }
+  html[data-theme="dark"] .rp-qna-tag { background: rgba(143, 98, 255, 0.22); color: #cfe0ff; }
+  html[data-theme="dark"] .rp-qna-bubble { background: rgba(255, 255, 255, 0.08); border-color: rgba(168, 198, 255, 0.20); color: #eef3ff; box-shadow: 0 4px 14px rgba(0, 0, 0, 0.24); }
+  html[data-theme="dark"] .rp-qna-msg.user .rp-qna-bubble { background: linear-gradient(135deg, #4f7fe0, #8a63e8); color: #fff; border-color: transparent; }
+  html[data-theme="dark"] .rp-qna-q { color: #9fc0ff; }
+  html[data-theme="dark"] .rp-qna-a b { color: #cfe0ff; }
+  html[data-theme="dark"] .rp-qna-meta { border-top-color: rgba(190, 210, 255, 0.14); color: #9aa7cc; }
+  html[data-theme="dark"] .rp-qna-bubble.rp-qna-warn { background: rgba(232, 154, 60, 0.14); border-color: rgba(255, 205, 120, 0.4); }
+  html[data-theme="dark"] .rp-qna-rel-chip,
+  html[data-theme="dark"] .rp-qna-schip { background: rgba(122, 167, 255, 0.12); border-color: rgba(168, 198, 255, 0.22); color: #cfe0ff; }
+  html[data-theme="dark"] .rp-qna-rel-chip:hover,
+  html[data-theme="dark"] .rp-qna-schip:hover { background: rgba(122, 167, 255, 0.22); }
+  html[data-theme="dark"] .rp-qna-input { background: rgba(255, 255, 255, 0.06); border-color: rgba(168, 198, 255, 0.24); color: #eef3ff; }
+  html[data-theme="dark"] .rp-qna-input::placeholder { color: #8d9abf; }
+  html[data-theme="dark"] .rp-qna-clear { background: rgba(255, 255, 255, 0.06); border-color: rgba(168, 198, 255, 0.20); color: #dbe7ff; }
+  @media (min-width: 1024px) {
+    #panel-calendar > .rp-qna-card { grid-column: 1 / -1; margin-top: 0; }
+    .rp-qna-body { padding: 16px 22px 20px; gap: 12px; }
+    .rp-qna-chat { max-height: 420px; padding: 16px 18px; }
+    .rp-qna-bubble { font-size: 13.5px; }
+    .rp-qna-chip { font-size: 12.5px; padding: 7px 14px; }
+    .rp-qna-schip, .rp-qna-rel-chip { font-size: 12px; padding: 7px 12px; }
+  }
+  @media (max-width: 480px) {
+    .rp-qna-body { padding: 12px 12px 14px; }
+    .rp-qna-chat { max-height: 340px; padding: 12px 10px; }
+    .rp-qna-bubble-wrap { max-width: 92%; }
+    .rp-qna-send { padding: 0 13px; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .rp-qna-card[open] .rp-qna-body { animation: none; }
+    .rp-qna-typing i { animation: none; opacity: 0.7; }
+    .rp-qna-chip, .rp-qna-rel-chip, .rp-qna-schip { transition: none; }
+  }
+
   /* MV & 미리듣기 */
   .media-grid { display: grid; grid-template-columns: 1fr; gap: 12px; }
   @media (min-width: 720px) { .media-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
@@ -5219,6 +5472,38 @@
           </div>
           <p class="rp-vg-note">인기상 결선(아이돌픽·키잉)은 <b>12/22</b> 마감 완료.</p>
         </article>
+      </div>
+    </details>
+
+    <!-- 🤖 궁금한 거 물어보세요 (AI 투표·일정 도우미) -->
+    <details class="rp-vote-guide rp-qna-card" id="rp-vote-qna" open>
+      <summary class="rp-vg-summary">
+        <span class="rp-vg-ico rp-qna-ico" aria-hidden="true">🤖</span>
+        <span class="rp-vg-title">
+          <strong>궁금한 거 물어보세요</strong>
+          <small>AI가 투표·음방·콘서트 예상 질문에서 바로 답해줘요</small>
+        </span>
+        <span class="rp-vg-toggle" aria-hidden="true"><span class="rp-vg-st-closed">펼치기</span><span class="rp-vg-st-open">접기</span><span class="rp-vg-chev">▾</span></span>
+      </summary>
+      <div class="rp-qna-body">
+        <div class="rp-qna-filters" id="rp-qna-filters" role="tablist" aria-label="질문 카테고리">
+          <button type="button" class="rp-qna-chip active" data-qna-cat="전체" role="tab" aria-selected="true">전체</button>
+          <button type="button" class="rp-qna-chip" data-qna-cat="한터" role="tab" aria-selected="false">한터</button>
+          <button type="button" class="rp-qna-chip" data-qna-cat="골든디스크" role="tab" aria-selected="false">골든디스크</button>
+          <button type="button" class="rp-qna-chip" data-qna-cat="디 어워즈" role="tab" aria-selected="false">디 어워즈</button>
+          <button type="button" class="rp-qna-chip" data-qna-cat="음방·일정" role="tab" aria-selected="false">음방·일정</button>
+          <button type="button" class="rp-qna-chip" data-qna-cat="콘서트·굿즈" role="tab" aria-selected="false">콘서트·굿즈</button>
+        </div>
+        <div class="rp-qna-chat" id="rp-qna-chat" aria-live="polite" aria-label="AI 도우미 대화"></div>
+        <div class="rp-qna-suggest-wrap">
+          <span class="rp-qna-suggest-label">💡 추천 질문 — 누르면 바로 답해줘요</span>
+          <div class="rp-qna-suggest" id="rp-qna-suggest"></div>
+        </div>
+        <form class="rp-qna-form" id="rp-qna-form" autocomplete="off">
+          <input class="rp-qna-input" id="rp-qna-input" type="text" maxlength="240" enterkeyhint="send" placeholder="예: 한터 투표 어디서 해?" aria-label="질문 입력" />
+          <button class="rp-qna-send" id="rp-qna-send" type="submit">질문</button>
+          <button class="rp-qna-clear" id="rp-qna-clear" type="button" title="대화 비우기" aria-label="대화 비우기">🧹</button>
+        </form>
       </div>
     </details>
   </section>
@@ -12601,6 +12886,208 @@
       return { ok: false, error: "서버와 연결하지 못했어요" };
     }
   }
+})();
+</script>
+
+<script id="rp-vote-qna-script">
+(() => {
+  // ===== 🤖 궁금한 거 물어보세요 (AI 투표·일정 도우미) =====
+  const root = document.getElementById("rp-vote-qna");
+  if (!root) return;
+  const chatEl = document.getElementById("rp-qna-chat");
+  const formEl = document.getElementById("rp-qna-form");
+  const inputEl = document.getElementById("rp-qna-input");
+  const sendEl = document.getElementById("rp-qna-send");
+  const clearEl = document.getElementById("rp-qna-clear");
+  const filtersEl = document.getElementById("rp-qna-filters");
+  const suggestEl = document.getElementById("rp-qna-suggest");
+  if (!chatEl || !formEl || !inputEl) return;
+
+  const CAT_EMOJI = { "한터": "🏆", "골든디스크": "✨", "디 어워즈": "🎟️", "음방·일정": "📺", "콘서트·굿즈": "🎤" };
+  let faqList = [];
+  let selectedCat = "전체";
+  let busy = false;
+
+  function esc(s) {
+    return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+  function fmtAnswer(text) {
+    return esc(text).split("\n").map((line) => line.replace(/\*\*(.+?)\*\*/g, "<b>$1</b>")).join("<br>");
+  }
+  function scrollBottom() {
+    requestAnimationFrame(() => { chatEl.scrollTop = chatEl.scrollHeight; });
+  }
+  function greet() {
+    chatEl.innerHTML = "";
+    const el = document.createElement("div");
+    el.className = "rp-qna-msg bot";
+    el.innerHTML = `
+      <div class="rp-qna-avatar" aria-hidden="true">🤖</div>
+      <div class="rp-qna-bubble-wrap">
+        <div class="rp-qna-who">AI 도우미 <span class="rp-qna-tag">투표·일정 안내</span></div>
+        <div class="rp-qna-bubble">안녕하세요! 리센느 투표·음방·콘서트에 대해 궁금한 걸 자유롭게 물어보세요.<br>예상 질문 중 가장 잘 맞는 공식 안내를 바로 찾아드려요! 🔍</div>
+      </div>`;
+    chatEl.appendChild(el);
+  }
+  function addUser(text) {
+    const el = document.createElement("div");
+    el.className = "rp-qna-msg user";
+    el.innerHTML = `<div class="rp-qna-bubble">${esc(text)}</div>`;
+    chatEl.appendChild(el);
+    scrollBottom();
+  }
+  function showTyping() {
+    const el = document.createElement("div");
+    el.className = "rp-qna-msg bot rp-qna-typing-row";
+    el.setAttribute("aria-label", "답변 찾는 중");
+    el.innerHTML = `<div class="rp-qna-avatar" aria-hidden="true">🤖</div><div class="rp-qna-bubble rp-qna-typing"><i></i><i></i><i></i></div>`;
+    chatEl.appendChild(el);
+    scrollBottom();
+    return el;
+  }
+  function chipsHtml(items) {
+    if (!Array.isArray(items) || !items.length) return "";
+    return `<div class="rp-qna-rel">` + items.map((it) =>
+      `<button type="button" class="rp-qna-rel-chip" data-qna-ask="${esc(it.q)}">${esc((CAT_EMOJI[it.category] || "💬") + " " + it.q)}</button>`
+    ).join("") + `</div>`;
+  }
+  function addBot(data) {
+    const el = document.createElement("div");
+    el.className = "rp-qna-msg bot";
+    if (data.found) {
+      const a = data.answer || {};
+      el.innerHTML = `
+        <div class="rp-qna-avatar" aria-hidden="true">🤖</div>
+        <div class="rp-qna-bubble-wrap">
+          <div class="rp-qna-who">AI 도우미 <span class="rp-qna-tag">${esc(a.category || "")}</span></div>
+          <div class="rp-qna-bubble">
+            <div class="rp-qna-q">Q. ${esc(a.q || "")}</div>
+            <div class="rp-qna-a">${fmtAnswer(a.a || "")}</div>
+            <div class="rp-qna-meta">📌 출처: ${esc(a.source || "투표 방법 가이드 · 일정 달력")} · ${esc(a.updated || "")} 기준</div>
+          </div>
+          ${chipsHtml(data.related || [])}
+        </div>`;
+    } else {
+      el.innerHTML = `
+        <div class="rp-qna-avatar" aria-hidden="true">🤖</div>
+        <div class="rp-qna-bubble-wrap">
+          <div class="rp-qna-who">AI 도우미</div>
+          <div class="rp-qna-bubble rp-qna-miss${data.warn ? " rp-qna-warn" : ""}">${esc(data.message || "정확히 맞는 공식 안내를 못 찾았어요.")}</div>
+          ${chipsHtml(data.suggestions || [])}
+        </div>`;
+    }
+    chatEl.appendChild(el);
+    scrollBottom();
+  }
+  async function ask(question) {
+    const q = String(question || "").trim();
+    if (!q || busy) return;
+    busy = true;
+    if (sendEl) sendEl.disabled = true;
+    addUser(q);
+    inputEl.value = "";
+    const typing = showTyping();
+    const started = performance.now();
+    let data = null;
+    try {
+      const res = await fetch("/api/vote-assistant", {
+        method: "POST",
+        credentials: "same-origin",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question: q, category: selectedCat === "전체" ? "" : selectedCat }),
+      });
+      data = await res.json().catch(() => null);
+    } catch (e) { data = null; }
+    const wait = Math.max(0, 380 - (performance.now() - started));
+    setTimeout(() => {
+      typing.remove();
+      if (!data) {
+        addBot({ found: false, warn: true, message: "서버와 연결하지 못했어요. 잠시 후 다시 물어봐 주세요.", suggestions: [] });
+      } else if (!data.ok) {
+        addBot({ found: false, warn: true, message: data.error || "질문을 처리하지 못했어요. 잠시 후 다시 시도해 주세요.", suggestions: [] });
+      } else {
+        addBot(data);
+      }
+      busy = false;
+      if (sendEl) sendEl.disabled = false;
+    }, wait);
+  }
+  function renderSuggest() {
+    if (!suggestEl) return;
+    const pool = selectedCat === "전체" ? faqList : faqList.filter((f) => f.category === selectedCat);
+    let picked = [];
+    if (selectedCat === "전체") {
+      const byCat = {};
+      pool.forEach((f) => { (byCat[f.category] = byCat[f.category] || []).push(f); });
+      const cats = Object.keys(byCat);
+      let i = 0;
+      while (picked.length < 8 && cats.length) {
+        let added = false;
+        for (const c of cats) {
+          if (byCat[c][i]) { picked.push(byCat[c][i]); added = true; }
+          if (picked.length >= 8) break;
+        }
+        if (!added) break;
+        i++;
+      }
+    } else {
+      picked = pool.slice(0, 8);
+    }
+    suggestEl.innerHTML = picked.map((f) =>
+      `<button type="button" class="rp-qna-schip" data-qna-ask="${esc(f.q)}">${esc((CAT_EMOJI[f.category] || "💬") + " " + f.q)}</button>`
+    ).join("");
+  }
+  async function loadFaq() {
+    try {
+      const res = await fetch("/api/vote-assistant/faq", { cache: "no-store", credentials: "same-origin" });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d && Array.isArray(d.faq)) {
+        faqList = d.faq;
+        renderSuggest();
+      }
+    } catch (e) {}
+  }
+
+  if (filtersEl) {
+    filtersEl.addEventListener("click", (e) => {
+      const btn = e.target.closest(".rp-qna-chip");
+      if (!btn) return;
+      selectedCat = btn.dataset.qnaCat || "전체";
+      filtersEl.querySelectorAll(".rp-qna-chip").forEach((b) => {
+        const on = b === btn;
+        b.classList.toggle("active", on);
+        b.setAttribute("aria-selected", on ? "true" : "false");
+      });
+      renderSuggest();
+    });
+  }
+  if (suggestEl) {
+    suggestEl.addEventListener("click", (e) => {
+      const btn = e.target.closest("[data-qna-ask]");
+      if (btn) ask(btn.dataset.qnaAsk);
+    });
+  }
+  chatEl.addEventListener("click", (e) => {
+    const btn = e.target.closest("[data-qna-ask]");
+    if (btn) ask(btn.dataset.qnaAsk);
+  });
+  formEl.addEventListener("submit", (e) => {
+    e.preventDefault();
+    ask(inputEl.value);
+  });
+  if (clearEl) {
+    clearEl.addEventListener("click", () => {
+      if (busy) return;
+      greet();
+      inputEl.value = "";
+      inputEl.focus();
+    });
+  }
+
+  greet();
+  renderSuggest();
+  loadFaq();
 })();
 </script>
 
