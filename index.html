@@ -5389,7 +5389,7 @@
     </div>
 
     <!-- 🗳️ 투표 방법 가이드 -->
-    <details class="rp-vote-guide" id="rp-vote-guide" open>
+    <details class="rp-vote-guide" id="rp-vote-guide">
       <summary class="rp-vg-summary">
         <span class="rp-vg-ico" aria-hidden="true">🗳️</span>
         <span class="rp-vg-title">
@@ -5476,7 +5476,7 @@
     </details>
 
     <!-- 🤖 궁금한 거 물어보세요 (AI 투표·일정 도우미) -->
-    <details class="rp-vote-guide rp-qna-card" id="rp-vote-qna" open>
+    <details class="rp-vote-guide rp-qna-card" id="rp-vote-qna">
       <summary class="rp-vg-summary">
         <span class="rp-vg-ico rp-qna-ico" aria-hidden="true">🤖</span>
         <span class="rp-vg-title">
@@ -6034,13 +6034,18 @@
   <!-- 소통방 & 공지 & 소식 -->
   <section id="panel-news" class="panel" role="tabpanel">
     <div id="notice-board" class="admin-reports" style="background:linear-gradient(135deg, rgba(235,244,255,0.96), rgba(246,240,255,0.96)); border-color:rgba(63,107,216,0.4);"></div>
-    <form id="notice-form" class="chat-form" style="display:none; border-color:rgba(63,107,216,0.45);">
-      <div style="font-size:12px; font-weight:700; color:#2b4ea2;">📌 공지 등록 (관리자 전용)</div>
-      <div class="chat-row">
-        <input id="notice-input" class="chat-input" type="text" maxlength="300" placeholder="소통방 상단에 고정할 공지를 입력하세요" />
-        <button class="chat-send" type="submit">공지</button>
+    <details class="rp-admin-fold" id="notice-fold" style="display:none;">
+      <summary class="rp-admin-fold-summary"><span>📌 공지 · 메시지 작성 <span class="rp-admin-fold-hint">(관리자 전용)</span></span><span class="rp-admin-fold-chev" aria-hidden="true">▾</span></summary>
+      <div class="rp-admin-fold-body">
+        <form id="notice-form" class="chat-form" style="border-color:rgba(63,107,216,0.45);">
+          <div style="font-size:12px; font-weight:700; color:#2b4ea2;">📌 공지 등록 (관리자 전용)</div>
+          <div class="chat-row">
+            <input id="notice-input" class="chat-input" type="text" maxlength="300" placeholder="소통방 상단에 고정할 공지를 입력하세요" />
+            <button class="chat-send" type="submit">공지</button>
+          </div>
+        </form>
       </div>
-    </form>
+    </details>
     <div class="section-head cx-head">
       <h2>리마인 소통방</h2>
       <span>욕설·도배·연속 전송 제한</span>
@@ -6685,9 +6690,10 @@
   const noticeBoardEl = document.getElementById("notice-board");
   const noticeFormEl = document.getElementById("notice-form");
   const noticeInputEl = document.getElementById("notice-input");
+  const noticeFoldEl = document.getElementById("notice-fold");
 
   function renderNotices() {
-    if (noticeFormEl) noticeFormEl.style.display = isAdmin ? "flex" : "none";
+    if (noticeFoldEl) noticeFoldEl.style.display = isAdmin ? "block" : "none";
     if (!noticeBoardEl) return;
     if (!serverNotices.length) {
       noticeBoardEl.classList.remove("show");
@@ -9106,13 +9112,18 @@
   const editor = document.createElement("div");
   editor.id = "admin-maint-editor";
   editor.innerHTML =
-    '<div class="mt-ed-head"><span>✏️ 점검 멘트</span><span class="mt-ed-count" id="mt-msg-count">0/200</span></div>' +
-    '<div class="mt-ed-row">' +
-      '<input id="mt-msg-input" class="mt-ed-input" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-label="점검 멘트 입력" placeholder="점검중입니다. 빠른 시일내에 찾아뵙겠습니다." />' +
-      '<button id="mt-msg-save" class="mt-ed-save" type="button">멘트 저장</button>' +
-    '</div>' +
-    '<div class="mt-ed-hint">입력칸을 비우고 저장하면 기본 문구로 돌아와요 · 운영 중에 미리 적어 둘 수도 있어요</div>' +
-    '<div id="mt-msg-status" class="mt-ed-status" role="status" aria-live="polite"></div>';
+    '<details class="rp-admin-fold" id="maint-ed-fold">' +
+      '<summary class="rp-admin-fold-summary"><span>✏️ 점검 멘트 편집 <span class="rp-admin-fold-hint">(관리자 전용)</span></span><span class="rp-admin-fold-chev" aria-hidden="true">▾</span></summary>' +
+      '<div class="rp-admin-fold-body">' +
+        '<div class="mt-ed-head"><span>✏️ 점검 멘트</span><span class="mt-ed-count" id="mt-msg-count">0/200</span></div>' +
+        '<div class="mt-ed-row">' +
+          '<input id="mt-msg-input" class="mt-ed-input" type="text" maxlength="200" autocomplete="off" spellcheck="false" aria-label="점검 멘트 입력" placeholder="점검중입니다. 빠른 시일내에 찾아뵙겠습니다." />' +
+          '<button id="mt-msg-save" class="mt-ed-save" type="button">멘트 저장</button>' +
+        '</div>' +
+        '<div class="mt-ed-hint">입력칸을 비우고 저장하면 기본 문구로 돌아와요 · 운영 중에 미리 적어 둘 수도 있어요</div>' +
+        '<div id="mt-msg-status" class="mt-ed-status" role="status" aria-live="polite"></div>' +
+      '</div>' +
+    '</details>';
 
   const footerNote = ctrl.closest(".footer-note");
   if (footerNote && footerNote.parentNode) {
@@ -9268,6 +9279,8 @@
   }
 
   function openEditor() {
+    const maintFold = document.getElementById("maint-ed-fold");
+    if (maintFold) maintFold.open = true;
     try { editor.scrollIntoView({ behavior: "smooth", block: "center" }); } catch { editor.scrollIntoView(); }
     editor.classList.remove("mt-flash");
     void editor.offsetWidth;
@@ -10442,6 +10455,30 @@
 })();
 </script>
 
+<style id="rp-admin-fold-style">
+  /* ===== 관리자 기본 접힘 토글 (공지·메시지 작성 / 점검 멘트 / 접속자 통계) ===== */
+  .rp-admin-fold > summary { list-style: none; cursor: pointer; user-select: none; -webkit-user-select: none; -webkit-tap-highlight-color: transparent; }
+  .rp-admin-fold > summary::-webkit-details-marker { display: none; }
+  .rp-admin-fold > summary:focus-visible { outline: 3px solid rgba(91,140,255,0.55); outline-offset: 2px; border-radius: 12px; }
+  .rp-admin-fold-summary { display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 12.5px; font-weight: 800; color: #2b4ea2; letter-spacing: 0.01em; }
+  .rp-admin-fold-summary .rp-admin-fold-hint { font-size: 10.5px; font-weight: 700; color: #7182a6; }
+  .rp-admin-fold-chev { flex: 0 0 auto; display: inline-block; font-size: 12px; color: inherit; transition: transform 0.25s cubic-bezier(0.22,1,0.36,1); }
+  .rp-admin-fold[open] > summary .rp-admin-fold-chev { transform: rotate(180deg); }
+  .rp-admin-fold-body { margin-top: 8px; }
+  html[data-theme="dark"] .rp-admin-fold-summary, body.dark-mode .rp-admin-fold-summary { color: #c9d4f5; }
+  html[data-theme="dark"] .rp-admin-fold-summary .rp-admin-fold-hint, body.dark-mode .rp-admin-fold-summary .rp-admin-fold-hint { color: #98a5c8; }
+  @media (prefers-reduced-motion: reduce) { .rp-admin-fold-chev { transition: none; } }
+  #notice-fold { margin: 0 0 12px; }
+  #notice-fold > summary { padding: 11px 14px; border-radius: 16px; background: linear-gradient(135deg, rgba(235,244,255,0.96), rgba(246,240,255,0.96)); border: 1px solid rgba(63,107,216,0.4); }
+  #notice-fold .rp-admin-fold-body { margin-top: 6px; }
+  #notice-fold #notice-form { margin-bottom: 0; }
+  #admin-maint-editor .rp-admin-fold > summary { padding: 0 2px; }
+  #admin-maint-editor .rp-admin-fold-body { margin-top: 6px; }
+  #rp-visits-admin .rp-vis-fold > summary { padding: 0 2px; }
+  #rp-visits-admin .rp-vis-fold .rp-vis-body { margin-top: 10px; }
+  #rp-visits-admin .rp-vis-fold .rp-vis-bar { display: flex; justify-content: flex-end; margin: 0 2px 8px; }
+</style>
+
 <style id="rp-visits-admin-style">
   /* ===== 📊 관리자 전용 일별 접속자 통계 카드 ===== */
   #rp-visits-admin {
@@ -10585,20 +10622,27 @@
   card.id = "rp-visits-admin";
   card.setAttribute("aria-label", "관리자 전용 접속자 통계");
   card.innerHTML =
-    '<div class="rp-vis-head">' +
-      '<div class="rp-vis-title"><span>📊 접속자 통계</span><em>(관리자 전용 · 봇 제외)</em></div>' +
-      '<button type="button" class="rp-vis-refresh" id="rp-vis-refresh">↻ 새로고침</button>' +
-    '</div>' +
-    '<div class="rp-vis-grid">' +
-      '<div class="rp-vis-box"><span class="rp-vis-label">오늘 방문자</span><strong class="rp-vis-num" id="rp-vis-today-uv">–</strong><span class="rp-vis-sub">사이트+1초겜 합산</span></div>' +
-      '<div class="rp-vis-box is-accent"><span class="rp-vis-label">오늘 조회수</span><strong class="rp-vis-num" id="rp-vis-today-pv">–</strong><span class="rp-vis-sub" id="rp-vis-today-pv-sub">메인 – · 1초겜 –</span></div>' +
-      '<div class="rp-vis-box"><span class="rp-vis-label">어제 방문자</span><strong class="rp-vis-num" id="rp-vis-yday-uv">–</strong><span class="rp-vis-sub" id="rp-vis-yday-sub">어제 조회수 –</span></div>' +
-      '<div class="rp-vis-box"><span class="rp-vis-label">14일 조회수</span><strong class="rp-vis-num" id="rp-vis-14d-pv">–</strong><span class="rp-vis-sub" id="rp-vis-14d-sub">방문자 연인원 –</span></div>' +
-    '</div>' +
-    '<div class="rp-vis-chart-head"><span>최근 14일 방문자</span><span class="rp-vis-range" id="rp-vis-range"></span></div>' +
-    '<div class="rp-vis-chart" id="rp-vis-chart" role="img" aria-label="최근 14일 일별 방문자 막대그래프"></div>' +
-    '<p class="rp-vis-note" id="rp-vis-note">IP 원본은 저장하지 않으며, 관리자·검색봇 접속은 제외돼요.</p>' +
-    '<div class="rp-vis-msg" id="rp-vis-msg" role="status" aria-live="polite"></div>';
+    '<details class="rp-admin-fold rp-vis-fold" id="rp-visits-fold">' +
+      '<summary class="rp-admin-fold-summary">' +
+        '<span class="rp-vis-title"><span>📊 접속자 통계</span><em>(관리자 전용 · 봇 제외)</em></span>' +
+        '<span class="rp-admin-fold-chev" aria-hidden="true">▾</span>' +
+      '</summary>' +
+      '<div class="rp-vis-body">' +
+        '<div class="rp-vis-bar">' +
+          '<button type="button" class="rp-vis-refresh" id="rp-vis-refresh">↻ 새로고침</button>' +
+        '</div>' +
+        '<div class="rp-vis-grid">' +
+          '<div class="rp-vis-box"><span class="rp-vis-label">오늘 방문자</span><strong class="rp-vis-num" id="rp-vis-today-uv">–</strong><span class="rp-vis-sub">사이트+1초겜 합산</span></div>' +
+          '<div class="rp-vis-box is-accent"><span class="rp-vis-label">오늘 조회수</span><strong class="rp-vis-num" id="rp-vis-today-pv">–</strong><span class="rp-vis-sub" id="rp-vis-today-pv-sub">메인 – · 1초겜 –</span></div>' +
+          '<div class="rp-vis-box"><span class="rp-vis-label">어제 방문자</span><strong class="rp-vis-num" id="rp-vis-yday-uv">–</strong><span class="rp-vis-sub" id="rp-vis-yday-sub">어제 조회수 –</span></div>' +
+          '<div class="rp-vis-box"><span class="rp-vis-label">14일 조회수</span><strong class="rp-vis-num" id="rp-vis-14d-pv">–</strong><span class="rp-vis-sub" id="rp-vis-14d-sub">방문자 연인원 –</span></div>' +
+        '</div>' +
+        '<div class="rp-vis-chart-head"><span>최근 14일 방문자</span><span class="rp-vis-range" id="rp-vis-range"></span></div>' +
+        '<div class="rp-vis-chart" id="rp-vis-chart" role="img" aria-label="최근 14일 일별 방문자 막대그래프"></div>' +
+        '<p class="rp-vis-note" id="rp-vis-note">IP 원본은 저장하지 않으며, 관리자·검색봇 접속은 제외돼요.</p>' +
+        '<div class="rp-vis-msg" id="rp-vis-msg" role="status" aria-live="polite"></div>' +
+      '</div>' +
+    '</details>';
 
   // 점검 멘트 편집기 바로 아래(없으면 푸터 바로 아래)에 배치
   const anchor = document.getElementById("admin-maint-editor") || footerNote;
@@ -10609,8 +10653,10 @@
   const refreshBtn = $("rp-vis-refresh");
   const chartEl = $("rp-vis-chart");
   const msgEl = $("rp-vis-msg");
+  const foldEl = $("rp-visits-fold");
 
   let visBusy = false;
+  let visLoaded = false;
 
   function fmt(n) {
     const v = Number(n);
@@ -10708,6 +10754,7 @@
       const d = await res.json().catch(() => ({}));
       if (!res.ok || !d.ok) throw new Error((d && d.error) || "통계를 불러오지 못했어요.");
       renderVisits(d);
+      visLoaded = true;
       showMsg("");
     } catch (err) {
       showMsg((err && err.message) ? err.message : "통계를 불러오지 못했어요.", true);
@@ -10726,12 +10773,19 @@
     if (!admin) {
       card.style.display = "none";
       showMsg("");
+      visLoaded = false;
       return;
     }
     card.style.display = "block";
-    await loadVisits();
+    // 기본 접힘: 통계는 사용자가 details를 처음 펼칠 때만 불러온다 (lazy-load)
+    if (foldEl && foldEl.open && !visLoaded) await loadVisits();
   }
 
+  if (foldEl) {
+    foldEl.addEventListener("toggle", () => {
+      if (foldEl.open && !visLoaded) loadVisits();
+    });
+  }
   refreshBtn.addEventListener("click", loadVisits);
 
   const authBtn = document.getElementById("admin-auth-btn");
@@ -12956,12 +13010,12 @@
         return;
       }
       closeDashboard();
-      if (go === "notice") { document.querySelector('.tab[data-tab="news"]')?.click(); setTimeout(() => { $("notice-input")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("notice-input")?.focus(); }, 120); }
+      if (go === "notice") { document.querySelector('.tab[data-tab="news"]')?.click(); setTimeout(() => { const nf = $("notice-fold"); if (nf) nf.open = true; $("notice-input")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("notice-input")?.focus(); }, 120); }
       if (go === "reports") { document.querySelector('.tab[data-tab="news"]')?.click(); setTimeout(() => $("admin-reports")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
       if (go === "bugs") { document.querySelector('.tab[data-tab="bugs"]')?.click(); setTimeout(() => $("admin-bugs")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
       if (go === "gallery") { document.querySelector('.tab[data-tab="gallery"]')?.click(); setTimeout(() => $("panel-gallery")?.scrollIntoView({ behavior: "smooth", block: "start" }), 120); }
       if (go === "maint") { setTimeout(() => { $("admin-maint-ctrl")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("mt-toggle-btn")?.click(); }, 120); }
-      if (go === "visits") { setTimeout(() => { $("rp-visits-admin")?.scrollIntoView({ behavior: "smooth", block: "start" }); $("rp-vis-refresh")?.click(); }, 120); }
+      if (go === "visits") { setTimeout(() => { const vf = $("rp-visits-fold"); if (vf) vf.open = true; $("rp-visits-admin")?.scrollIntoView({ behavior: "smooth", block: "start" }); $("rp-vis-refresh")?.click(); }, 120); }
     });
   });
   $("rp-sa-maint-toggle").addEventListener("click", () => { closeDashboard(); setTimeout(() => { $("admin-maint-ctrl")?.scrollIntoView({ behavior: "smooth", block: "center" }); $("mt-toggle-btn")?.click(); }, 120); });
@@ -13172,6 +13226,8 @@
       `<button type="button" class="rp-qna-schip" data-qna-ask="${esc(f.q)}">${esc((CAT_EMOJI[f.category] || "💬") + " " + f.q)}</button>`
     ).join("");
   }
+  let faqLoaded = false;
+  let faqLoading = false;
   async function loadFaq() {
     try {
       const res = await fetch("/api/vote-assistant/faq", { cache: "no-store", credentials: "same-origin" });
@@ -13179,10 +13235,20 @@
       const d = await res.json();
       if (d && Array.isArray(d.faq)) {
         faqList = d.faq;
+        faqLoaded = true;
         renderSuggest();
       }
     } catch (e) {}
   }
+  // 기본 접힘: FAQ·추천 질문은 사용자가 처음 펼칠 때만 1회 불러온다 (lazy-load)
+  async function ensureFaqLoaded() {
+    if (faqLoaded || faqLoading) return;
+    faqLoading = true;
+    try { await loadFaq(); } finally { faqLoading = false; }
+  }
+  root.addEventListener("toggle", () => {
+    if (root.open) ensureFaqLoaded();
+  });
 
   if (filtersEl) {
     filtersEl.addEventListener("click", (e) => {
@@ -13221,8 +13287,7 @@
   }
 
   greet();
-  renderSuggest();
-  loadFaq();
+  if (root.open) ensureFaqLoaded();
 })();
 </script>
 
