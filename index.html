@@ -5481,7 +5481,7 @@
         <span class="rp-vg-ico rp-qna-ico" aria-hidden="true">🤖</span>
         <span class="rp-vg-title">
           <strong>궁금한 거 물어보세요</strong>
-          <small>AI가 투표·음방·콘서트 예상 질문에서 바로 답해줘요</small>
+          <small>AI가 투표·일정·입덕·사소한 질문까지 예상 질문에서 바로 답해줘요</small>
         </span>
         <span class="rp-vg-toggle" aria-hidden="true"><span class="rp-vg-st-closed">펼치기</span><span class="rp-vg-st-open">접기</span><span class="rp-vg-chev">▾</span></span>
       </summary>
@@ -5493,6 +5493,7 @@
           <button type="button" class="rp-qna-chip" data-qna-cat="디 어워즈" role="tab" aria-selected="false">디 어워즈</button>
           <button type="button" class="rp-qna-chip" data-qna-cat="음방·일정" role="tab" aria-selected="false">음방·일정</button>
           <button type="button" class="rp-qna-chip" data-qna-cat="콘서트·굿즈" role="tab" aria-selected="false">콘서트·굿즈</button>
+          <button type="button" class="rp-qna-chip" data-qna-cat="인사·기타" role="tab" aria-selected="false">인사·기타</button>
         </div>
         <div class="rp-qna-chat" id="rp-qna-chat" aria-live="polite" aria-label="AI 도우미 대화"></div>
         <div class="rp-qna-suggest-wrap">
@@ -12903,7 +12904,7 @@
   const suggestEl = document.getElementById("rp-qna-suggest");
   if (!chatEl || !formEl || !inputEl) return;
 
-  const CAT_EMOJI = { "한터": "🏆", "골든디스크": "✨", "디 어워즈": "🎟️", "음방·일정": "📺", "콘서트·굿즈": "🎤" };
+  const CAT_EMOJI = { "한터": "🏆", "골든디스크": "✨", "디 어워즈": "🎟️", "음방·일정": "📺", "콘서트·굿즈": "🎤", "인사·기타": "💬" };
   let faqList = [];
   let selectedCat = "전체";
   let busy = false;
@@ -12925,7 +12926,7 @@
       <div class="rp-qna-avatar" aria-hidden="true">🤖</div>
       <div class="rp-qna-bubble-wrap">
         <div class="rp-qna-who">AI 도우미 <span class="rp-qna-tag">투표·일정 안내</span></div>
-        <div class="rp-qna-bubble">안녕하세요! 리센느 투표·음방·콘서트에 대해 궁금한 걸 자유롭게 물어보세요.<br>예상 질문 중 가장 잘 맞는 공식 안내를 바로 찾아드려요! 🔍</div>
+        <div class="rp-qna-bubble">안녕하세요! 리센느 투표·음방·콘서트는 물론 멤버·노래 입덕 정보, 사이트 사용법, 인사·잡담까지 뭐든 물어보세요.<br>예상 질문 중 가장 잘 맞는 안내를 바로 찾아드려요! 🔍</div>
       </div>`;
     chatEl.appendChild(el);
   }
