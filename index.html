@@ -11734,6 +11734,40 @@
     .rp-sa-title { font-size: 13px; width: 100%; }
     .rp-sa-body { padding: 10px 10px 26px; }
   }
+  /* 🤖 질문 로그 탭 */
+  .rp-sa-ql-stats { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 8px; }
+  .rp-sa-ql-stat { padding: 10px 11px; border-radius: 14px; background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.12); display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+  .rp-sa-ql-stat-label { font-size: 10.5px; font-weight: 700; color: #a9b6da; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .rp-sa-ql-stat-num { font-size: 21px; font-weight: 800; line-height: 1.15; color: #fff; font-variant-numeric: tabular-nums; }
+  .rp-sa-ql-stat.is-ok .rp-sa-ql-stat-num { color: #9fe3b8; }
+  .rp-sa-ql-stat.is-warn { border-color: rgba(255,178,72,0.55); background: rgba(255,159,26,0.12); }
+  .rp-sa-ql-stat.is-warn .rp-sa-ql-stat-num { color: #ffd28a; }
+  .rp-sa-ql-stat.is-block .rp-sa-ql-stat-num { color: #ffb8c4; }
+  .rp-sa-ql-chips { display: flex; flex-wrap: wrap; gap: 6px; }
+  .rp-sa-ql-chip { display: inline-flex; align-items: center; gap: 6px; max-width: 100%; padding: 6px 10px; border-radius: 999px; border: 1px solid rgba(233,199,128,0.4); background: rgba(233,199,128,0.1); color: #ffe9b8; font-family: inherit; font-size: 11.5px; font-weight: 700; cursor: pointer; }
+  .rp-sa-ql-chip:hover { background: rgba(233,199,128,0.2); }
+  .rp-sa-ql-chip-q { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 240px; }
+  .rp-sa-ql-chip b { flex: 0 0 auto; padding: 1px 6px; border-radius: 999px; background: rgba(233,199,128,0.28); color: #fff3d6; font-size: 10.5px; font-variant-numeric: tabular-nums; }
+  .rp-sa-ql-controls { display: flex; flex-direction: column; gap: 8px; }
+  .rp-sa-ql-filters { display: flex; flex-wrap: wrap; gap: 5px; }
+  .rp-sa-ql-filter { border: 1px solid rgba(255,255,255,0.18); background: rgba(255,255,255,0.06); color: #c8d3f2; font-family: inherit; font-size: 11.5px; font-weight: 800; padding: 6px 11px; border-radius: 999px; cursor: pointer; }
+  .rp-sa-ql-filter.active { color: #1d1606; border-color: transparent; background: linear-gradient(135deg, #f3d492, #d9a95a); }
+  .rp-sa-ql-searchrow { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .rp-sa-ql-searchrow input { flex: 1 1 160px; width: auto; border: 1px solid rgba(255,255,255,0.2); background: rgba(8,12,28,0.72); color: #f1f5ff; border-radius: 10px; padding: 8px 10px; font-family: inherit; font-size: 12.5px; outline: none; }
+  .rp-sa-ql-searchrow input:focus { border-color: rgba(233,199,128,0.7); box-shadow: 0 0 0 3px rgba(233,199,128,0.14); }
+  .rp-sa-ql-row { display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 12px; background: rgba(255,255,255,0.05); border: 1px solid rgba(255,255,255,0.08); }
+  .rp-sa-ql-row .rp-sa-btn { flex: 0 0 auto; }
+  .rp-sa-ql-main { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 3px; }
+  .rp-sa-ql-qtext { font-size: 12.5px; font-weight: 700; color: #f1f5ff; line-height: 1.45; word-break: break-word; overflow-wrap: anywhere; }
+  .rp-sa-ql-meta { font-size: 10.5px; font-weight: 600; color: #93a0c4; word-break: break-all; }
+  .rp-sa-ql-badge { display: inline-block; margin-right: 4px; padding: 1px 7px; border-radius: 999px; font-size: 10px; font-weight: 800; vertical-align: 1px; }
+  .rp-sa-ql-badge.is-found { background: rgba(60,180,110,0.22); border: 1px solid rgba(120,220,160,0.5); color: #b8ffd2; }
+  .rp-sa-ql-badge.is-missed { background: rgba(255,159,26,0.18); border: 1px solid rgba(255,178,72,0.55); color: #ffd28a; }
+  .rp-sa-ql-badge.is-blocked { background: rgba(255,90,110,0.16); border: 1px solid rgba(255,120,140,0.5); color: #ffc2cc; }
+  @media (max-width: 640px) {
+    .rp-sa-ql-stats { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .rp-sa-ql-chip-q { max-width: 150px; }
+  }
 </style>
 <script id="rp-ui-customizer-script">
 (() => {
@@ -11926,6 +11960,7 @@
       <button type="button" data-sa-tab="word">🛡️ 금칙어 필터</button>
       <button type="button" data-sa-tab="media">🎵 MV·BGM</button>
       <button type="button" data-sa-tab="arcade">🕹️ 아케이드 점수</button>
+      <button type="button" data-sa-tab="qna">🤖 질문 로그</button>
       <button type="button" data-sa-tab="backup">💾 백업·기타</button>
     </nav>
     <div class="rp-sa-body" id="rp-sa-body">
@@ -12135,6 +12170,37 @@
         </div>
       </section>
 
+      <section class="rp-sa-panel" data-sa-panel="qna">
+        <div class="rp-sa-ql-stats">
+          <div class="rp-sa-ql-stat"><span class="rp-sa-ql-stat-label">전체 질문</span><b class="rp-sa-ql-stat-num" id="rp-sa-ql-total">0</b></div>
+          <div class="rp-sa-ql-stat is-ok"><span class="rp-sa-ql-stat-label">답변 성공</span><b class="rp-sa-ql-stat-num" id="rp-sa-ql-found">0</b></div>
+          <div class="rp-sa-ql-stat is-warn"><span class="rp-sa-ql-stat-label">못 찾은 질문 ⚠️</span><b class="rp-sa-ql-stat-num" id="rp-sa-ql-missed">0</b></div>
+          <div class="rp-sa-ql-stat is-block"><span class="rp-sa-ql-stat-label">차단됨</span><b class="rp-sa-ql-stat-num" id="rp-sa-ql-blocked">0</b></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>🔥 인기 질문 TOP 5</h3>
+          <div id="rp-sa-ql-top" class="rp-sa-ql-chips"><div class="rp-sa-empty">불러오는 중…</div></div>
+        </div>
+        <div class="rp-sa-card">
+          <h3>📋 질문 로그 <span id="rp-sa-ql-count" class="rp-sa-dim"></span></h3>
+          <div class="rp-sa-ql-controls">
+            <div class="rp-sa-ql-filters" id="rp-sa-ql-filters">
+              <button type="button" class="rp-sa-ql-filter active" data-ql-status="all">전체</button>
+              <button type="button" class="rp-sa-ql-filter" data-ql-status="missed">⚠️ 못 찾음</button>
+              <button type="button" class="rp-sa-ql-filter" data-ql-status="found">✅ 답변됨</button>
+              <button type="button" class="rp-sa-ql-filter" data-ql-status="blocked">🚫 차단됨</button>
+            </div>
+            <div class="rp-sa-ql-searchrow">
+              <input id="rp-sa-ql-q" type="text" maxlength="80" placeholder="질문 키워드 검색 (예: 한터, 콘서트)">
+              <button type="button" id="rp-sa-ql-refresh" class="rp-sa-btn">↻ 새로고침</button>
+              <button type="button" id="rp-sa-ql-clear" class="rp-sa-btn danger">🗑️ 전체 비우기</button>
+            </div>
+          </div>
+          <div class="rp-sa-msg" id="rp-sa-ql-msg"></div>
+          <div id="rp-sa-ql-list" class="rp-sa-list" style="max-height:none;"></div>
+        </div>
+      </section>
+
       <section class="rp-sa-panel" data-sa-panel="backup">
         <div class="rp-sa-card">
           <h3>💾 원클릭 전체 백업 (JSON)</h3>
@@ -12248,6 +12314,7 @@
     overlay.querySelectorAll("[data-sa-tab]").forEach((b) => b.classList.toggle("active", b.dataset.saTab === name));
     overlay.querySelectorAll("[data-sa-panel]").forEach((p) => p.classList.toggle("active", p.dataset.saPanel === name));
     if (name === "arcade") loadArcade();
+    if (name === "qna") loadQnaLogs();
     if (name === "home") loadHomeExtras();
   }
   overlay.querySelectorAll("[data-sa-tab]").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.saTab)));
@@ -12811,6 +12878,73 @@
     } catch (e) { el.innerHTML = `<div class="rp-sa-empty">불러오지 못했어요</div>`; }
   }
   $("rp-sa-arcade-refresh").addEventListener("click", loadArcade);
+
+  // ================= 🤖 질문 로그 =================
+  const qlState = { status: "all", q: "" };
+  function qlFmtKst(ts) {
+    const d = new Date((Number(ts || 0) + 32400) * 1000);
+    const p = (n) => String(n).padStart(2, "0");
+    return `${p(d.getUTCMonth() + 1)}/${p(d.getUTCDate())} ${p(d.getUTCHours())}:${p(d.getUTCMinutes())}`;
+  }
+  async function loadQnaLogs() {
+    const listEl = $("rp-sa-ql-list");
+    if (!listEl) return;
+    listEl.innerHTML = `<div class="rp-sa-empty">불러오는 중…</div>`;
+    const qs = new URLSearchParams({ status: qlState.status, limit: "200" });
+    if (qlState.q) qs.set("q", qlState.q);
+    let d = null;
+    try {
+      const res = await fetch("/api/admin/vote-assistant/logs?" + qs.toString(), { cache: "no-store", credentials: "same-origin" });
+      if (res.status === 403) { listEl.innerHTML = `<div class="rp-sa-empty">관리자만 볼 수 있어요.</div>`; return; }
+      d = await res.json();
+    } catch (e) { listEl.innerHTML = `<div class="rp-sa-empty">불러오지 못했어요</div>`; return; }
+    if (!d || !d.ok) { listEl.innerHTML = `<div class="rp-sa-empty">${esc((d && d.error) || "불러오지 못했어요")}</div>`; return; }
+    const st = d.stats || {};
+    $("rp-sa-ql-total").textContent = Number(st.total || 0).toLocaleString();
+    $("rp-sa-ql-found").textContent = Number(st.found || 0).toLocaleString();
+    $("rp-sa-ql-missed").textContent = Number(st.missed || 0).toLocaleString();
+    $("rp-sa-ql-blocked").textContent = Number(st.blocked || 0).toLocaleString();
+    const top = st.top_questions || [];
+    $("rp-sa-ql-top").innerHTML = top.length
+      ? top.map((t) => `<button type="button" class="rp-sa-ql-chip" data-ql-chip="${esc(t.question)}" title="이 질문으로 검색"><span class="rp-sa-ql-chip-q">${esc(t.question)}</span><b>${Number(t.count || 0)}</b></button>`).join("")
+      : `<div class="rp-sa-empty">아직 질문이 없어요</div>`;
+    $("rp-sa-ql-top").querySelectorAll("[data-ql-chip]").forEach((btn) => btn.addEventListener("click", () => {
+      $("rp-sa-ql-q").value = btn.dataset.qlChip;
+      qlState.q = btn.dataset.qlChip;
+      loadQnaLogs();
+    }));
+    const logs = d.logs || [];
+    $("rp-sa-ql-count").textContent = logs.length + "건 표시 · 최신순";
+    listEl.innerHTML = logs.length ? logs.map((r) => {
+      const badge = r.blocked ? `<span class="rp-sa-ql-badge is-blocked">🚫 차단됨</span>` : (r.found ? `<span class="rp-sa-ql-badge is-found">✅ 답변됨</span>` : `<span class="rp-sa-ql-badge is-missed">⚠️ 못 찾음</span>`);
+      const meta = [];
+      if (r.category) meta.push(`🗂️ ${esc(r.category)}`);
+      if (r.matched_id) meta.push(`🔗 ${esc(r.matched_id)}`);
+      meta.push(`🕒 ${qlFmtKst(r.created_at)}`);
+      return `<div class="rp-sa-ql-row" data-ql-id="${Number(r.id)}">` +
+        `<div class="rp-sa-ql-main"><div class="rp-sa-ql-qtext">${badge} ${esc(r.question)}</div><div class="rp-sa-ql-meta">${meta.join(" · ")}</div></div>` +
+        `<button type="button" class="rp-sa-btn mini danger" data-ql-del="${Number(r.id)}">삭제</button></div>`;
+    }).join("") : `<div class="rp-sa-empty">조건에 맞는 질문 로그가 없어요</div>`;
+    listEl.querySelectorAll("[data-ql-del]").forEach((btn) => btn.addEventListener("click", async () => {
+      const id = Number(btn.dataset.qlDel);
+      const r2 = await adminJson("/api/admin/vote-assistant/logs/delete", "POST", { id });
+      if (r2 && r2.ok) { showToast("질문 로그 1건을 삭제했어요"); loadQnaLogs(); }
+      else showToast((r2 && r2.error) || "삭제 실패", true);
+    }));
+  }
+  overlay.querySelectorAll("[data-ql-status]").forEach((btn) => btn.addEventListener("click", () => {
+    qlState.status = btn.dataset.qlStatus;
+    overlay.querySelectorAll("[data-ql-status]").forEach((b) => b.classList.toggle("active", b === btn));
+    loadQnaLogs();
+  }));
+  $("rp-sa-ql-q").addEventListener("keydown", (e) => { if (e.key === "Enter") { qlState.q = e.target.value.trim(); loadQnaLogs(); } });
+  $("rp-sa-ql-refresh").addEventListener("click", () => { qlState.q = $("rp-sa-ql-q").value.trim(); loadQnaLogs(); });
+  $("rp-sa-ql-clear").addEventListener("click", async () => {
+    if (!confirm("질문 로그를 전부 비울까요? 되돌릴 수 없어요.")) return;
+    const r2 = await adminJson("/api/admin/vote-assistant/logs/delete", "POST", { all: true });
+    if (r2 && r2.ok) { showToast(`질문 로그 ${Number(r2.deleted || 0)}건을 비웠어요`); loadQnaLogs(); }
+    else showToast((r2 && r2.error) || "비우기 실패", true);
+  });
 
   // ================= ⚡ 바로가기 · 기존 기능 =================
   overlay.querySelectorAll("[data-sa-go]").forEach((btn) => {

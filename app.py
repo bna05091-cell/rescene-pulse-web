@@ -1505,6 +1505,21 @@ def _init_db_schema(conn):
         """
     )
     conn.execute("CREATE INDEX IF NOT EXISTS idx_custom_events_date ON custom_events (date_key)")
+    # 관리자 전용 🤖 질문 로그: AI 도우미에 들어온 질문 원문(최대 240자)만 기록. IP 등 개인정보는 저장하지 않음
+    conn.execute(
+        """
+        CREATE TABLE IF NOT EXISTS vote_qna_logs (
+            id INTEGER PRIMARY KEY AUTOINCREMENT,
+            question TEXT NOT NULL,
+            category TEXT,
+            matched_id TEXT,
+            found INTEGER NOT NULL DEFAULT 0,
+            blocked INTEGER NOT NULL DEFAULT 0,
+            created_at INTEGER NOT NULL
+        )
+        """
+    )
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_vote_qna_logs_created ON vote_qna_logs (created_at)")
     # 설정 되돌리기 스냅샷 (최근 20개)
     conn.execute(
         """
@@ -3571,6 +3586,31 @@ def vote_assistant_faq():
     return resp
 
 
+def _log_vote_qna(question, category, matched_id, found, blocked):
+    """🤖 질문 로그를 vote_qna_logs에 적재(관리자 대시보드 🤖 질문 로그 탭용).
+    저장 실패가 AI 답변 응답을 망가뜨리지 않도록 조용히 삼킨다. IP는 저장하지 않는다."""
+    try:
+        conn = get_db()
+        conn.execute(
+            "INSERT INTO vote_qna_logs (question, category, matched_id, found, blocked, created_at) "
+            "VALUES (?, ?, ?, ?, ?, ?)",
+            (
+                (question or "")[:240],
+                category or "",
+                matched_id if found else None,
+                1 if found else 0,
+                1 if blocked else 0,
+                int(time.time()),
+            ),
+        )
+        conn.commit()
+    except Exception:
+        try:
+            app.logger.exception("vote qna log write failed")
+        except Exception:
+            pass
+
+
 @app.post("/api/vote-assistant")
 def vote_assistant_ask():
     """🤖 궁금한 거 물어보세요: 금칙어 필터 통과 후 예상 질문에서 즉시 답변을 찾아준다."""
@@ -3585,13 +3625,123 @@ def vote_assistant_ask():
     if len(question) > 240:
         return _api_error(400, "질문은 240자 이하로 짧게 적어 주세요.")
     if _vote_qna_is_blocked(question):
+        _log_vote_qna(question, category, None, False, True)
         return _api_error(400, "비속어·성적 표현·신음·혐오·패드립이 포함된 질문은 답할 수 없어요. 예의 바른 말로 다시 물어봐 주세요.")
     if re.search(r"(.)\1{9,}", question):
         return _api_error(400, "같은 글자를 너무 많이 반복한 도배 질문은 답할 수 없어요.")
     if not _rate_limit("vote-assistant", 30, 60):
         return _api_error(429, "질문이 너무 많아요. 잠시 후 다시 물어봐 주세요.")
     result = match_vote_faq(question, category)
+    matched_id = (result.get("answer") or {}).get("id") if result.get("found") else None
+    _log_vote_qna(question, category, matched_id, bool(result.get("found")), False)
     resp = jsonify(ok=True, question=question, **result)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.get("/api/admin/vote-assistant/logs")
+def admin_vote_assistant_logs():
+    """관리자 전용: 🤖 궁금한 거 물어보세요 질문 로그 + 요약 통계."""
+    if not is_owner():
+        resp = jsonify(ok=False, error="관리자만 볼 수 있어요.")
+        resp.status_code = 403
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    status = (request.args.get("status") or "all").strip().lower()
+    if status not in ("all", "found", "missed", "blocked"):
+        status = "all"
+    q = (request.args.get("q") or "").strip()
+    try:
+        limit = int(request.args.get("limit") or 200)
+    except (TypeError, ValueError):
+        limit = 200
+    limit = max(1, min(limit, 500))
+
+    where = []
+    params = []
+    if status == "found":
+        where.append("found = 1")
+    elif status == "missed":
+        where.append("found = 0 AND blocked = 0")
+    elif status == "blocked":
+        where.append("blocked = 1")
+    if q:
+        where.append("instr(lower(question), lower(?)) > 0")
+        params.append(q)
+    sql = "SELECT id, question, category, matched_id, found, blocked, created_at FROM vote_qna_logs"
+    if where:
+        sql += " WHERE " + " AND ".join(where)
+    sql += " ORDER BY created_at DESC, id DESC LIMIT ?"
+    params.append(limit)
+
+    with get_db() as conn:
+        rows = conn.execute(sql, params).fetchall()
+        st = conn.execute(
+            "SELECT COUNT(*) AS total, "
+            "COALESCE(SUM(CASE WHEN found = 1 THEN 1 ELSE 0 END), 0) AS found, "
+            "COALESCE(SUM(CASE WHEN found = 0 AND blocked = 0 THEN 1 ELSE 0 END), 0) AS missed, "
+            "COALESCE(SUM(CASE WHEN blocked = 1 THEN 1 ELSE 0 END), 0) AS blocked "
+            "FROM vote_qna_logs"
+        ).fetchone()
+        top_rows = conn.execute(
+            "SELECT question, COUNT(*) AS cnt FROM vote_qna_logs WHERE blocked = 0 "
+            "GROUP BY question ORDER BY cnt DESC, MAX(created_at) DESC LIMIT 5"
+        ).fetchall()
+
+    logs = [
+        {
+            "id": r["id"],
+            "question": r["question"],
+            "category": r["category"] or "",
+            "matched_id": r["matched_id"],
+            "found": bool(r["found"]),
+            "blocked": bool(r["blocked"]),
+            "created_at": int(r["created_at"]),
+        }
+        for r in rows
+    ]
+    resp = jsonify(
+        ok=True,
+        stats={
+            "total": int(st["total"] or 0),
+            "found": int(st["found"] or 0),
+            "missed": int(st["missed"] or 0),
+            "blocked": int(st["blocked"] or 0),
+            "top_questions": [{"question": t["question"], "count": int(t["cnt"])} for t in top_rows],
+        },
+        logs=logs,
+        status=status,
+        q=q,
+        limit=limit,
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@app.post("/api/admin/vote-assistant/logs/delete")
+def admin_vote_assistant_logs_delete():
+    """관리자 전용: 질문 로그 단건 삭제({id}) 또는 전체 비우기({all:true})."""
+    if not is_owner():
+        resp = jsonify(ok=False, error="관리자만 할 수 있어요.")
+        resp.status_code = 403
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    body = request.get_json(silent=True) or {}
+    with get_db() as conn:
+        if body.get("all") is True:
+            cur = conn.execute("DELETE FROM vote_qna_logs")
+            deleted = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+        else:
+            try:
+                lid = int(body.get("id"))
+            except (TypeError, ValueError):
+                return _api_error(400, "삭제할 로그 id가 필요해요.")
+            cur = conn.execute("DELETE FROM vote_qna_logs WHERE id = ?", (lid,))
+            deleted = cur.rowcount if cur.rowcount and cur.rowcount > 0 else 0
+            if deleted == 0:
+                return _api_error(404, "해당 질문 로그를 찾을 수 없어요.")
+        conn.commit()
+    resp = jsonify(ok=True, deleted=int(deleted))
     resp.headers["Cache-Control"] = "no-store"
     return resp
 
