@@ -2731,6 +2731,23 @@
   .rp-tc-next-lbl { font-size: 11.5px; font-weight: 800; color: #6a80ad; letter-spacing: 0.02em; }
   .rp-tc-next .rp-tc-list { margin-top: 8px; }
   .rp-tc-next .rp-tc-item { background: rgba(255, 255, 255, 0.66); }
+  /* 🔗 일정 → 유튜브 이동 링크 (링크 있는 항목만 행 전체가 클릭 영역) */
+  .rp-tc-item.has-link { padding: 0; }
+  .rp-tc-link {
+    display: flex; align-items: center; justify-content: space-between; gap: 8px;
+    width: 100%; padding: 10px 13px;
+    color: inherit; text-decoration: none;
+    -webkit-tap-highlight-color: transparent;
+  }
+  .rp-tc-link:active { opacity: 0.86; }
+  .rp-tc-link-txt { flex: 1; min-width: 0; }
+  .rp-yt-badge {
+    display: inline-flex; align-items: center; flex: 0 0 auto;
+    padding: 3px 9px; border-radius: 999px;
+    background: rgba(79, 127, 224, 0.12);
+    color: #2f56a6;
+    font-size: 11px; font-weight: 800; line-height: 1.2; white-space: nowrap;
+  }
 
   /* TODAY'S SCHEDULE 카드 — 다크 모드 */
   html[data-theme="dark"] .rp-today-card {
@@ -2767,6 +2784,7 @@
   html[data-theme="dark"] .rp-tc-next-date { color: #e4edff; }
   html[data-theme="dark"] .rp-tc-next-lbl { color: #a8b7d8; }
   html[data-theme="dark"] .rp-tc-next .rp-tc-item { background: rgba(255, 255, 255, 0.07); }
+  html[data-theme="dark"] .rp-yt-badge { background: rgba(122, 167, 255, 0.18); color: #cfe0ff; }
   .rp-stick {
     position: fixed;
     inset: 0;
@@ -3689,6 +3707,8 @@
     .rp-tc-title { font-size: 20px; margin-top: 13px; }
     .rp-tc-count { font-size: 13px; padding: 2px 10px; }
     .rp-tc-item { font-size: 15.5px; padding: 12px 16px; border-radius: 16px; }
+    .rp-tc-item.has-link { padding: 0; }
+    .rp-tc-link { padding: 12px 16px; }
     .rp-tc-empty { font-size: 17px; }
     .rp-tc-next { padding: 14px 16px 15px; }
     .rp-tc-next-date { font-size: 14px; }
@@ -6407,6 +6427,53 @@
     const hit = getCustomEventsFor(dateKey).find((e) => customEventText(e) === text && e.link);
     return hit ? hit.link : "";
   }
+  // 🔗 일정 → 유튜브 바로가기 매퍼 (제목 키워드 기반 · FIXED_EVENTS/RECURRING_EVENTS 원문은 그대로 유지)
+  const RP_EVENT_YT = {
+    rescene: "https://www.youtube.com/@RESCENE_official",
+    woni: "https://www.youtube.com/@helloiamwoninicetomeetyou",
+    upKono: "https://www.youtube.com/@SBSKPOP/search?query=UP%EC%BD%94%EB%85%B82"
+  };
+  function rpYtSearchUrl(q) {
+    return "https://www.youtube.com/results?search_query=" + encodeURIComponent(q);
+  }
+  const RP_EVENT_LINK_RULES = [
+    [/UP\s*코노|업코노/i, () => RP_EVENT_YT.upKono, "▶ 유튜브"],
+    [/안원잘부|안녕하세요\s*원이/, () => RP_EVENT_YT.woni, "▶ 유튜브"],
+    [/showcase\s*behind|behind|\bMV\b|직캠/i, () => RP_EVENT_YT.rescene, "▶ 유튜브"],
+    [/한터뮤직어워즈/, () => rpYtSearchUrl("한터뮤직어워즈 2026 리센느"), "▶ 유튜브 검색"],
+    [/골든디스크/, () => rpYtSearchUrl("골든디스크 리센느"), "▶ 유튜브 검색"],
+    [/디\s*어워즈/, () => rpYtSearchUrl("디 어워즈 리센느"), "▶ 유튜브 검색"],
+    [/가요대제전/, () => rpYtSearchUrl("가요대제전 리센느"), "▶ 유튜브 검색"],
+    [/가요대전/, () => rpYtSearchUrl("가요대전 리센느"), "▶ 유튜브 검색"],
+    [/연예대상/, () => rpYtSearchUrl("연예대상 리센느"), "▶ 유튜브 검색"],
+    [/전지적\s*참견\s*시점|전참시/, () => rpYtSearchUrl("전지적 참견 시점 리센느"), "▶ 유튜브 검색"],
+    [/놀면\s*뭐하니/, () => rpYtSearchUrl("놀면 뭐하니 리센느"), "▶ 유튜브 검색"],
+    [/모닝와이드/, () => rpYtSearchUrl("모닝와이드 리센느"), "▶ 유튜브 검색"],
+    [/뮤직뱅크/, () => rpYtSearchUrl("뮤직뱅크 리센느"), "▶ 유튜브 검색"],
+    [/음악중심/, () => rpYtSearchUrl("쇼 음악중심 리센느"), "▶ 유튜브 검색"],
+    [/인기가요/, () => rpYtSearchUrl("인기가요 리센느"), "▶ 유튜브 검색"],
+    [/리무진서비스/, () => rpYtSearchUrl("리무진서비스 리센느"), "▶ 유튜브 검색"],
+    [/백반기행/, () => rpYtSearchUrl("백반기행 리센느"), "▶ 유튜브 검색"],
+    [/MY\s*FIRST\s*MAMA/i, () => rpYtSearchUrl("MY FIRST MAMA 리센느"), "▶ 유튜브 검색"],
+    [/카우몰/, () => rpYtSearchUrl("카우몰 리센느 원이"), "▶ 유튜브 검색"],
+    [/1박\s*2일/, () => rpYtSearchUrl("1박 2일 리센느"), "▶ 유튜브 검색"],
+    [/대기실\s*꾸미기|대기실꾸미기/, () => rpYtSearchUrl("리센느 대기실 꾸미기"), "▶ 유튜브 검색"]
+  ];
+  function getEventActionLink(text) {
+    const t = String(text || "").trim();
+    if (!t) return null;
+    // 투표·결방·배송 공지처럼 영상 시청과 무관한 항목에는 링크를 붙이지 않는다
+    if (/결방|투표|배송/.test(t)) return null;
+    for (let i = 0; i < RP_EVENT_LINK_RULES.length; i++) {
+      const rule = RP_EVENT_LINK_RULES[i];
+      if (rule[0].test(t)) {
+        let url = rule[1]();
+        if (typeof url !== "string" || !/^https:\/\//.test(url)) return null;
+        return { url, badge: rule[2] };
+      }
+    }
+    return null;
+  }
   if (window.__rpOnConfig) {
     window.__rpOnConfig(function (cfg) {
       serverCustomEvents = Array.isArray(cfg.custom_events) ? cfg.custom_events : [];
@@ -6513,6 +6580,22 @@
         a.rel = "noopener";
         a.textContent = " 열기 ›";
         inner.appendChild(a);
+      }
+      const action = (!link && typeof getEventActionLink === "function") ? getEventActionLink(text) : null;
+      if (action) {
+        // 🔗 유튜브로 바로 이동 — 일정 항목 전체를 링크로
+        const a = document.createElement("a");
+        a.className = "evt-item evt-item-link";
+        a.href = action.url;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        const tag = document.createElement("span");
+        tag.className = "rp-yt-badge";
+        tag.textContent = action.badge;
+        a.appendChild(inner);
+        a.appendChild(tag);
+        listEl.appendChild(a);
+        return;
       }
       div.appendChild(inner);
       listEl.appendChild(div);
@@ -9474,13 +9557,36 @@
     todayCard.setAttribute("role", "button");
     todayCard.setAttribute("tabindex", "0");
 
-    function buildEventList(events) {
+    function buildEventList(events, dateKey) {
       const ul = document.createElement("ul");
       ul.className = "rp-tc-list";
       events.forEach((ev) => {
         const li = document.createElement("li");
         li.className = "rp-tc-item";
-        li.textContent = ev;
+        const customLink = dateKey ? getCustomEventLink(dateKey, ev) : "";
+        const action = (customLink && /^https?:\/\//.test(customLink))
+          ? { url: customLink, badge: "열기 ›" }
+          : (typeof getEventActionLink === "function" ? getEventActionLink(ev) : null);
+        if (action) {
+          // 🔗 링크 있는 일정은 항목 전체가 클릭 영역 (유튜브로 바로 이동)
+          li.classList.add("has-link");
+          const a = document.createElement("a");
+          a.className = "rp-tc-link";
+          a.href = action.url;
+          a.target = "_blank";
+          a.rel = "noopener noreferrer";
+          const txt = document.createElement("span");
+          txt.className = "rp-tc-link-txt";
+          txt.textContent = ev;
+          const tag = document.createElement("span");
+          tag.className = "rp-yt-badge";
+          tag.textContent = action.badge;
+          a.appendChild(txt);
+          a.appendChild(tag);
+          li.appendChild(a);
+        } else {
+          li.textContent = ev;
+        }
         ul.appendChild(li);
       });
       return ul;
@@ -9505,7 +9611,7 @@
         count.textContent = `${info.events.length}건`;
         title.appendChild(count);
         todayCard.appendChild(title);
-        todayCard.appendChild(buildEventList(info.events));
+        todayCard.appendChild(buildEventList(info.events, info.todayKey));
         todayCard.setAttribute("aria-label", `TODAY · 오늘의 리센느 일정 ${info.events.length}건 — 일정 달력으로 이동`);
       } else if (info.next) {
         const empty = document.createElement("div");
@@ -9520,7 +9626,7 @@
           `<span class="rp-tc-next-date">${formatKstDateLabel(info.next.dateKey)}</span>` +
           `<span class="rp-tc-next-lbl">다음 공식 일정</span>`;
         nextBox.appendChild(head);
-        nextBox.appendChild(buildEventList(info.next.events));
+        nextBox.appendChild(buildEventList(info.next.events, info.next.dateKey));
         todayCard.appendChild(empty);
         todayCard.appendChild(nextBox);
         todayCard.setAttribute("aria-label", `오늘은 공식 일정이 없어요. 다음 일정 ${info.next.dday} ${formatKstDateLabel(info.next.dateKey)} — 일정 달력으로 이동`);
@@ -9546,8 +9652,13 @@
     window.__rpRefreshToday = refreshTodayUi;
 
     renderTodayCard();
-    todayCard.addEventListener("click", () => jumpToCalendarDate(kstTodayKey()));
+    todayCard.addEventListener("click", (e) => {
+      // 링크가 있는 일정 항목을 누르면 달력 대신 링크로 이동
+      if (e.target && e.target.closest && e.target.closest("a.rp-tc-link")) return;
+      jumpToCalendarDate(kstTodayKey());
+    });
     todayCard.addEventListener("keydown", (e) => {
+      if (e.target && e.target.closest && e.target.closest("a.rp-tc-link")) return;
       if (e.key === "Enter" || e.key === " ") {
         e.preventDefault();
         jumpToCalendarDate(kstTodayKey());
@@ -11704,6 +11815,9 @@
   html[data-xmas="off"] .rp-xmas-dotdot { display: none !important; }
 
   .rp-evt-link { color: var(--accent-deep); font-weight: 700; text-decoration: none; margin-left: 4px; }
+  .evt-item-link { color: inherit; text-decoration: none; cursor: pointer; -webkit-tap-highlight-color: transparent; }
+  .evt-item-link:active { transform: scale(0.99); }
+  .evt-item-link .rp-yt-badge { margin-left: 4px; }
   .rp-app-banner { display: flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 9px 14px; border-radius: 14px; background: linear-gradient(135deg, rgba(61,108,185,0.94), rgba(123,102,204,0.94)); color: #fff; font-size: 12.5px; font-weight: 700; box-shadow: 0 8px 22px rgba(40,70,130,0.22); }
   .rp-app-banner-txt { flex: 1; min-width: 0; line-height: 1.45; word-break: keep-all; }
   .rp-app-banner-x { border: 0; background: rgba(255,255,255,0.22); color: #fff; width: 24px; height: 24px; border-radius: 50%; cursor: pointer; font-size: 12px; font-weight: 800; flex: 0 0 auto; }
