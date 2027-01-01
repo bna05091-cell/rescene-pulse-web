@@ -203,7 +203,7 @@ def _dump_json(obj):
 
 def _site_config_defaults():
     return {
-        "ticker_text": "", "hero_title": "", "hero_desc": "", "xmas_mode": "on", "app_banner_text": "",
+        "ticker_text": "", "hero_title": "", "hero_desc": "", "app_banner_text": "",
         "nav_config": [],
         "typography": {"scale": 1.0, "font": "default"},
         "ui_theme": {"accent": "", "radius": 20, "blur_scale": 1.0, "bg_dim": 0, "custom_css": ""},
@@ -234,7 +234,6 @@ def _merge_site_config(raw):
             d[k] = _clean_plain(raw.get(k), lim)
     if "hero_desc" in raw:
         d["hero_desc"] = _clean_multiline(raw.get("hero_desc"), 300)
-    d["xmas_mode"] = "off" if str(raw.get("xmas_mode", "on")).strip().lower() in ("off", "0", "false", "no") else "on"
     if "nav_config" in raw:
         d["nav_config"] = _sanitize_nav_config(raw.get("nav_config"))
     typo = raw.get("typography") if isinstance(raw.get("typography"), dict) else {}
@@ -3153,8 +3152,8 @@ VOTE_FAQ = [
     {
         "id": "morningwide", "category": "음방·일정",
         "q": "모닝와이드 1월 1일 방영 확정됐어?",
-        "a": "2027년 1월 1일 07:40 SBS 〈모닝와이드〉 3부 생방송에 리센느가 나올 예정이에요.\n아직 공식 발표 전이라 티저·팬 일정 기준이고, 확정 소식이 뜨면 일정 달력에 바로 반영할게요!",
-        "keywords": ["모닝와이드", "1월1일", "sbs", "생방송", "방영", "확정", "출연", "몇시"],
+        "a": "네! 2027년 1월 1일 07:40 SBS 〈모닝와이드〉 3부 새해 특집 '소원 어택'에 리센느 완전체가 출연해 방송을 마쳤어요.\n한강버스 선착장 해돋이 라이브와 이색 전국 일기예보를 선보였어요. 다시보기는 SBS 홈페이지 VOD·웨이브에서 볼 수 있어요.",
+        "keywords": ["모닝와이드", "1월1일", "sbs", "생방송", "방영", "확정", "출연", "몇시", "소원어택", "해돋이", "한강버스", "일기예보"],
     },
     {
         "id": "jan2-shows", "category": "음방·일정",
@@ -3165,8 +3164,8 @@ VOTE_FAQ = [
     {
         "id": "yearend-stages", "category": "음방·일정",
         "q": "12월 30일·31일 연말 무대 일정 알려줘",
-        "a": "연말 무대 일정이에요!\n• 12/30 20:30 KBS2 〈뮤직뱅크 글로벌 페스티벌 in JAPAN〉 DAY 2 ('With'·'Pretty Girl', 원이·미나미 '만찬가')\n• 12/30 20:50 2026 SBS 연예대상 'Pretty Girl' 축하 무대 + 원이 시상자\n• 12/31 19:00 UP 코노 시즌 2 MC (메이·제나)\n• 12/31 20:50 2026 MBC 가요대제전 : 샤라웃",
-        "keywords": ["연예대상", "가요대제전", "글로벌페스티벌", "뮤직뱅크글로벌", "12월30일", "12월31일", "연말", "무대", "코노", "출연", "나와", "몇시"],
+        "a": "연말 무대 일정이에요!\n• 12/30 20:30 KBS2 〈뮤직뱅크 글로벌 페스티벌 in JAPAN〉 DAY 2 ('With'·'Pretty Girl', 원이·미나미 '만찬가')\n• 12/30 20:50 2026 SBS 연예대상 'Pretty Girl' 축하 무대 + 원이 시상자\n• 12/31 19:00 UP 코노 시즌 2 MC (메이·제나)\n• 12/31 20:50 2026 MBC 가요대제전 : 샤라웃 — 오프닝 리브·미나미 'Standing Next to You'(정국), 완전체 'UhUh'·'백화요란 (Inside Out)', 미나미 'Bad Boy'(레드벨벳), 메이·제나 'Chu~♡'(f(x))",
+        "keywords": ["연예대상", "가요대제전", "글로벌페스티벌", "뮤직뱅크글로벌", "12월30일", "12월31일", "연말", "무대", "코노", "출연", "나와", "몇시", "스탠딩넥스트투유", "백화요란", "배드보이", "chu"],
     },
     {
         "id": "mbc-awards", "category": "음방·일정",
