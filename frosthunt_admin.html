@@ -162,6 +162,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
             <button class="cmd" data-cmd="set_part" data-val="frost">❄️ 설원으로</button>
             <button class="cmd gold" data-cmd="set_part" data-val="banana">🍌 마트로</button>
             <button class="cmd" data-cmd="set_part" data-val="forest">🪓 벌목으로</button>
+            <button class="cmd gold" data-cmd="set_part" data-val="gold">🪙 황금으로</button>
             <button class="cmd red" data-cmd="oven_break">🔧 오븐 고장</button>
             <button class="cmd green" data-cmd="oven_repair">🛠 오븐 수리</button>
             <button class="cmd gold" data-cmd="max_all">⭐ 전체 MAX</button>
@@ -276,7 +277,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
       else setSrv(false, '서버 오류 ' + r.status);
     }).catch(function(){ setSrv(false, '서버 연결 끊김'); });
   }
-  function partEmoji(p){ return p === 'banana' ? '🍌' : p === 'forest' ? '🪓' : '❄️'; }
+  function partEmoji(p){ return p === 'banana' ? '🍌' : p === 'forest' ? '🪓' : p === 'gold' ? '🪙' : p === 'frost' ? '❄️' : '🌍'; }
   function fmt(n){ return Math.floor(n).toLocaleString('ko-KR'); }
   function renderList(){
     var host = $('list');
@@ -290,7 +291,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
         + (p.online ? '<span class="tag" style="margin-left:auto;background:rgba(60,200,120,.25);color:#a8f5c4">온라인</span>' : '<span class="tag" style="margin-left:auto">오프라인</span>')
         + (p.pending > 0 ? '<span class="tag pend">대기 ' + p.pending + '</span>' : '')
         + '</div>'
-        + '<div class="meta"><span>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : p.part === 'forest' ? '통나무 숲' : '설원')) + '</span>'
+        + '<div class="meta"><span>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : p.part === 'forest' ? '통나무 숲' : p.part === 'gold' ? '황금 강' : p.part === 'frost' ? '설원' : '통합 세계')) + '</span>'
         + '<span>₩' + fmt(p.money) + '</span><span>♥ ' + p.hp + '/' + p.max_hp + '</span>'
         + '<span>⚡' + p.speed_mult + '×</span><span>🗡' + p.atk_mult + '×</span></div>'
         + '</button>';
@@ -313,7 +314,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     $('d-state').className = 'pill ' + (p.online ? 'on' : 'off');
     $('d-state').querySelector('span').textContent = p.online ? '온라인' : ('오프라인 · ' + Math.round(p.age) + '초 전');
     $('d-stats').innerHTML =
-      '<div class="stat"><span>구역</span><b>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : p.part === 'forest' ? '통나무 숲' : '설원')) + '</b></div>'
+      '<div class="stat"><span>구역</span><b>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : p.part === 'forest' ? '통나무 숲' : p.part === 'gold' ? '황금 강' : p.part === 'frost' ? '설원' : '통합 세계')) + '</b></div>'
       + '<div class="stat"><span>현금</span><b>₩' + fmt(p.money) + '</b></div>'
       + '<div class="stat"><span>체력</span><b>' + p.hp + ' / ' + p.max_hp + '</b></div>'
       + '<div class="stat"><span>이동 속도</span><b>' + p.speed_mult + '×</b></div>'
@@ -344,7 +345,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
       var cmd = btn.getAttribute('data-cmd'), val = btn.getAttribute('data-val'), togg = btn.getAttribute('data-toggle');
       if (cmd === 'set_speed' || cmd === 'set_atk') send({ type: cmd, mult: Number(val) }, cmd === 'set_speed' ? ('이동 속도 ' + val + '×') : ('공격력 ' + val + '×'));
       else if (cmd === 'grant_money') send({ type: cmd, amount: Number(val) }, (Number(val) >= 0 ? '₩' + fmt(val) + ' 지급' : '₩' + fmt(Math.abs(Number(val))) + ' 회수'));
-      else if (cmd === 'set_part') send({ type: cmd, part: val }, val === 'banana' ? '마트로 이동' : val === 'forest' ? '벌목으로 이동' : '설원으로 이동');
+      else if (cmd === 'set_part') send({ type: cmd, part: val }, val === 'banana' ? '마트로 이동' : val === 'forest' ? '벌목으로 이동' : val === 'gold' ? '황금 강으로 이동' : '설원으로 이동');
       else if (cmd === 'set_invincible'){ var p = sel(); send({ type: cmd, on: !(p && p.invincible) }, (p && p.invincible) ? '무적 해제' : '무적 켜기'); }
       else if (cmd === 'toast'){ var txt = ($('msg').value || '').trim(); if (!txt){ flash('메시지를 입력해 주세요', true); return; } send({ type: 'toast', text: txt }, '메시지'); $('msg').value = ''; }
       else if (cmd === 'skip_next') send({ type: 'skip_next' }, '다음 해금 열기');
@@ -380,7 +381,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
 
   /* ── 미니맵 ── */
   var cv = $('map'), cx = cv.getContext('2d');
-  var BOUNDS = { x0: -31, x1: 37, z0: -30, z1: 30 };
+  var BOUNDS = { x0: -31, x1: 131, z0: -30, z1: 30 };   // v3.0.0 통합 세계
   var ZONES = [
     ['북극곰', 22, 0, 10.5, 11.5, '#7fc2ff'], ['늑대', 4, 17.6, 10, 8, '#7fb5ea'], ['설인', 4, -18, 10, 8, '#a9d9ff'],
     ['순록', 22.5, -18.5, 9, 6.8, '#ffd58f'], ['멧돼지', 22.5, 18.5, 9, 6.8, '#c9d6e8'], ['매머드', -17, 17.5, 9.5, 7, '#e2b180'], ['드래곤', -17, -18.5, 9.5, 7, '#7f8fff']
@@ -403,18 +404,26 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     var g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0c2242'); g.addColorStop(1, '#081a33');
     cx.fillStyle = g; cx.fillRect(0, 0, W, H);
     cx.strokeStyle = 'rgba(255,255,255,.06)'; cx.lineWidth = 2;
-    for (var gx = -30; gx <= 35; gx += 5){
+    for (var gx = -30; gx <= 130; gx += 5){
       var a = mapXY(gx, -30, W, H), b = mapXY(gx, 30, W, H);
       cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke();
     }
     for (var gz = -30; gz <= 30; gz += 5){
-      var c = mapXY(-30, gz, W, H), d = mapXY(37, gz, W, H);
+      var c = mapXY(-30, gz, W, H), d = mapXY(131, gz, W, H);
       cx.beginPath(); cx.moveTo(c[0], c[1]); cx.lineTo(d[0], d[1]); cx.stroke();
     }
-    // island ocean
-    var o = mapXY(1.2, 0, W, H);
-    cx.fillStyle = 'rgba(46,150,190,.28)';
-    cx.beginPath(); cx.arc(o[0], o[1], 40 * o[2], 0, 6.283); cx.fill();
+    // v3.0.0 — 연결 길 + 동쪽 3개 지구 (바나나 시장 52 / 통나무 숲 84 / 황금 강 116)
+    var r0 = mapXY(35.5, 0, W, H), r1 = mapXY(103.8, 0, W, H);
+    cx.strokeStyle = 'rgba(255,235,180,.4)'; cx.lineWidth = Math.max(2, 3 * r0[2]);
+    cx.beginPath(); cx.moveTo(r0[0], r0[1]); cx.lineTo(r1[0], r1[1]); cx.stroke();
+    var WINGS = [[52, '🍌 바나나 시장', 'rgba(255,210,90,'], [84, '🪓 통나무 숲', 'rgba(120,210,120,'], [116, '🪙 황금 강', 'rgba(255,190,70,']];
+    for (var wi = 0; wi < WINGS.length; wi++){
+      var wg = WINGS[wi], w0 = mapXY(wg[0] - 12.2, -8.2, W, H), w1 = mapXY(wg[0] + 12.2, 8.2, W, H);
+      cx.fillStyle = wg[2] + '.14)'; cx.strokeStyle = wg[2] + '.82)'; cx.lineWidth = 2.5;
+      cx.beginPath(); cx.roundRect(w0[0], w0[1], w1[0] - w0[0], w1[1] - w0[1], 8); cx.fill(); cx.stroke();
+      cx.fillStyle = 'rgba(235,245,255,.9)'; cx.font = '800 15px sans-serif'; cx.textAlign = 'center';
+      cx.fillText(wg[1], (w0[0] + w1[0]) / 2, w0[1] + 20);
+    }
     // zones (frost)
     for (var i = 0; i < ZONES.length; i++){
       var zn = ZONES[i], q = mapXY(zn[1], zn[2], W, H);
@@ -429,14 +438,6 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     cx.beginPath(); cx.roundRect(b0[0], b0[1], b1[0] - b0[0], b1[1] - b0[1], 10); cx.fill(); cx.stroke();
     cx.fillStyle = 'rgba(255,225,170,.85)'; cx.font = '800 17px sans-serif'; cx.textAlign = 'center';
     cx.fillText('기지', (b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2 + 5);
-    // farm plots (banana)
-    var plots = [[19.6, 0, '과수원'], [4.6, 17, '옥수수'], [4.6, -17, '젖소'], [30, 0, '해변']];
-    for (var k = 0; k < plots.length; k++){
-      var pl = plots[k], pp = mapXY(pl[0], pl[1], W, H);
-      cx.fillStyle = 'rgba(90,200,120,.14)'; cx.strokeStyle = 'rgba(140,235,170,.35)';
-      cx.beginPath(); cx.roundRect(pp[0] - 34, pp[1] - 26, 68, 52, 8); cx.fill(); cx.stroke();
-      cx.fillStyle = 'rgba(190,255,210,.6)'; cx.font = '800 15px sans-serif'; cx.fillText(pl[2], pp[0], pp[1] + 5);
-    }
     if (!p) return;
     // trail
     var key = p.player_id;
@@ -444,7 +445,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     var last = tr[tr.length - 1];
     if (!last || Math.hypot(last[0] - p.x, last[1] - p.z) > 0.15){ tr.push([p.x, p.z]); if (tr.length > 80) tr.shift(); }
     var pos = mapXY(p.x, p.z, W, H);
-    cx.lineWidth = 3; cx.strokeStyle = p.part === 'banana' ? 'rgba(255,210,80,.45)' : 'rgba(130,210,255,.45)';
+    cx.lineWidth = 3; cx.strokeStyle = 'rgba(130,210,255,.5)';
     cx.beginPath();
     for (var j = 0; j < tr.length; j++){
       var tp = mapXY(tr[j][0], tr[j][1], W, H);
@@ -461,7 +462,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     cx.beginPath(); cx.arc(pos[0], pos[1], 4, 0, 6.283); cx.fillStyle = '#3a1c00'; cx.fill();
     cx.fillStyle = '#fff'; cx.font = '900 20px sans-serif'; cx.textAlign = 'left';
     cx.shadowColor = 'rgba(0,0,0,.8)'; cx.shadowBlur = 6;
-    cx.fillText((p.part === 'banana' ? '🍌 ' : p.part === 'forest' ? '🪓 ' : '❄️ ') + p.nickname, Math.min(pos[0] + 16, W - 150), Math.max(pos[1] - 12, 26));
+    cx.fillText(partEmoji(p.part) + ' ' + p.nickname, Math.min(pos[0] + 16, W - 150), Math.max(pos[1] - 12, 26));
     cx.shadowBlur = 0;
   }
   if (!CanvasRenderingContext2D.prototype.roundRect){

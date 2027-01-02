@@ -25,19 +25,20 @@ import time
 
 from flask import Blueprint, Response, jsonify, request
 
-FROSTHUNT_VERSION = "2.4.1"
-LATEST_APP_VERSION = "2.4.1"
-APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v2.4.1/FrostHunt-v2.4.1.apk"
+FROSTHUNT_VERSION = "3.0.0"
+LATEST_APP_VERSION = "3.0.0"
+APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v3.0.0/FrostHunt-v3.0.0.apk"
 RELEASE_NOTES = (
-    "🍖 팔기 판매대 대박 업그레이드 — 구운 고기를 드르륵! 한 번에 쏟아붓기(무제한!) · 옆에 $ 현금 더미가 차곡차곡 · 걸어가면 자석처럼 쓸어담기\n"
-    "🏪 유료 확장 패드 추가 — 매장 확장(서쪽 별관) · 그릴 추가(2번째 화로) · 매대 확장(2번째 판매대) · 사냥꾼 고용(알아서 사냥→그릴 배달)\n"
-    "🔥 기본 그릴 4칸 → 그릴 확장 4→6→8→10칸 · 이동 속도 +25% · 등에 진 개수 N/최대 배지 · 생고기/구운 고기 한눈에 구분\n"
-    "🐛 수정 — 튜토리얼 글씨 잘림/작음 · 팔기 간판 겹침 · 북쪽 게이트(설인 설산·드래곤) 투명벽 · 가방 꽉 찰 때 고기 드롭 누락\n"
-    "🏹 관리자 원격 — 전체 MAX · 업그레이드 선물(+1) · 진행 초기화(2번 눌러 확인)"
+    "🌍 통합 오픈월드(v3.0.0) — 챕터/파트 전환이 사라지고 하나로 이어진 세계! 설원 캠프 → 🍌 바나나 시장 → 🪓 통나무 숲 → 🪙 황금 강을 직접 걸어서 이동\n"
+    "🚪 지구 입구 대문은 순차 해금 패드로 열립니다 — 바나나 시장 입구 ₩1,500 · 통나무 숲 입구 ₩4,000 · 황금 강 입구 ₩8,000\n"
+    "🪙 NEW 황금 강 — 얕은 강에서 사금 채취 → 🫧 세척대에서 순금 알갱이 → 🔥 용광로에서 황금 주괴(2→1) → 🪙 황금 판매대에서 주괴당 ₩420 · $ 지폐 더미 자석 흡수 · 사금꾼 고용 NPC\n"
+    "🎒 등짐 통합 — 고기 슬랩과 가방 아이템(바나나·옥수수·통나무·사금·주괴…)이 한 스택에 쌓이고, 운반량은 가장 높은 단계(8→20)를 따릅니다\n"
+    "♻️ v2.4.1 기능 모두 유지 — 품질(중/고/울트라) · 줌 54~167% · 360° 회전 · 드르륵! 판매대 · 현금 더미 · 매장/그릴/매대 확장 · 사냥꾼 고용 · 관리자/원격(미니맵 통합) · v2.x 세이브 자동 이사"
 )
 GRANT_UPGRADE_KEYS = (
     "weapon", "carry", "grill", "sell", "speed", "hunter", "store", "grill2", "counter2",
     "chef", "worker", "f_axe", "f_carry", "f_speed", "m_speed", "m_carry",
+    "g_pan", "g_smelt", "g_worker",
 )
 
 # ── 관리자 비밀번호: 기존 v2.2.0 과 동일한 소금값 SHA-256 상수만 사용 (평문 없음) ──
@@ -237,7 +238,7 @@ def _build_command(body):
         cmd["key"] = key
     elif ctype == "set_part":
         part = str(body.get("part") or "")
-        if part not in ("frost", "banana", "forest"):
+        if part not in ("frost", "banana", "forest", "gold"):
             return None
         cmd["part"] = part
     elif ctype == "toast":
@@ -316,7 +317,7 @@ def fh_sync():
         return resp
 
     nickname = _clean_text(body.get("nickname"), 16) or "플레이어"
-    part = body.get("part") if body.get("part") in ("frost", "banana", "forest") else "frost"
+    part = body.get("part") if body.get("part") in ("world", "frost", "banana", "forest", "gold") else "world"
     zone = _clean_text(body.get("zone"), 24)
     money = _int(body.get("money"), -9999999, 999999999, 0)
     max_hp = round(_num(body.get("max_hp"), 1.0, 100000.0, 100.0), 1)
