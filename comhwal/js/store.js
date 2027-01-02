@@ -115,7 +115,18 @@
       },
       localEvents: [],       // 최근 로컬 활동(관리자 오프라인용)
       visitor: vid(),
-      visits: 0
+      visits: 0,
+      // ---- v1.0.2 ----
+      clientId: vid(),       // 실시간 온라인/원격 명령용 익명 클라이언트 ID
+      nickname: '',          // 첫 실행 필수 닉네임 (1~12자)
+      level: null,           // 수준 체크 결과: 'beginner' | 'mid' | 'pro' | null
+      levelCheckDone: false, // 수준 체크 완료(또는 건너뛰기) 여부
+      adminExempt: true,     // 관리자 세션에서는 내 활동을 서버 통계에서 제외 (기본 ON)
+      unlockedAll: false,    // 관리자 unlock_all 명령 적용 여부
+      appliedCmds: [],       // 이미 적용한 원격 명령 id (중복 적용 방지)
+      lastSolvedDate: null,  // 마지막으로 문제를 푼 날(YYYY-MM-DD, Asia/Seoul) — 23시 알림 판단용
+      reminderEnabled: true, // 매일 23시 연속 학습 알림 (기본 ON)
+      friendCode: ''         // 서버가 발급한 6자리 친구 코드
     };
   }
 
@@ -134,6 +145,9 @@
       out.stats = Object.assign({}, d.stats, s.stats || {});
       out.stats.bySubject = Object.assign({ 1: { solved: 0, correct: 0 }, 2: { solved: 0, correct: 0 } }, (s.stats || {}).bySubject || {});
       if (!out.visitor) out.visitor = vid();
+      if (!out.clientId) out.clientId = vid();
+      if (!Array.isArray(out.appliedCmds)) out.appliedCmds = [];
+      if (typeof out.friendCode !== 'string') out.friendCode = '';
       return out;
     } catch (e) { return defaults(); }
   }
@@ -159,17 +173,27 @@
   }
 
   /* ---------- 로컬/서버 이벤트 (관리자 대시보드) ---------- */
-  var API_BASE = (typeof location !== 'undefined' && location.protocol.indexOf('http') === 0) ? '/comhwal' : '';
+  // 웹(http/https)은 같은 출처 상대 경로, APK(file:// + CWAndroid 브리지)는 절대 HTTPS 경로.
+  // 브리지 없는 file:// (예: PC에서 파일 직접 열기)는 완전 오프라인으로 동작한다.
+  var API_BASE = (typeof location !== 'undefined' && location.protocol.indexOf('http') === 0)
+    ? '/comhwal'
+    : ((typeof window !== 'undefined' && window.CWAndroid) ? 'https://ji1313.pythonanywhere.com/comhwal' : '');
   var EVT_META = META;
   function logLocal(payload) {
     var ev = Object.assign({ ts: Date.now() }, payload);
     state.localEvents.unshift(ev);
     if (state.localEvents.length > 250) state.localEvents.length = 250;
   }
+  function adminSessionOn() {
+    try { return sessionStorage.getItem('cw_admin') === '1' || localStorage.getItem('cw_admin_device') === '1'; } catch (e) { return false; }
+  }
+  /** 관리자 본인 활동 통계 제외: 관리자 세션이고 토글(기본 ON)이 켜져 있을 때 */
+  function isAdminExempt() { return state.adminExempt !== false && adminSessionOn(); }
   function sendServer(payload) {
     if (!API_BASE) return;
+    if (isAdminExempt()) return;   // 관리자 테스트 활동은 서버 통계에 보내지 않음
     try {
-      var body = JSON.stringify(Object.assign({ v: state.visitor }, payload));
+      var body = JSON.stringify(Object.assign({ v: state.visitor, admin_exempt: false }, payload));
       fetch(API_BASE + '/api/event', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: body, keepalive: true
       }).catch(function () {});
@@ -256,6 +280,8 @@
       w.type = type; w.at = Date.now(); w.count = (w.count || 0) + 1;
       state.wrong[key] = w;
     }
+    state.lastSolvedDate = kstTodayStr();
+    pushNativePrefs();
     logLocal({
       type: 'question_answer', mode: mode, subject: subject, correct: correct,
       question_id: item.id, qtype: type
@@ -296,18 +322,15 @@
     return p;
   }
   function isUnitUnlocked(u) {
-    if (u <= 1) return true;
-    // previous unit boss cleared OR all previous lessons done
-    var prev = u - 1;
-    if (state.bosses[prev] && state.bosses[prev].cleared) return true;
-    for (var l = 1; l <= 5; l++) if (!isLessonDone(prev, l)) return false;
-    return true;
+    // v1.0.2: '앞으로 먼저 나가서 풀기' — 모든 유닛을 자유롭게 도전할 수 있어요.
+    // (완료 여부·별점은 progress/bosses 에 그대로 기록되어 진행 상황은 정직하게 표시)
+    return u >= 1 && u <= 6;
   }
   function unitLessonsDone(u) {
     var n = 0; for (var l = 1; l <= 5; l++) if (isLessonDone(u, l)) n++;
     return n;
   }
-  function isBossUnlocked(u) { return isUnitUnlocked(u) && unitLessonsDone(u) === 5; }
+  function isBossUnlocked(u) { return u >= 1 && u <= 6; }   // v1.0.2: 보스도 자유 도전 (완료 기록은 별도)
   function nextLesson(u) {
     for (var l = 1; l <= 5; l++) if (!isLessonDone(u, l)) return l;
     return null;
@@ -394,8 +417,192 @@
     return arr;
   }
 
-  function resetAll() {
+  /* ---------- v1.0.2: 프로필(닉네임·수준)·관리자 제외·원격 명령 ---------- */
+  function cleanNick(raw) {
+    return String(raw === undefined || raw === null ? '' : raw).replace(/[\u0000-\u001f\u007f<>]/g, '').replace(/\s+/g, ' ').trim();
+  }
+  function nicknameValid(raw) {
+    var s = cleanNick(raw);
+    var len = Array.from ? Array.from(s).length : s.length;
+    return len >= 1 && len <= 12 ? s : null;
+  }
+  function setNickname(raw) {
+    var s = nicknameValid(raw);
+    if (!s) return null;
+    state.nickname = s; save(); emit(); return s;
+  }
+  function setLevelResult(level) {
+    state.level = level || null; state.levelCheckDone = true; save(); emit();
+    return state.level;
+  }
+  function skipLevelCheck() { state.levelCheckDone = true; save(); emit(); }
+  function setAdminExempt(on) { state.adminExempt = !!on; save(); emit(); }
+  function setAdminDevice(on) {
+    try { if (on) localStorage.setItem('cw_admin_device', '1'); else localStorage.removeItem('cw_admin_device'); } catch (e) {}
+  }
+  function setUnlockedAll() { state.unlockedAll = true; save(); }
+
+  var presence = { mode: 'home', subject: null, detail: '경로 지도' };
+  function setPresence(p) { if (p) presence = Object.assign({}, presence, p); }
+  function getPresence() { return presence; }
+  function markCommandApplied(id) {
+    state.appliedCmds = (state.appliedCmds || []).concat([id]).slice(-40);
+    save();
+  }
+  function hasAppliedCommand(id) { return (state.appliedCmds || []).indexOf(id) >= 0; }
+
+  function syncNow(extra) {
+    if (!API_BASE) return Promise.resolve(null);
+    var solved = state.stats.solved || 0, correct = state.stats.correct || 0;
+    var body = {
+      client_id: state.clientId,
+      nickname: state.nickname || '',
+      admin_exempt: isAdminExempt(),
+      mode: presence.mode, subject: presence.subject || null, detail: presence.detail || '',
+      accuracy: solved ? Math.round(correct / solved * 100) : 0,
+      streak: effectiveStreak(), xp: state.xp || 0, coins: state.coins || 0, solved: solved,
+      level: state.level || null, visits: state.visits || 0,
+      last_solved_day: state.lastSolvedDate || null,
+      today_solved: (function () { try { return ensureToday().solved || 0; } catch (e) { return 0; } })()
+    };
+    var applied = (extra && extra.applied && extra.applied.length) ? extra.applied : (state.appliedCmds || []);
+    if (applied.length) body.applied = applied.slice(-20);
+    return fetch(API_BASE + '/api/sync', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function adminHeaders() { return { 'X-Admin-Password': META.ADMIN_PWD_HASH, 'Content-Type': 'application/json' }; }
+  function sendAdminCommand(clientId, type, args) {
+    if (!API_BASE) return Promise.reject(new Error('offline'));
+    return fetch(API_BASE + '/api/admin/command', {
+      method: 'POST', headers: adminHeaders(),
+      body: JSON.stringify({ client_id: clientId, type: type, args: args || {} })
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+
+  /* ---------- v1.0.2: Asia/Seoul 날짜 · 연속일 · 23시 알림 기본 설정 ---------- */
+  function kstTodayStr() {
+    try {
+      var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(new Date());
+      var m = {};
+      parts.forEach(function (p) { m[p.type] = p.value; });
+      if (m.year && m.month && m.day) return m.year + '-' + m.month + '-' + m.day;
+    } catch (e) {}
+    return dayStr();
+  }
+  function kstYesterdayStr() {
+    try {
+      var y = new Date(Date.now() - 86400000);
+      var parts = new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Seoul', year: 'numeric', month: '2-digit', day: '2-digit' }).formatToParts(y);
+      var m = {};
+      parts.forEach(function (p) { m[p.type] = p.value; });
+      if (m.year && m.month && m.day) return m.year + '-' + m.month + '-' + m.day;
+    } catch (e) {}
+    return yesterdayStr();
+  }
+  function pushNativePrefs() {
+    try {
+      if (window.CWAndroid) {
+        if (typeof window.CWAndroid.setLastSolvedDate === 'function') window.CWAndroid.setLastSolvedDate(state.lastSolvedDate || '');
+        if (typeof window.CWAndroid.setReminderEnabled === 'function') window.CWAndroid.setReminderEnabled(state.reminderEnabled !== false);
+      }
+    } catch (e) {}
+  }
+  function setReminderEnabled(on) {
+    state.reminderEnabled = !!on; save(); emit();
+    pushNativePrefs();
+    if (state.reminderEnabled && window.CWAndroid && typeof window.CWAndroid.scheduleReminder === 'function') {
+      try { window.CWAndroid.scheduleReminder(); } catch (e) {}
+    }
+    return state.reminderEnabled;
+  }
+  /** 관리자 set_streak: 연속일을 원하는 값으로 설정 */
+  function setStreak(n) {
+    n = Math.max(0, Math.min(9999, parseInt(n, 10) || 0));
+    state.streak = n;
+    state.lastDay = dayStr();
+    save(); emit();
+    return n;
+  }
+  /** 관리자 save_streak: 오늘(Asia/Seoul) 푼 것으로 처리해 연속 기록을 잇는다 (절대 줄이지 않음) */
+  function saveStreakToday() {
+    var today = kstTodayStr();
+    var incremented = false, preserved = false;
+    if (state.lastSolvedDate === today) {
+      // 이미 오늘 푼 기록이 있으면 그대로 유지
+    } else if (state.lastDay === dayStr() || state.lastDay === yesterdayStr()) {
+      state.streak = (state.streak || 0) + 1; incremented = true;
+    } else if ((state.streak || 0) > 0) {
+      // 끊길 위기였던 연속일을 그대로 이어 준다
+      preserved = true;
+    } else {
+      state.streak = 1; incremented = true;
+    }
+    state.lastDay = dayStr();
+    state.lastSolvedDate = today;
+    state.reminderDismissedDay = today;
+    save(); emit();
+    pushNativePrefs();
+    return { streak: state.streak || 0, incremented: incremented, preserved: preserved };
+  }
+
+  /* ---------- v1.0.2: 👥 친구 · 🐛 버그신고 API ---------- */
+  function setFriendCode(code) {
+    var c = String(code || '').trim().toUpperCase();
+    if (!c) return;
+    if (state.friendCode !== c) { state.friendCode = c; save(); emit(); }
+  }
+  function friendsCacheKey() { return 'cw_friends_cache_' + (state.clientId || 'me'); }
+  function cachedFriends() {
+    try { var raw = localStorage.getItem(friendsCacheKey()); return raw ? JSON.parse(raw) : null; } catch (e) { return null; }
+  }
+  function fetchFriends() {
+    if (!API_BASE) return Promise.reject(new Error('offline'));
+    return fetch(API_BASE + '/api/friends?client_id=' + encodeURIComponent(state.clientId), { cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); })
+      .then(function (j) {
+        if (j && j.ok) {
+          if (j.me && j.me.friend_code) { state.friendCode = j.me.friend_code; save(); }
+          try { localStorage.setItem(friendsCacheKey(), JSON.stringify({ at: Date.now(), me: j.me || null, friends: j.friends || [] })); } catch (e) {}
+        }
+        return j;
+      });
+  }
+  function postJson(path, payload) {
+    if (!API_BASE) return Promise.reject(new Error('offline'));
+    return fetch(API_BASE + path, {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload || {})
+    }).then(function (r) {
+      return r.json().catch(function () { return {}; }).then(function (j) { j._status = r.status; return j; });
+    });
+  }
+  function addFriend(query) { return postJson('/api/friends/add', { client_id: state.clientId, query: query }); }
+  function removeFriend(fid) { return postJson('/api/friends/remove', { client_id: state.clientId, friend_id: fid }); }
+  function cheerFriend(fid) { return postJson('/api/friends/cheer', { client_id: state.clientId, friend_id: fid }); }
+  function reportBug(payload) {
+    var body = Object.assign({ client_id: state.clientId, nickname: state.nickname || '' }, payload || {});
+    return postJson('/api/bugreport', body);
+  }
+  function fetchBugs(status) {
+    if (!API_BASE) return Promise.reject(new Error('offline'));
+    return fetch(API_BASE + '/api/admin/bugs?status=' + encodeURIComponent(status || 'all'), { headers: { 'X-Admin-Password': META.ADMIN_PWD_HASH }, cache: 'no-store' })
+      .then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function resolveBug(id, status) {
+    if (!API_BASE) return Promise.reject(new Error('offline'));
+    return fetch(API_BASE + '/api/admin/bugs/' + encodeURIComponent(id) + '/resolve', {
+      method: 'POST', headers: adminHeaders(), body: JSON.stringify({ status: status || 'done' })
+    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+  }
+  function resetAll(keepProfile) {
+    if (keepProfile === undefined) keepProfile = true;
+    var keep = {
+      visitor: state.visitor, clientId: state.clientId, nickname: state.nickname,
+      level: state.level, levelCheckDone: state.levelCheckDone, adminExempt: state.adminExempt,
+      reminderEnabled: state.reminderEnabled, lastSolvedDate: state.lastSolvedDate
+    };
     state = defaults();
+    if (keepProfile) Object.assign(state, keep);
     try { localStorage.setItem(KEY, JSON.stringify(state)); } catch (e) {}
     emit();
   }
@@ -429,6 +636,16 @@
     equipTitle: equipTitle, equipAura: equipAura, buyItem: buyItem, useItem: useItem,
     getTodayCompare: getTodayCompare, last7Days: last7Days, resetAll: resetAll,
     adminHash: adminHash, checkAdminPassword: checkAdminPassword, fetchServerStats: fetchServerStats,
-    sha256: sha256, API_BASE: API_BASE
+    sha256: sha256, API_BASE: API_BASE,
+    nicknameValid: nicknameValid, setNickname: setNickname, cleanNick: cleanNick,
+    setLevelResult: setLevelResult, skipLevelCheck: skipLevelCheck,
+    isAdminExempt: isAdminExempt, adminSessionOn: adminSessionOn, setAdminExempt: setAdminExempt, setAdminDevice: setAdminDevice,
+    setUnlockedAll: setUnlockedAll, setPresence: setPresence, getPresence: getPresence,
+    syncNow: syncNow, sendAdminCommand: sendAdminCommand, markCommandApplied: markCommandApplied, hasAppliedCommand: hasAppliedCommand,
+    kstTodayStr: kstTodayStr, kstYesterdayStr: kstYesterdayStr, pushNativePrefs: pushNativePrefs,
+    setReminderEnabled: setReminderEnabled, setStreak: setStreak, saveStreakToday: saveStreakToday,
+    setFriendCode: setFriendCode, fetchFriends: fetchFriends, cachedFriends: cachedFriends,
+    addFriend: addFriend, removeFriend: removeFriend, cheerFriend: cheerFriend,
+    reportBug: reportBug, fetchBugs: fetchBugs, resolveBug: resolveBug
   };
 })();

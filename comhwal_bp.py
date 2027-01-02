@@ -5,11 +5,14 @@
 - 정적 웹앱: comhwal/ 폴더 (index.html + css/js)
 - 이벤트 수집: POST /comhwal/api/event  (익명 visitor id, IP 미저장)
 - 관리자 통계: GET /comhwal/api/admin/stats  (헤더 X-Admin-Password == 솔티드 SHA-256 해시, 실패 시 401)
+- v1.0.2: POST /comhwal/api/sync (온라인 상태 + 원격 명령/응원 수신), 관리자 명령 큐(POST /comhwal/api/admin/command),
+  친구(/comhwal/api/friends*), 버그신고(/comhwal/api/bugreport, 관리자 /comhwal/api/admin/bugs*), 업데이트 health
 """
 import hmac
 import json
 import os
 import re
+import secrets
 import sqlite3
 import threading
 import time
@@ -33,6 +36,35 @@ KST = timezone(timedelta(hours=9))
 ALLOWED_EXT = (".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".json", ".webmanifest", ".txt")
 ALLOWED_EVENTS = ("visit", "lesson_complete", "question_answer", "boss_clear", "mock_exam", "speedrun", "ox_speed", "mc4_complete")
 MAX_BODY = 4096
+
+# ── 인앱 업데이트 알림용 버전 정보 (GET /comhwal/api/health) ──
+LATEST_APP_VERSION = "1.0.2"
+APK_URL = "https://github.com/bna05091-cell/comhwal2-game/releases/download/v1.0.2/Comhwal2Game-v1.0.2.apk"
+FALLBACK_APK_URL = "https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.2.apk"
+RELEASE_NOTES = (
+    "🔄 인앱 업데이트 알림 — 새 버전이 나오면 앱을 열 때 알리고 [📥 업데이트 받기]로 바로 다운로드\n"
+    "🆓 경로 자유 도전 — 이전 유닛을 깨지 않아도 원하는 유닛·노드·보스를 바로 골라 풀 수 있어요\n"
+    "👤 필수 닉네임 + 🎯 첫 수준 체크 — 5문항으로 내 수준(입문·중급·합격 직전)을 찾고 시작점 추천\n"
+    "👥 친구 탭 — 친구 코드·닉네임으로 친구 추가, 연속일·XP·정답률 구경하고 👋 응원하기\n"
+    "🤖 AI가 확인한 2년 연속 최빈출 배지 — 2025~2026 실제 기출 빈도로 검증된 문제에만 표시\n"
+    "🌐 실시간 온라인 학습자 + 🎁 관리자 원격 선물(코인·XP·연속일·메시지·초기화)\n"
+    "👁️ 눈 편안 테마 + 🎨 내 맨 위 배경색 고르기, 🔊 정답·오답 효과음 구분\n"
+    "⏰ 매일 23시 연속 학습 알림 · 🐛 버그신고함 · 🛡️ 관리자 활동은 통계에서 제외"
+)
+
+# ── v1.0.2 실시간 동기화 · 친구 · 원격 명령 · 버그신고 ──
+CMD_TYPES = ("grant_coins", "grant_xp", "unlock_all", "send_message", "reset_player", "set_streak", "save_streak")
+FRIEND_ALPHABET = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
+ONLINE_WINDOW = 120.0        # 최근 2분 내 동기화 = 온라인
+BUG_CATEGORIES = ("문제 오류", "화면·UI", "소리·알림", "친구·온라인", "기타")
+BUG_RATE_SEC = 15.0          # client_id 당 15초에 1건
+_PROFANITY = (
+    "시발", "씨발", "ㅅㅂ", "ㅆㅂ", "개새끼", "새끼", "병신", "ㅂㅅ", "지랄", "염병", "좆", "씹",
+    "미친놈", "미친년", "개같", "뒤져", "뒤질", "꺼져", "닥쳐", "느금", "닝겐", "호로", "쌍놈",
+    "fuck", "shit", "bitch", "asshole",
+)
+BUG_URL_RE = re.compile(r"(https?://|www\.|t\.me/|bit\.ly/|[a-z0-9-]+\.(com|net|org|kr|xyz|shop|top|ru|info|me)(\b|/))", re.I)
+BUG_REPEAT_RE = re.compile(r"(.)\1{4,}")
 
 COMHWAL_CSP = (
     "default-src 'self'; "
@@ -99,6 +131,82 @@ def _ensure_db():
             )
             con.execute("CREATE INDEX IF NOT EXISTS idx_events_type_day ON events(type, day)")
             con.execute("CREATE INDEX IF NOT EXISTS idx_events_visitor ON events(visitor)")
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS comhwal_presence (
+                    client_id TEXT PRIMARY KEY,
+                    friend_code TEXT UNIQUE,
+                    nickname TEXT,
+                    mode TEXT,
+                    subject INTEGER,
+                    detail TEXT,
+                    accuracy INTEGER DEFAULT 0,
+                    streak INTEGER DEFAULT 0,
+                    xp INTEGER DEFAULT 0,
+                    coins INTEGER DEFAULT 0,
+                    solved INTEGER DEFAULT 0,
+                    level TEXT,
+                    admin_exempt INTEGER DEFAULT 0,
+                    last_seen REAL NOT NULL DEFAULT 0,
+                    last_solved_day TEXT,
+                    today_solved INTEGER DEFAULT 0,
+                    updated_day TEXT,
+                    updated_time TEXT
+                )
+                """
+            )
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS comhwal_commands (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    client_id TEXT NOT NULL,
+                    type TEXT NOT NULL,
+                    args_json TEXT,
+                    created_at REAL NOT NULL,
+                    delivered_at REAL,
+                    applied_at REAL
+                )
+                """
+            )
+            con.execute("CREATE INDEX IF NOT EXISTS idx_cmd_client ON comhwal_commands(client_id, applied_at)")
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS comhwal_friends (
+                    client_id TEXT NOT NULL,
+                    friend_id TEXT NOT NULL,
+                    created_at REAL NOT NULL,
+                    PRIMARY KEY (client_id, friend_id)
+                )
+                """
+            )
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS comhwal_cheers (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    from_id TEXT NOT NULL,
+                    to_id TEXT NOT NULL,
+                    from_nick TEXT,
+                    created_at REAL NOT NULL,
+                    delivered_at REAL
+                )
+                """
+            )
+            con.execute(
+                """
+                CREATE TABLE IF NOT EXISTS comhwal_bug_reports (
+                    id INTEGER PRIMARY KEY AUTOINCREMENT,
+                    client_id TEXT,
+                    nickname TEXT,
+                    category TEXT,
+                    message TEXT,
+                    context TEXT,
+                    status TEXT NOT NULL DEFAULT 'open',
+                    created_at REAL NOT NULL,
+                    day TEXT,
+                    time TEXT
+                )
+                """
+            )
             con.commit()
             _db_ready = True
         finally:
@@ -222,6 +330,21 @@ def comhwal_event():
         return jsonify(ok=False, error="unknown type"), 400
     visitor = _clean_str(data.get("v"), 32)
     visitor = "".join(c for c in visitor if c in "0123456789abcdef") or "unknown"
+    # 관리자 본인 활동은 통계에서 제외: 요청 플래그 또는 서버에 저장된 admin_exempt 로 판단
+    exempt = data.get("admin_exempt") is True
+    if not exempt:
+        try:
+            con0 = _connect()
+            try:
+                row0 = con0.execute("SELECT admin_exempt FROM comhwal_presence WHERE client_id=?", (visitor,)).fetchone()
+                if row0 and row0["admin_exempt"]:
+                    exempt = True
+            finally:
+                con0.close()
+        except Exception:
+            pass
+    if exempt:
+        return jsonify(ok=True, skipped=True)
     if not _rate_ok(visitor):
         return jsonify(ok=False, error="rate limited"), 429
 
@@ -349,6 +472,41 @@ def comhwal_admin_stats():
     except Exception:
         return jsonify(ok=False, error="db error"), 500
 
+    # 실시간 온라인 학습자 (최근 2분 내 sync · 관리자 제외)
+    online = []
+    bugs_open = 0
+    bugs_total = 0
+    try:
+        con = _connect()
+        try:
+            now_ts = time.time()
+            for r in con.execute(
+                "SELECT * FROM comhwal_presence WHERE last_seen >= ? AND COALESCE(admin_exempt,0)=0 ORDER BY last_seen DESC LIMIT 50",
+                (now_ts - ONLINE_WINDOW,),
+            ):
+                online.append({
+                    "client_id": r["client_id"],
+                    "nickname": r["nickname"] or "",
+                    "level": r["level"],
+                    "mode": r["mode"] or "home",
+                    "subject": r["subject"],
+                    "detail": r["detail"] or "",
+                    "accuracy": int(r["accuracy"] or 0),
+                    "streak": int(r["streak"] or 0),
+                    "xp": int(r["xp"] or 0),
+                    "coins": int(r["coins"] or 0),
+                    "solved": int(r["solved"] or 0),
+                    "last_seen": int(r["last_seen"] or 0),
+                    "ago": int(max(0, now_ts - float(r["last_seen"] or 0))),
+                    "today_solved": bool((r["last_solved_day"] or "") == today and int(r["today_solved"] or 0) > 0),
+                })
+            bugs_open = int(con.execute("SELECT COUNT(*) FROM comhwal_bug_reports WHERE status='open'").fetchone()[0])
+            bugs_total = int(con.execute("SELECT COUNT(*) FROM comhwal_bug_reports").fetchone()[0])
+        finally:
+            con.close()
+    except Exception:
+        online = []
+
     resp = jsonify(
         ok=True,
         total_visits=int(total_visits),
@@ -362,6 +520,10 @@ def comhwal_admin_stats():
         daily=daily,
         recent=recent,
         totals=totals,
+        online=online,
+        online_count=len(online),
+        bugs_open=bugs_open,
+        bugs_total=bugs_total,
         generated_at=int(time.time()),
     )
     resp.headers["Cache-Control"] = "no-store"
@@ -370,4 +532,476 @@ def comhwal_admin_stats():
 
 @comhwal_bp.get("/api/health")
 def comhwal_health():
-    return jsonify(ok=True, service="comhwal", time=int(time.time()))
+    resp = jsonify(
+        ok=True,
+        service="comhwal",
+        latest_version=LATEST_APP_VERSION,
+        apk_url=APK_URL,
+        fallback_apk_url=FALLBACK_APK_URL,
+        release_notes=RELEASE_NOTES,
+        time=int(time.time()),
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+
+# ─────────────────────────── v1.0.2: 실시간 동기화 · 원격 명령 · 친구 · 버그신고 ───────────────────────────
+def _valid_client_id(raw):
+    c = "".join(ch for ch in _clean_str(raw, 32).lower() if ch in "0123456789abcdef")
+    return c if 8 <= len(c) <= 32 else None
+
+
+def _gen_friend_code(con):
+    for _ in range(40):
+        code = "".join(secrets.choice(FRIEND_ALPHABET) for _ in range(6))
+        if not con.execute("SELECT 1 FROM comhwal_presence WHERE friend_code=?", (code,)).fetchone():
+            return code
+    return "".join(secrets.choice(FRIEND_ALPHABET) for _ in range(8))
+
+
+def _ensure_player(con, cid):
+    row = con.execute("SELECT * FROM comhwal_presence WHERE client_id=?", (cid,)).fetchone()
+    if row:
+        if not row["friend_code"]:
+            code = _gen_friend_code(con)
+            con.execute("UPDATE comhwal_presence SET friend_code=? WHERE client_id=?", (code, cid))
+            con.commit()
+            row = con.execute("SELECT * FROM comhwal_presence WHERE client_id=?", (cid,)).fetchone()
+        return row
+    code = _gen_friend_code(con)
+    con.execute("INSERT INTO comhwal_presence (client_id, friend_code, last_seen) VALUES (?,?,0)", (cid, code))
+    con.commit()
+    return con.execute("SELECT * FROM comhwal_presence WHERE client_id=?", (cid,)).fetchone()
+
+
+def _player_public(row, now_ts, today):
+    return {
+        "client_id": row["client_id"],
+        "nickname": row["nickname"] or "",
+        "level": row["level"],
+        "streak": int(row["streak"] or 0),
+        "xp": int(row["xp"] or 0),
+        "coins": int(row["coins"] or 0),
+        "solved": int(row["solved"] or 0),
+        "accuracy": int(row["accuracy"] or 0),
+        "mode": row["mode"] or "home",
+        "detail": row["detail"] or "",
+        "online": float(row["last_seen"] or 0) >= now_ts - ONLINE_WINDOW,
+        "today_solved": bool((row["last_solved_day"] or "") == today and int(row["today_solved"] or 0) > 0),
+        "last_seen": int(row["last_seen"] or 0),
+        "ago": int(max(0, now_ts - float(row["last_seen"] or 0))),
+    }
+
+
+@comhwal_bp.post("/api/sync")
+def comhwal_sync():
+    """클라이언트 하트비트: 온라인 상태/현재 모드 저장 + 대기 중인 관리자 명령·응원 전달."""
+    _ensure_db()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="bad json"), 400
+    cid = _valid_client_id(data.get("client_id"))
+    if not cid:
+        return jsonify(ok=False, error="bad client_id"), 400
+    if not _rate_ok("sync:" + cid):
+        return jsonify(ok=False, error="rate limited"), 429
+    now = time.time()
+    kst = _kst_now()
+    day = kst.strftime("%Y-%m-%d")
+    hhmm = kst.strftime("%H:%M")
+    nickname = _clean_str(data.get("nickname"), 16)
+    mode = _clean_str(data.get("mode"), 24) or "home"
+    detail = _clean_str(data.get("detail"), 80)
+    subject = _to_int(data.get("subject"), 1, 2)
+    accuracy = _to_int(data.get("accuracy"), 0, 100) or 0
+    streak = _to_int(data.get("streak"), 0, 9999) or 0
+    xp = _to_int(data.get("xp"), 0, 100000000) or 0
+    coins = _to_int(data.get("coins"), 0, 100000000) or 0
+    solved = _to_int(data.get("solved"), 0, 10000000) or 0
+    level = _clean_str(data.get("level"), 12)
+    if level not in ("beginner", "mid", "pro"):
+        level = None
+    admin_exempt = 1 if data.get("admin_exempt") is True else 0
+    last_solved_day = _clean_str(data.get("last_solved_day"), 10) or None
+    today_solved = _to_int(data.get("today_solved"), 0, 100000) or 0
+    applied = data.get("applied")
+    applied_ids = []
+    if isinstance(applied, list):
+        for a in applied[:30]:
+            ai = _to_int(a, 1, 10**12)
+            if ai is not None:
+                applied_ids.append(ai)
+
+    try:
+        con = _connect()
+        try:
+            row = _ensure_player(con, cid)
+            con.execute(
+                """UPDATE comhwal_presence SET nickname=?, mode=?, subject=?, detail=?, accuracy=?, streak=?, xp=?, coins=?,
+                   solved=?, level=?, admin_exempt=?, last_seen=?, last_solved_day=?, today_solved=?, updated_day=?, updated_time=?
+                   WHERE client_id=?""",
+                (nickname, mode, subject, detail, accuracy, streak, xp, coins, solved, level, admin_exempt,
+                 now, last_solved_day, today_solved, day, hhmm, cid),
+            )
+            if applied_ids:
+                qs = ",".join("?" for _ in applied_ids)
+                con.execute(
+                    "UPDATE comhwal_commands SET applied_at=? WHERE client_id=? AND id IN (%s) AND applied_at IS NULL" % qs,
+                    [now, cid] + applied_ids,
+                )
+            commands = []
+            for r in con.execute(
+                "SELECT id, type, args_json FROM comhwal_commands WHERE client_id=? AND applied_at IS NULL ORDER BY id ASC LIMIT 10",
+                (cid,),
+            ):
+                try:
+                    args = json.loads(r["args_json"] or "{}")
+                except Exception:
+                    args = {}
+                commands.append({"id": int(r["id"]), "type": r["type"], "args": args if isinstance(args, dict) else {}})
+            if commands:
+                ids = [c["id"] for c in commands]
+                con.execute(
+                    "UPDATE comhwal_commands SET delivered_at=? WHERE id IN (%s)" % ",".join("?" for _ in ids),
+                    [now] + ids,
+                )
+            cheers = []
+            for r in con.execute(
+                "SELECT id, from_nick FROM comhwal_cheers WHERE to_id=? AND delivered_at IS NULL ORDER BY id ASC LIMIT 10",
+                (cid,),
+            ):
+                cheers.append({"id": int(r["id"]), "from_nick": r["from_nick"] or "친구"})
+            if cheers:
+                ids = [c["id"] for c in cheers]
+                con.execute(
+                    "UPDATE comhwal_cheers SET delivered_at=? WHERE id IN (%s)" % ",".join("?" for _ in ids),
+                    [now] + ids,
+                )
+            online_count = int(con.execute(
+                "SELECT COUNT(*) FROM comhwal_presence WHERE last_seen >= ? AND COALESCE(admin_exempt,0)=0",
+                (now - ONLINE_WINDOW,),
+            ).fetchone()[0])
+            friend_code = row["friend_code"]
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+
+    resp = jsonify(ok=True, time=int(now), commands=commands, cheers=cheers, friend_code=friend_code, online_count=online_count)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@comhwal_bp.post("/api/admin/command")
+def comhwal_admin_command():
+    """관리자 전용 원격 명령 큐잉 (기존 관리자 해시 인증과 동일)."""
+    if not _is_authed():
+        return jsonify(ok=False, error="unauthorized"), 401
+    _ensure_db()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="bad json"), 400
+    cid = _valid_client_id(data.get("client_id"))
+    if not cid:
+        return jsonify(ok=False, error="bad client_id"), 400
+    ctype = _clean_str(data.get("type"), 24)
+    if ctype not in CMD_TYPES:
+        return jsonify(ok=False, error="unknown command"), 400
+    raw_args = data.get("args") if isinstance(data.get("args"), dict) else {}
+    args = {}
+    if ctype in ("grant_coins", "grant_xp"):
+        amt = _to_int(raw_args.get("amount"), 1, 100000)
+        if amt is None:
+            return jsonify(ok=False, error="bad amount"), 400
+        args = {"amount": amt}
+    elif ctype == "set_streak":
+        n = _to_int(raw_args.get("streak"), 0, 9999)
+        if n is None:
+            return jsonify(ok=False, error="bad streak"), 400
+        args = {"streak": n}
+    elif ctype == "send_message":
+        text = _clean_str(raw_args.get("text"), 200)
+        if not text:
+            return jsonify(ok=False, error="empty message"), 400
+        args = {"text": text}
+    now = time.time()
+    try:
+        con = _connect()
+        try:
+            _ensure_player(con, cid)
+            cur = con.execute(
+                "INSERT INTO comhwal_commands (client_id, type, args_json, created_at) VALUES (?,?,?,?)",
+                (cid, ctype, json.dumps(args, ensure_ascii=False), now),
+            )
+            con.commit()
+            cmd_id = cur.lastrowid
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    return jsonify(ok=True, id=int(cmd_id), type=ctype, client_id=cid, args=args)
+
+
+@comhwal_bp.get("/api/friends")
+def comhwal_friends_list():
+    _ensure_db()
+    cid = _valid_client_id(request.args.get("client_id"))
+    if not cid:
+        return jsonify(ok=False, error="bad client_id"), 400
+    now = time.time()
+    today = _kst_now().strftime("%Y-%m-%d")
+    try:
+        con = _connect()
+        try:
+            me = _ensure_player(con, cid)
+            friends = []
+            for r in con.execute(
+                "SELECT p.* FROM comhwal_friends f JOIN comhwal_presence p ON p.client_id = f.friend_id WHERE f.client_id=? ORDER BY p.last_seen DESC",
+                (cid,),
+            ):
+                friends.append(_player_public(r, now, today))
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    resp = jsonify(ok=True, me={"client_id": cid, "friend_code": me["friend_code"], "nickname": me["nickname"] or ""}, friends=friends)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@comhwal_bp.post("/api/friends/add")
+def comhwal_friends_add():
+    _ensure_db()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="bad json"), 400
+    cid = _valid_client_id(data.get("client_id"))
+    if not cid:
+        return jsonify(ok=False, error="bad client_id"), 400
+    if not _rate_ok("fr:" + cid):
+        return jsonify(ok=False, error="rate limited"), 429
+    query = _clean_str(data.get("query"), 24)
+    if not query:
+        return jsonify(ok=False, error="empty"), 400
+    now = time.time()
+    today = _kst_now().strftime("%Y-%m-%d")
+    try:
+        con = _connect()
+        try:
+            _ensure_player(con, cid)
+            target = con.execute("SELECT * FROM comhwal_presence WHERE UPPER(friend_code)=?", (query.upper(),)).fetchone()
+            if not target:
+                target = con.execute(
+                    "SELECT * FROM comhwal_presence WHERE nickname=? ORDER BY last_seen DESC LIMIT 1", (query,)
+                ).fetchone()
+            if not target:
+                return jsonify(ok=False, error="not_found", message="그 코드·닉네임의 친구를 찾지 못했어요."), 404
+            if target["client_id"] == cid:
+                return jsonify(ok=False, error="self", message="내 코드는 친구로 추가할 수 없어요 😊"), 400
+            exists = con.execute(
+                "SELECT 1 FROM comhwal_friends WHERE client_id=? AND friend_id=?", (cid, target["client_id"])
+            ).fetchone()
+            con.execute(
+                "INSERT OR IGNORE INTO comhwal_friends (client_id, friend_id, created_at) VALUES (?,?,?)",
+                (cid, target["client_id"], now),
+            )
+            con.commit()
+            friend = _player_public(target, now, today)
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    return jsonify(ok=True, already=bool(exists), friend=friend)
+
+
+@comhwal_bp.post("/api/friends/remove")
+def comhwal_friends_remove():
+    _ensure_db()
+    data = request.get_json(silent=True) or {}
+    cid = _valid_client_id(data.get("client_id"))
+    fid = _valid_client_id(data.get("friend_id"))
+    if not cid or not fid:
+        return jsonify(ok=False, error="bad id"), 400
+    try:
+        con = _connect()
+        try:
+            con.execute("DELETE FROM comhwal_friends WHERE client_id=? AND friend_id=?", (cid, fid))
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    return jsonify(ok=True)
+
+
+@comhwal_bp.post("/api/friends/cheer")
+def comhwal_friends_cheer():
+    _ensure_db()
+    data = request.get_json(silent=True) or {}
+    cid = _valid_client_id(data.get("client_id"))
+    fid = _valid_client_id(data.get("friend_id"))
+    if not cid or not fid:
+        return jsonify(ok=False, error="bad id"), 400
+    if not _rate_ok("ch:" + cid):
+        return jsonify(ok=False, error="rate limited"), 429
+    now = time.time()
+    try:
+        con = _connect()
+        try:
+            if not con.execute("SELECT 1 FROM comhwal_friends WHERE client_id=? AND friend_id=?", (cid, fid)).fetchone():
+                return jsonify(ok=False, error="not_friend", message="먼저 친구로 추가해 주세요!"), 403
+            last = con.execute(
+                "SELECT created_at FROM comhwal_cheers WHERE from_id=? AND to_id=? ORDER BY id DESC LIMIT 1", (cid, fid)
+            ).fetchone()
+            if last and now - float(last["created_at"] or 0) < 20:
+                return jsonify(ok=True, throttled=True)
+            me = _ensure_player(con, cid)
+            con.execute(
+                "INSERT INTO comhwal_cheers (from_id, to_id, from_nick, created_at) VALUES (?,?,?,?)",
+                (cid, fid, me["nickname"] or "친구", now),
+            )
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    return jsonify(ok=True)
+
+
+# ─────────────── 🐛 버그신고 (필터 + 레이트 리밋 + 관리자 처리) ───────────────
+def bug_filter_reason(text):
+    """부적절/스팸 필터. 통과하면 None, 걸리면 사용자에게 보여 줄 정중한 사유."""
+    raw = _clean_str(text, 2000)
+    if len(raw) < 5:
+        return "내용이 너무 짧아요. 5자 이상으로 자세히 적어 주세요."
+    if len(raw) > 300:
+        return "내용은 300자 이하로 적어 주세요."
+    flat = re.sub(r"\s+", "", raw).lower()
+    for w in _PROFANITY:
+        if w in flat:
+            return "불편한 표현은 남길 수 없어요. 정중한 표현으로 다시 적어 주세요."
+    if BUG_URL_RE.search(raw):
+        return "링크·광고성 주소는 신고에 넣을 수 없어요. 문제 내용만 적어 주세요."
+    if BUG_REPEAT_RE.search(flat):
+        return "같은 글자가 너무 많이 반복됐어요. 내용을 조금만 정리해 주세요."
+    if len(set(flat)) <= 2:
+        return "내용을 조금 더 자세히 적어 주세요."
+    return None
+
+
+@comhwal_bp.post("/api/bugreport")
+def comhwal_bugreport():
+    _ensure_db()
+    data = request.get_json(silent=True)
+    if not isinstance(data, dict):
+        return jsonify(ok=False, error="bad json", message="잘못된 요청이에요."), 400
+    cid = _valid_client_id(data.get("client_id"))
+    if not cid:
+        return jsonify(ok=False, error="bad client_id"), 400
+    if not _rate_ok("bug:" + cid):
+        return jsonify(ok=False, error="rate limited", message="잠시 후 다시 시도해 주세요."), 429
+    category = _clean_str(data.get("category"), 20)
+    if category not in BUG_CATEGORIES:
+        return jsonify(ok=False, error="bad category", message="신고 분류를 골라 주세요."), 400
+    message = data.get("message")
+    reason = bug_filter_reason(message)
+    if reason:
+        return jsonify(ok=False, error="filtered", message=reason), 400
+    message = _clean_str(message, 300)
+    nickname = _clean_str(data.get("nickname"), 16)
+    ctx = data.get("context")
+    context = ""
+    if isinstance(ctx, dict):
+        context = json.dumps({k: _clean_str(ctx.get(k), 60) for k in ("question_id", "mode", "detail", "screen", "version") if ctx.get(k)}, ensure_ascii=False)[:240]
+    elif ctx:
+        context = _clean_str(ctx, 200)
+    now = time.time()
+    kst = _kst_now()
+    try:
+        con = _connect()
+        try:
+            last = con.execute("SELECT created_at FROM comhwal_bug_reports WHERE client_id=? ORDER BY id DESC LIMIT 1", (cid,)).fetchone()
+            if last and now - float(last["created_at"] or 0) < BUG_RATE_SEC:
+                return jsonify(ok=False, error="too_fast", message="방금 접수했어요! 15초 뒤에 다시 보내 주세요."), 429
+            cur = con.execute(
+                "INSERT INTO comhwal_bug_reports (client_id, nickname, category, message, context, status, created_at, day, time) VALUES (?,?,?,?,?, 'open', ?,?,?)",
+                (cid, nickname, category, message, context, now, kst.strftime("%Y-%m-%d"), kst.strftime("%H:%M")),
+            )
+            con.commit()
+            rid = cur.lastrowid
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    return jsonify(ok=True, id=int(rid))
+
+
+@comhwal_bp.get("/api/admin/bugs")
+def comhwal_admin_bugs():
+    if not _is_authed():
+        return jsonify(ok=False, error="unauthorized"), 401
+    _ensure_db()
+    status = _clean_str(request.args.get("status"), 10) or "all"
+    if status not in ("all", "open", "done"):
+        status = "all"
+    now = time.time()
+    try:
+        con = _connect()
+        try:
+            if status == "all":
+                rows = con.execute("SELECT * FROM comhwal_bug_reports ORDER BY id DESC LIMIT 100").fetchall()
+            else:
+                rows = con.execute("SELECT * FROM comhwal_bug_reports WHERE status=? ORDER BY id DESC LIMIT 100", (status,)).fetchall()
+            reports = [{
+                "id": int(r["id"]), "client_id": (r["client_id"] or "")[:6], "nickname": r["nickname"] or "",
+                "category": r["category"], "message": r["message"] or "", "context": r["context"] or "",
+                "status": r["status"], "created_at": int(r["created_at"] or 0),
+                "day": r["day"] or "", "time": r["time"] or "",
+                "ago": int(max(0, now - float(r["created_at"] or 0))),
+            } for r in rows]
+            counts = {
+                "open": int(con.execute("SELECT COUNT(*) FROM comhwal_bug_reports WHERE status='open'").fetchone()[0]),
+                "done": int(con.execute("SELECT COUNT(*) FROM comhwal_bug_reports WHERE status='done'").fetchone()[0]),
+            }
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    resp = jsonify(ok=True, reports=reports, counts=counts)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
+@comhwal_bp.post("/api/admin/bugs/<int:bug_id>/resolve")
+def comhwal_admin_bug_resolve(bug_id):
+    if not _is_authed():
+        return jsonify(ok=False, error="unauthorized"), 401
+    _ensure_db()
+    data = request.get_json(silent=True) or {}
+    st = _clean_str(data.get("status"), 8) or "done"
+    if st not in ("open", "done"):
+        st = "done"
+    try:
+        con = _connect()
+        try:
+            con.execute("UPDATE comhwal_bug_reports SET status=? WHERE id=?", (st, bug_id))
+            con.commit()
+        finally:
+            con.close()
+    except Exception:
+        return jsonify(ok=False, error="db error"), 500
+    return jsonify(ok=True, id=bug_id, status=st)
+
+
+# ── CORS (APK file:// origin 에서 /comhwal/api/health 조회 대응 · API 경로만) ──
+@comhwal_bp.after_request
+def _comhwal_cors(resp):
+    if request.path.startswith("/comhwal/api/"):
+        resp.headers["Access-Control-Allow-Origin"] = "*"
+        resp.headers["Access-Control-Allow-Methods"] = "GET, POST, OPTIONS"
+        resp.headers["Access-Control-Allow-Headers"] = "Content-Type, X-Admin-Password"
+        resp.headers["Access-Control-Max-Age"] = "600"
+    return resp

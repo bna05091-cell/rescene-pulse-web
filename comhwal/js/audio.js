@@ -69,21 +69,35 @@
   var SFX = {
     click: function () { tone(660, 0, 0.07, 'triangle', 0.25, 520); },
     open: function () { tone(520, 0, 0.09, 'sine', 0.3, 880); },
-    correct: function () { // 띠링!
-      tone(880, 0, 0.14, 'triangle', 0.5);
-      tone(1174.7, 0.085, 0.2, 'triangle', 0.5);
-      tone(1568, 0.17, 0.22, 'sine', 0.32);
+    // v1.0.2 정답음: 밝고 또렷한 상승 3음 차임 "딩-동-댕!" (콤보가 오를수록 음이 반음씩 높아져요)
+    correct: function (combo) {
+      var c = Math.max(1, parseInt(combo, 10) || 1);
+      var semis = Math.min(6, c - 1);              // 콤보 1→0, 2→+1 … 최대 +6반음
+      var f = Math.pow(2, semis / 12);
+      var n = [783.99, 1046.5, 1318.51];           // G5 → C6 → E6 (도미솔 상승)
+      tone(n[0] * f, 0, 0.13, 'triangle', 0.5);
+      tone(n[1] * f, 0.075, 0.14, 'triangle', 0.52);
+      tone(n[2] * f, 0.15, 0.24, 'triangle', 0.55);
+      tone(n[2] * f * 2, 0.16, 0.22, 'sine', 0.24);   // 반짝이는 배음
+      noise(0.15, 0.1, 0.05, 5200, 7000);
     },
-    correctHigh: function () { // 콤보용 더 화려한 띠링
-      tone(1046.5, 0, 0.1, 'triangle', 0.45);
-      tone(1318.5, 0.07, 0.12, 'triangle', 0.45);
-      tone(1568, 0.14, 0.14, 'triangle', 0.45);
-      tone(2093, 0.21, 0.26, 'sine', 0.4);
+    correctHigh: function (combo) {
+      var c = Math.max(1, parseInt(combo, 10) || 1);
+      var semis = Math.min(7, c);
+      var f = Math.pow(2, semis / 12);
+      var n = [783.99, 1046.5, 1318.51, 1567.98];
+      for (var i = 0; i < n.length; i++) tone(n[i] * f, i * 0.062, 0.14, 'triangle', 0.5);
+      tone(n[3] * f * 2, 0.25, 0.26, 'sine', 0.34);
+      noise(0.2, 0.14, 0.06, 5600, 7600);
     },
-    wrong: function () { // 낮은 툭 소리
-      tone(196, 0, 0.18, 'sine', 0.55, 110);
-      tone(146.8, 0.08, 0.24, 'triangle', 0.4, 92);
-      noise(0, 0.08, 0.14, 240);
+    // v1.0.2 오답음: 낮고 부드럽게 두 번 떨어지는 "띠-익!" (정답 차임과 확실히 구분)
+    wrong: function () {
+      tone(277.18, 0, 0.11, 'sawtooth', 0.22, 233.08);   // 띠-
+      tone(233.08, 0.02, 0.12, 'triangle', 0.38, 196);
+      tone(196, 0.14, 0.2, 'sawtooth', 0.2, 146.83);      // 익-
+      tone(164.81, 0.15, 0.26, 'triangle', 0.4, 110);
+      tone(82.41, 0.14, 0.22, 'sine', 0.32, 58);          // 낮은 thud
+      noise(0.14, 0.1, 0.08, 260, 160);
     },
     attack: function () { // 펀치 타격
       noise(0, 0.12, 0.5, 1600, 220);
@@ -132,7 +146,7 @@
   }
 
   window.CW_SFX = {
-    play: function (name) { try { (SFX[name] || SFX.click)(); } catch (e) {} },
+    play: function (name, arg) { try { (SFX[name] || SFX.click)(arg); } catch (e) {} },
     toggle: toggle, isMuted: isMuted, setMuted: setMuted, unlock: function () { ensure(); resume(); }
   };
 })();

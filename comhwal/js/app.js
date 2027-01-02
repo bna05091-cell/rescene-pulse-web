@@ -92,9 +92,10 @@
   function removeTimer(id) { var i = timers.indexOf(id); if (i >= 0) timers.splice(i, 1); }
   function clearTimers() { timers.forEach(function (id) { clearTimeout(id); clearInterval(id); }); timers = []; }
   function cleanupOverlays() {
+    if (typeof stopAdminPoll === 'function') stopAdminPoll();
     $$('.sheet').forEach(function (e) { e.remove(); });
     $$('.sheet-backdrop').forEach(function (e) { e.remove(); });
-    $$('.modal-backdrop').forEach(function (e) { e.remove(); });
+    $$('.modal-backdrop').forEach(function (e) { if (e.getAttribute('data-persist') === '1') return; e.remove(); });
     $$('.boss-overlay').forEach(function (e) { e.remove(); });
     $$('.float-layer').forEach(function (e) { e.remove(); });
     $$('.flash-good, .flash-bad').forEach(function (e) { e.remove(); });
@@ -181,6 +182,195 @@
   function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) {} }
 
   /* ============================================================
+     🔄 인앱 업데이트 알림 (v1.0.2)
+     - 앱 시작 시 새 버전이 있는지 조용히 확인 (실패·오프라인은 무시)
+     - 최신 버전 > 현재 버전이면 글래스 모달 + [📥 업데이트 받기] / [나중에]
+     ============================================================ */
+  var APP_VERSION = '1.0.2';
+  var UPDATE_HEALTH_URL = 'https://ji1313.pythonanywhere.com/comhwal/api/health';
+  var UPDATE_FALLBACK_APK = 'https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.2.apk';
+  var UPDATE_TIMEOUT_MS = 4000;
+  var UPDATE_DISMISS_KEY = 'cw_update_dismissed';
+  var updateState = { inFlight: null, last: null, openedUrl: null, overrideUrl: null, autoChecked: false };
+
+  function updateParseVer(v) {
+    var m = String(v === undefined || v === null ? '' : v).trim().match(/^v?(\d+)\.(\d+)(?:\.(\d+))?/i);
+    if (!m) return null;
+    return [parseInt(m[1], 10) || 0, parseInt(m[2], 10) || 0, parseInt(m[3], 10) || 0];
+  }
+  function updateCompareVer(a, b) {
+    // 반환값 > 0 이면 b(원격)가 a(현재)보다 최신
+    var pa = updateParseVer(a), pb = updateParseVer(b);
+    if (!pa || !pb) return 0;
+    for (var i = 0; i < 3; i++) {
+      if (pb[i] > pa[i]) return 1;
+      if (pb[i] < pa[i]) return -1;
+    }
+    return 0;
+  }
+  function updateNormVer(v) {
+    var p = updateParseVer(v);
+    return p ? (p[0] + '.' + p[1] + '.' + p[2]) : String(v || '').replace(/^v/i, '');
+  }
+  function updateIsWeb() { return location.protocol === 'http:' || location.protocol === 'https:'; }
+  function updateHasBridge() { return !!(window.CWAndroid && typeof window.CWAndroid.openExternal === 'function'); }
+  function updateCanAutoCheck() { return updateIsWeb() || updateHasBridge(); }
+  function updateHealthEndpoint() {
+    if (updateState.overrideUrl) return updateState.overrideUrl;
+    // 웹(https)에서는 같은 출처 상대 경로, APK(file://)에서는 절대 HTTPS URL
+    return updateIsWeb() ? '/comhwal/api/health' : UPDATE_HEALTH_URL;
+  }
+  function updateNoteLines(text) {
+    var s = String(text === undefined || text === null ? '' : text).replace(/\r/g, '').replace(/[<>]/g, '').trim();
+    if (!s) return [];
+    return s.split('\n').map(function (l) { return l.replace(/^\s*[-•*]\s*/, '').trim(); }).filter(Boolean).slice(0, 8);
+  }
+  function updateFetchHealth() {
+    var ctrl = null, to = 0;
+    try {
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        to = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, UPDATE_TIMEOUT_MS);
+      }
+    } catch (e) { ctrl = null; }
+    var opts = { cache: 'no-store', headers: { 'Accept': 'application/json' }, credentials: 'omit' };
+    if (ctrl) opts.signal = ctrl.signal;
+    return fetch(updateHealthEndpoint(), opts).then(function (res) {
+      if (to) clearTimeout(to);
+      if (!res.ok) throw new Error('http ' + res.status);
+      return res.json();
+    }).then(function (j) {
+      if (!j || typeof j !== 'object') return null;
+      var latest = j.latest_version || j.app_version || j.latest_app_version;
+      if (!latest || !updateParseVer(latest)) return null;
+      var apk = (typeof j.apk_url === 'string' && /^https:\/\//.test(j.apk_url)) ? j.apk_url : '';
+      var fb = (typeof j.fallback_apk_url === 'string' && /^https:\/\//.test(j.fallback_apk_url)) ? j.fallback_apk_url : '';
+      return {
+        latest: updateNormVer(latest),
+        apk_url: apk || fb,
+        fallback_apk_url: fb,
+        notes: updateNoteLines(j.release_notes || '')
+      };
+    }).catch(function (err) { if (to) clearTimeout(to); throw err; });
+  }
+  function isUpdateDismissed(latest) {
+    try { return sessionStorage.getItem(UPDATE_DISMISS_KEY) === String(latest); } catch (e) { return false; }
+  }
+  function dismissUpdate(latest) {
+    try { sessionStorage.setItem(UPDATE_DISMISS_KEY, String(latest || '1')); } catch (e) {}
+  }
+  function checkForUpdate(manual) {
+    if (updateState.inFlight) return updateState.inFlight;
+    var run = updateFetchHealth().then(function (info) {
+      updateState.inFlight = null;
+      if (!info) {
+        updateState.last = { ok: false, error: 'no-data', current: APP_VERSION };
+        if (manual) toast('📡 업데이트 정보를 확인할 수 없어요. 잠시 후 다시 시도해 주세요.', 'bad', 2200);
+        return updateState.last;
+      }
+      var newer = updateCompareVer(APP_VERSION, info.latest) > 0;
+      var result = { ok: true, newer: newer, current: APP_VERSION, latest: info.latest, apk_url: info.apk_url, fallback_apk_url: info.fallback_apk_url, notes: info.notes };
+      updateState.last = result;
+      if (newer) {
+        if (manual || !isUpdateDismissed(info.latest)) showUpdateModal(result);
+      } else if (manual) {
+        toast('✅ 최신 버전입니다! (v' + APP_VERSION + ')', 'good', 1900);
+      }
+      return result;
+    }).catch(function (err) {
+      updateState.inFlight = null;
+      updateState.last = { ok: false, error: String((err && err.message) || err || 'error'), current: APP_VERSION };
+      if (manual) toast('📡 업데이트 정보를 확인할 수 없어요. 네트워크를 확인해 주세요.', 'bad', 2200);
+      return updateState.last;
+    });
+    updateState.inFlight = run;
+    return run;
+  }
+  function openExternalUrl(url) {
+    if (!url) return null;
+    updateState.openedUrl = url;
+    try {
+      if (window.CWAndroid && typeof window.CWAndroid.openExternal === 'function') {
+        window.CWAndroid.openExternal(String(url));
+        return url;
+      }
+    } catch (e) {}
+    try { window.open(String(url), '_blank', 'noopener'); } catch (e) {}
+    return url;
+  }
+  function downloadUpdate(info, bd) {
+    var url = (info && (info.apk_url || info.fallback_apk_url)) || UPDATE_FALLBACK_APK;
+    openExternalUrl(url);
+    var foot = bd ? $('#update-foot', bd) : null;
+    if (foot) foot.textContent = '📥 다운로드를 시작했어요. 설치해도 공부 기록은 그대로 유지돼요!';
+  }
+  function showUpdateModal(info) {
+    info = info || updateState.last || {};
+    var prev = $('#update-backdrop'); if (prev) prev.remove();
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop update-backdrop';
+    bd.id = 'update-backdrop';
+    bd.innerHTML =
+      '<div class="modal update-modal" id="update-modal" role="dialog" aria-modal="true" aria-labelledby="update-title">' +
+        '<button class="modal-close update-x" data-x aria-label="닫기">✕</button>' +
+        '<div class="update-hero">' +
+          '<div class="update-rocket">🚀</div>' +
+          '<div class="update-kicker">새 버전이 준비됐어요!</div>' +
+          '<h3 id="update-title">컴활 2급 정복 업데이트</h3>' +
+        '</div>' +
+        '<div class="update-vers">' +
+          '<div class="update-ver cur"><span>현재 버전</span><b id="update-cur">v' + h(APP_VERSION) + '</b></div>' +
+          '<div class="update-arrow">➜</div>' +
+          '<div class="update-ver new"><span>최신 버전</span><b id="update-latest">v' + h(info.latest || APP_VERSION) + '</b></div>' +
+        '</div>' +
+        '<div class="update-notes-wrap">' +
+          '<div class="update-notes-title">📋 무엇이 바뀌었나요?</div>' +
+          '<div class="update-notes" id="update-notes"></div>' +
+        '</div>' +
+        '<div class="update-safe">💾 업데이트해도 레벨·코인·오답노트·연속 학습일은 그대로 유지돼요!</div>' +
+        '<div class="update-actions">' +
+          '<button class="btn primary wide" id="update-download">📥 업데이트 받기</button>' +
+          '<button class="btn ghost wide" id="update-later">나중에</button>' +
+        '</div>' +
+        '<div class="update-foot" id="update-foot"></div>' +
+      '</div>';
+    document.body.appendChild(bd);
+    var notesEl = $('#update-notes', bd);
+    var lines = (info.notes && info.notes.length) ? info.notes : ['새 기능과 개선 사항이 담긴 새 버전이에요!'];
+    lines.forEach(function (line) {
+      var row = document.createElement('div'); row.className = 'update-note';
+      row.textContent = line;
+      notesEl.appendChild(row);
+    });
+    bd._info = info;
+    $$('[data-x]', bd).forEach(function (b) { b.addEventListener('click', function () { SFX.play('click'); bd.remove(); }); });
+    var later = $('#update-later', bd);
+    later.addEventListener('click', function () { SFX.play('click'); dismissUpdate(info.latest); bd.remove(); });
+    var dl = $('#update-download', bd);
+    dl.addEventListener('click', function () { SFX.play('click'); downloadUpdate(info, bd); });
+    return bd;
+  }
+  function runUpdateCheckManual(btn) {
+    var oldTxt = btn ? btn.textContent : '';
+    if (btn) { btn.disabled = true; btn.textContent = '⏳ 확인 중…'; }
+    return checkForUpdate(true).then(function (res) { if (btn) { btn.disabled = false; btn.textContent = oldTxt; } return res; });
+  }
+  window.CW_UPDATE = {
+    APP_VERSION: APP_VERSION,
+    version: function () { return APP_VERSION; },
+    check: checkForUpdate,
+    showModal: showUpdateModal,
+    hideModal: function () { var bd = $('#update-backdrop'); if (bd) bd.remove(); },
+    isOpen: function () { return !!$('#update-modal'); },
+    lastResult: function () { return updateState.last; },
+    lastOpened: function () { return updateState.openedUrl; },
+    compareVer: updateCompareVer,
+    parseVer: updateParseVer,
+    setHealthUrl: function (u) { updateState.overrideUrl = u || null; },
+    resetSession: function () { try { sessionStorage.removeItem(UPDATE_DISMISS_KEY); } catch (e) {} }
+  };
+
+  /* ============================================================
      Topbar / Tabs / Status
      ============================================================ */
   var TABS = [
@@ -193,6 +383,7 @@
     { id: 'review', label: '📕 오답노트', href: '#/review' },
     { id: 'compare', label: '⚖️ 비교도감', href: '#/compare' },
     { id: 'shop', label: '🛒 상점', href: '#/shop' },
+    { id: 'friends', label: '👥 친구', href: '#/friends' },
     { id: 'stats', label: '📊 통계', href: '#/stats' }
   ];
 
@@ -204,12 +395,15 @@
     var html =
       '<div class="topbar-inner">' +
         '<div class="brand"><div class="brand-logo">🎓</div><div class="brand-text">' +
-          '<div class="brand-title">컴활 2급 <span>정복</span></div><div class="brand-sub">컴퓨터활용능력 2급 공부 게임</div>' +
+          '<div class="brand-title">컴활 2급 <span>정복</span></div><div class="brand-sub">👤 ' + h(st.nickname || '게스트') + ' · 컴퓨터활용능력 2급 공부 게임</div>' +
         '</div></div>' +
         '<span class="pill streak" id="pill-streak" title="연속 학습일">🔥 <span id="streak-v">' + streak + '</span></span>' +
         '<span class="pill coins" id="pill-coins" title="내 코인">🪙 <span id="coins-v">' + st.coins + '</span></span>' +
         '<span class="pill xp-pill" id="pill-xp" title="오늘의 XP 목표">⚡ <span id="xp-v">' + daily.xp + '/' + daily.goal + '</span><i class="xp-fill" id="xp-fill" style="width:' + daily.pct + '%"></i></span>' +
+        '<button class="icon-btn' + (currentTheme() === 'eye' ? ' on' : '') + '" id="btn-eye" title="' + (currentTheme() === 'eye' ? '기본 테마로' : '눈 편안 모드') + '" aria-label="눈 편안 모드" aria-pressed="' + (currentTheme() === 'eye' ? 'true' : 'false') + '">👁️</button>' +
+        '<button class="icon-btn' + (currentBgKey() !== 'default' && currentBgKey() !== 'eye' ? ' on' : '') + '" id="btn-bg" title="배경색 고르기" aria-label="배경색 고르기">🎨</button>' +
         '<button class="icon-btn' + (muted ? ' off' : '') + '" id="btn-mute" title="' + (muted ? '소리 켜기' : '소리 끄기') + '">' + (muted ? '🔇' : '🔊') + '</button>' +
+        '<button class="icon-btn" id="btn-update" title="업데이트 확인" aria-label="업데이트 확인">🔄</button>' +
         '<button class="icon-btn" id="btn-admin" title="관리자 모드">👑</button>' +
       '</div>';
     $('#topbar').innerHTML = html;
@@ -219,6 +413,12 @@
       this.classList.toggle('off', m);
       if (!m) SFX.play('click');
     });
+    var be = $('#btn-eye');
+    if (be) be.addEventListener('click', function () { toggleTheme(); });
+    var bbg = $('#btn-bg');
+    if (bbg) bbg.addEventListener('click', function () { SFX.play('open'); openBgPicker(); });
+    var bu = $('#btn-update');
+    if (bu) bu.addEventListener('click', function () { SFX.play('open'); if (!$('#update-modal')) checkForUpdate(true); });
     $('#btn-admin').addEventListener('click', function () { SFX.play('open'); openAdmin(); });
   }
   function updatePills(bumpCoins) {
@@ -264,7 +464,7 @@
       if (parts[1] === 's' && parts[2] !== undefined) return { name: 'bossBattle', a: { subject: parseInt(parts[2], 10) } };
       return { name: 'boss' };
     }
-    if (n === 'home' || n === 'speedrun' || n === 'ox' || n === 'mc4' || n === 'exam' || n === 'review' || n === 'shop' || n === 'stats' || n === 'compare') return { name: n };
+    if (n === 'home' || n === 'speedrun' || n === 'ox' || n === 'mc4' || n === 'exam' || n === 'review' || n === 'shop' || n === 'stats' || n === 'compare' || n === 'friends') return { name: n };
     return { name: 'home' };
   }
 
@@ -288,9 +488,12 @@
       case 'review': viewReview(main); break;
       case 'shop': viewShop(main); break;
       case 'stats': viewStats(main); break;
+      case 'friends': viewFriends(main); break;
       case 'compare': viewCompare(main); break;
       default: viewHome(main);
     }
+    updatePresenceForRoute();
+    syncNowSoon(250);
   }
   function go(hash) { if (location.hash === hash) onRoute(); else location.hash = hash; }
 
@@ -330,11 +533,15 @@
   function optionMono(item) {
     return (item.o || []).some(function (x) { var s = String(x).trim(); return s.charAt(0) === '=' || /^[A-Z]+\(/.test(s); });
   }
+  function aiHotBanner(item) {
+    if (!item || !item.aiHot) return '';
+    return '<div class="ai-hot-banner" data-trend="' + h(item.tr || '') + '"><span class="ai-hot-ic">🤖</span><span class="ai-hot-txt">AI가 확인한 2년 연속 최빈출!</span></div>';
+  }
   function questionCardHTML(q, extra) {
     var item = q.item, t = q.t;
     var meta = chipsFor(t, item);
     if (extra) meta = extra + meta;
-    var body = '<div class="q-meta">' + meta + '</div><div class="q-text">' + h(item.q) + '</div>';
+    var body = '<div class="q-meta">' + meta + '</div>' + aiHotBanner(item) + '<div class="q-text">' + h(item.q) + '</div>';
     if (t === 'f') body += gridHTML(item.grid);
     if (t === 'ox') {
       body += '<div class="ox-btns"><button class="ox-btn o" data-ox="1" aria-label="O 맞다"><span>O<small>맞다 (← / O)</small></span></button>' +
@@ -461,9 +668,22 @@
     function renderQuizQuestion(main) {
       if (q.idx >= q.queue.length) { finishQuiz(main); return; }
       var c = cur();
+      try { lastQuestionId = c.item.id; } catch (e) {}
       var masteredCount = Object.keys(q.mastered).length;
       var pct = q.totalUnique ? Math.round(masteredCount / q.totalUnique * 100) : 0;
       var comboHTML = q.combo >= 2 ? '<span class="combo-badge">🔥 x' + q.combo + '</span>' : '';
+      (function () {
+        var step = Math.min(q.idx + 1, q.queue.length) + '/' + q.queue.length + '번째';
+        if (q.mode === 'mc4') {
+          var subjName = { all: '전체 혼합', s1: '1과목 컴퓨터 일반', s2: '2과목 스프레드시트 일반', fn: '실기 함수' }[opts.subjectKey] || '4지선다';
+          STORE.setPresence({ mode: 'mc4', subject: opts.subjectKey === 's1' ? 1 : (opts.subjectKey === 's2' ? 2 : null), detail: '4지선다 · ' + subjName + ' · ' + step });
+        } else if (q.mode === 'review') {
+          STORE.setPresence({ mode: 'review', subject: null, detail: '오답 복습 · ' + step });
+        } else {
+          STORE.setPresence({ mode: q.mode, subject: q.u <= 3 ? 1 : 2, detail: 'Unit ' + q.u + '-' + q.l + ' · ' + step });
+        }
+        syncNowSoon(1500);
+      })();
       main.innerHTML =
         '<div class="quiz-shell">' +
           '<div class="quiz-top">' +
@@ -520,7 +740,7 @@
       var card = $('#q-card');
       if (card) card.classList.add(isCorrect ? 'hit-good' : 'hit-bad');
       paintOptions(c, pickedIdx, isCorrect);
-      if (isCorrect) { SFX.play(q.combo >= 4 ? 'correctHigh' : 'correct'); flashScreen(true); vibrate(12); }
+      if (isCorrect) { SFX.play(q.combo >= 4 ? 'correctHigh' : 'correct', q.combo); flashScreen(true); vibrate(12); }
       else { SFX.play('wrong'); flashScreen(false); vibrate([20, 30, 20]); }
       if (xpGain) floatText('+' + xpGain + ' XP', 'green', window.innerWidth / 2, Math.max(120, window.innerHeight * 0.28));
       updatePills(false);
@@ -591,7 +811,7 @@
               '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
                 '<button class="btn primary" id="btn-mc4-again" style="flex:1">같은 조건으로 한 번 더! 🚀</button>' +
                 '<button class="btn ghost" id="btn-mc4-change" style="flex:1">조건 바꾸기 🎯</button>' +
-                '<button class="btn ghost" id="btn-home" style="flex:1">🏠 경로로</button>' +
+                '<button class="btn ghost" id="btn-home" style="flex:1">🏠 홈으로</button>' +
               '</div>' +
             '</div>' +
           '</div>';
@@ -626,7 +846,7 @@
             compareCardHTML() +
             '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
               (nextInfo ? '<button class="btn primary" id="btn-next" style="flex:1">' + nextInfo.label + ' →</button>' : '') +
-              '<button class="btn ghost" id="btn-home" style="flex:1">🏠 경로로</button>' +
+              '<button class="btn ghost" id="btn-home" style="flex:1">🏠 홈으로</button>' +
             '</div>' +
           '</div>' +
         '</div>';
@@ -686,12 +906,16 @@
     var streak = STORE.effectiveStreak();
     var target = STORE.currentTarget();
 
+    var nick = st.nickname || '예준';
+    var lm = levelMeta(st.level);
     var html = '';
     html += '<div class="card hero">' +
       '<div class="hero-left">' +
         '<div class="avatar">' + rank.icon + '</div>' +
-        '<div><div class="hero-name">예준님의 컴활 2급 정복 ' + (titleObj && titleObj.id !== 't_default' ? '<span class="hero-title-chip">' + h(titleObj.name) + '</span>' : '') + '</div>' +
-        '<div class="hero-rank">Lv.' + lvl + ' · ' + rank.icon + ' ' + rank.name + ' · 🔥 ' + streak + '일 연속</div></div>' +
+        '<div><div class="hero-name">' + h(nick) + '님의 컴활 2급 정복 ' + (titleObj && titleObj.id !== 't_default' ? '<span class="hero-title-chip">' + h(titleObj.name) + '</span>' : '') +
+          ' <button class="name-edit" id="btn-rename" title="닉네임 변경" aria-label="닉네임 변경">✏️</button></div>' +
+        '<div class="hero-rank">Lv.' + lvl + ' · ' + rank.icon + ' ' + rank.name + ' · 🔥 ' + streak + '일 연속' +
+          (lm ? ' · <span class="lvl-badge ' + lm.cls + '">' + lm.icon + ' ' + lm.name + '</span>' : '') + '</div></div>' +
       '</div>' +
       '<div class="hero-right">' +
         '<div class="lvl-row"><span>레벨 진행도</span><span>' + st.xp + ' / ' + nextLvlXp + ' XP</span></div>' +
@@ -713,21 +937,20 @@
     }
 
     META.UNITS.forEach(function (unit) {
-      var unlocked = STORE.isUnitUnlocked(unit.id);
+      // v1.0.2 '앞으로 먼저 나가서 풀기': 모든 유닛·노드를 잠금 없이 자유롭게 도전!
+      var unlocked = true;
       var done = STORE.unitLessonsDone(unit.id);
       var boss = bossOfUnit(unit.id);
       var bossCleared = st.bosses[unit.id] && st.bosses[unit.id].cleared;
-      var bossUnlocked = STORE.isBossUnlocked(unit.id);
       var nodes = [];
       for (var l = 1; l <= 5; l++) {
         var ls = STORE.lessonState(unit.id, l);
         var isDone = !!(ls && ls.clears > 0);
-        var isCurrent = unlocked && !isDone && STORE.nextLesson(unit.id) === l;
-        var isLocked = !unlocked || (!isDone && !isCurrent);
-        nodes.push({ type: 'lesson', l: l, done: isDone, current: isCurrent, locked: isLocked, stars: ls ? ls.stars : 0, emoji: LESSON_EMOJI[unit.id][l - 1], label: unit.lessons[l - 1] });
+        var isCurrent = !!(target && !target.boss && target.u === unit.id && target.l === l && !isDone);
+        nodes.push({ type: 'lesson', l: l, done: isDone, current: isCurrent, locked: false, stars: ls ? ls.stars : 0, emoji: LESSON_EMOJI[unit.id][l - 1], label: unit.lessons[l - 1] });
       }
-      var bossCurrent = unlocked && done === 5 && !bossCleared;
-      nodes.push({ type: 'boss', done: bossCleared, current: bossCurrent, locked: !bossUnlocked, emoji: boss.badge, label: boss.name, sub: '유닛 보스' });
+      var bossCurrent = !!(target && target.boss && target.u === unit.id && !bossCleared);
+      nodes.push({ type: 'boss', done: bossCleared, current: bossCurrent, locked: false, emoji: boss.badge, label: boss.name, sub: '유닛 보스' });
 
       var offsets = [0, 8, 0, -8, 0, 8];
       var rowH = 132, H = nodes.length * rowH;
@@ -742,10 +965,10 @@
         }
       });
 
-      html += '<section class="unit' + (unlocked ? '' : ' unit-locked-overlay') + '" style="--uc1:' + unit.c1 + ';--uc2:' + unit.c2 + '">' +
+      html += '<section class="unit" style="--uc1:' + unit.c1 + ';--uc2:' + unit.c2 + '">' +
         '<div class="unit-banner">' +
           '<div class="unit-icon">' + unit.icon + '</div>' +
-          '<div class="unit-info"><div class="unit-kicker">UNIT ' + unit.id + (unlocked ? '' : ' · 🔒 이전 유닛 보스 클리어 필요') + '</div>' +
+          '<div class="unit-info"><div class="unit-kicker">UNIT ' + unit.id + ' · 🔓 자유 도전' + (st.unlockedAll ? ' · 전체 해제' : '') + '</div>' +
             '<div class="unit-title">' + h(unit.title) + '</div><div class="unit-sub">' + h(unit.sub) + '</div></div>' +
           '<div class="unit-prog"><span>' + done + '/5 레슨</span><div class="mini-bar"><i style="width:' + (done / 5 * 100) + '%"></i></div><span>' + (bossCleared ? '👑 보스 클리어' : '보스 대기') + '</span></div>' +
         '</div>' +
@@ -783,14 +1006,11 @@
       if (target) go(target.boss ? '#/boss/u/' + target.u : '#/lesson/' + target.u + '-' + target.l);
       else go('#/exam');
     });
+    var brn = $('#btn-rename');
+    if (brn) brn.addEventListener('click', function (ev) { ev.stopPropagation(); SFX.play('open'); openNicknameModal(false); });
     $$('.node', main).forEach(function (b) {
       b.addEventListener('click', function () {
         var u = parseInt(b.getAttribute('data-u'), 10);
-        if (b.classList.contains('locked')) {
-          SFX.play('wrong');
-          toast(b.getAttribute('data-node') === 'boss' ? '🔒 이 유닛의 5개 레슨을 먼저 클리어하면 보스가 열려요!' : '🔒 이전 유닛 보스를 클리어하면 열려요!', 'bad', 2200);
-          return;
-        }
         SFX.play('open');
         if (b.getAttribute('data-node') === 'boss') go('#/boss/u/' + u);
         else go('#/lesson/' + u + '-' + b.getAttribute('data-l'));
@@ -814,10 +1034,7 @@
      ============================================================ */
   function viewLesson(main, u, l) {
     if (!u || !l || u < 1 || u > 6 || l < 1 || l > 5) { go('#/home'); return; }
-    if (!STORE.isUnitUnlocked(u)) {
-      toast('🔒 이전 유닛 보스를 먼저 클리어해 주세요!', 'bad', 2200);
-      go('#/home'); return;
-    }
+    // v1.0.2: 잠금 없이 어떤 유닛·레슨이든 바로 도전할 수 있어요.
     var pool = lessonPool(u, l);
     var queue = buildQuizQueue(pool, 6);
     startQuizFlow(main, {
@@ -838,18 +1055,18 @@
         '<button class="btn primary sm" data-bs="2">📊 스프레드시트 일반</button>' +
         '<button class="btn primary sm" data-bs="0">🎲 전체 혼합</button>' +
       '</div>' +
-      '<div class="small muted" style="margin-bottom:10px;font-weight:700">보스를 쓰러뜨릴 때마다 콤보가 오르고, 3콤보마다 💥 CRITICAL HIT! · 하트 없이 무한 재도전 가능!</div>' +
+      '<div class="small muted" style="margin-bottom:10px;font-weight:700">보스를 쓰러뜨릴 때마다 콤보가 오르고, 3콤보마다 💥 CRITICAL HIT! · 하트 없이 무한 재도전 가능! · 🔓 이제 어떤 유닛 보스든 바로 도전할 수 있어요!</div>' +
       '<div class="boss-grid">';
     META.BOSSES.forEach(function (b) {
       var unit = unitOf(b.unit);
       var cleared = st.bosses[b.unit] && st.bosses[b.unit].cleared;
-      var unlocked = STORE.isBossUnlocked(b.unit);
+      var unlocked = true;   // v1.0.2: 보스도 자유 도전
       html += '<button class="boss-card" data-boss="' + b.unit + '" style="border-color:' + unit.c1 + '55">' +
         (cleared ? '<span class="cleared-mark">👑</span>' : '') +
         '<div class="bc-emoji">' + b.badge + '</div>' +
         '<h4>' + h(b.name) + '</h4><p>' + h(b.epithet) + ' · Unit ' + b.unit + ' ' + h(unit.title) + '</p>' +
         '<div class="bc-meta"><span class="chip" style="border-color:' + unit.c1 + '66;color:' + unit.light + ';background:' + unit.c1 + '22">' + unit.icon + ' Unit ' + b.unit + '</span>' +
-        (cleared ? '<span class="chip green">👑 클리어</span>' : (unlocked ? '<span class="chip gold">도전 가능</span>' : '<span class="chip red">🔒 레슨 5개 먼저</span>')) +
+        (cleared ? '<span class="chip green">👑 클리어</span>' : '<span class="chip gold">도전 가능</span>') +
         '</div>' +
         '<div class="small muted" style="margin-top:8px;font-weight:700">“' + h(b.quote) + '”</div>' +
       '</button>';
@@ -862,11 +1079,6 @@
     $$('[data-boss]', main).forEach(function (b) {
       b.addEventListener('click', function () {
         var u = parseInt(b.getAttribute('data-boss'), 10);
-        if (!STORE.isBossUnlocked(u)) {
-          SFX.play('wrong');
-          toast('🔒 Unit ' + u + '의 레슨 5개를 먼저 클리어하면 보스가 열려요! (경로 탭에서 도전)', 'bad', 2400);
-          return;
-        }
         SFX.play('whoosh'); go('#/boss/u/' + u);
       });
     });
@@ -1019,6 +1231,9 @@
     function renderBossQuestion() {
       if (B.idx >= B.queue.length) { if (!B.over) judgeByHp(); return; }
       var c = cur();
+      try { lastQuestionId = c.item.id; } catch (e) {}
+      STORE.setPresence({ mode: 'boss', subject: units.length <= 3 && units.indexOf(4) < 0 ? 1 : (units.indexOf(1) < 0 ? 2 : null), detail: boss.name + ' · ' + Math.min(B.idx + 1, B.queue.length) + '/' + B.queue.length + '번째' });
+      syncNowSoon(1500);
       var comboHot = B.combo >= 2 ? ' hot' : '';
       main.innerHTML =
         '<div class="boss-shell">' +
@@ -1076,6 +1291,7 @@
         // animations
         if (stage) { stage.classList.add('hurt', 'flash-hit'); }
         shakeApp(); vibrate(crit ? [30, 20, 40] : 18);
+        SFX.play('correct', B.combo);
         SFX.play(crit ? 'crit' : 'attack'); SFX.play('bossHurt');
         flashScreen(true);
         var bx = window.innerWidth / 2, by = Math.max(140, window.innerHeight * 0.3);
@@ -1266,6 +1482,9 @@
       function renderSpeedQuestion() {
         if (S.ended) return;
         var c = cur();
+        try { lastQuestionId = c.item.id; } catch (e) {}
+        STORE.setPresence({ mode: 'speedrun', subject: null, detail: '실기 함수 스피드런 · ' + (S.correct + S.wrong) + '문항 풀이 중' });
+        syncNowSoon(1500);
         var comboHTML = S.combo >= 2 ? '<span class="combo-badge">🔥 x' + S.combo + '</span>' : '';
         var inv = STORE.state().inv;
         main.innerHTML =
@@ -1310,7 +1529,7 @@
           S.score += pts;
           var xpGain = 8 + Math.min(6, S.combo);
           STORE.addXp(xpGain); S.xpEarned += xpGain;
-          SFX.play(S.combo >= 3 ? 'correctHigh' : 'correct'); flashScreen(true); vibrate(10);
+          SFX.play(S.combo >= 3 ? 'correctHigh' : 'correct', S.combo); flashScreen(true); vibrate(10);
           floatText('+' + pts + '점', 'gold', window.innerWidth / 2, Math.max(120, window.innerHeight * 0.3));
           if (S.combo >= 2) floatText('🔥 x' + S.combo + ' 콤보!', '', window.innerWidth / 2, Math.max(90, window.innerHeight * 0.36));
           var sc = $('#sr-score'); if (sc) sc.textContent = '🎯 ' + S.score + '점';
@@ -1373,7 +1592,7 @@
             compareCardHTML() +
             '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
               '<button class="btn primary" id="sr-again" style="flex:1">한 번 더! 🚀</button>' +
-              '<button class="btn ghost" id="sr-home" style="flex:1">🏠 경로로</button>' +
+              '<button class="btn ghost" id="sr-home" style="flex:1">🏠 홈으로</button>' +
             '</div></div></div>';
         $('#sr-again').addEventListener('click', function () { SFX.play('click'); go('#/speedrun'); });
         $('#sr-home').addEventListener('click', function () { SFX.play('click'); go('#/home'); });
@@ -1416,6 +1635,9 @@
       function renderOxQuestion() {
         if (O.ended) return;
         var c = cur();
+        try { lastQuestionId = c.item.id; } catch (e) {}
+        STORE.setPresence({ mode: 'ox', subject: null, detail: 'O/X 스피드 · ' + (O.correct + O.wrong) + '문항 풀이 중' });
+        syncNowSoon(1500);
         var comboHTML = O.combo >= 2 ? '<span class="combo-badge">🔥 x' + O.combo + '</span>' : '';
         main.innerHTML =
           '<div class="quiz-shell">' +
@@ -1449,7 +1671,7 @@
           O.score += pts;
           var xpGain = 5 + Math.min(4, O.combo);
           STORE.addXp(xpGain); O.xpEarned += xpGain;
-          SFX.play(O.combo >= 4 ? 'correctHigh' : 'correct'); vibrate(8);
+          SFX.play(O.combo >= 4 ? 'correctHigh' : 'correct', O.combo); vibrate(8);
           floatText('+' + pts, 'green', window.innerWidth / 2, Math.max(120, window.innerHeight * 0.28));
           var sc = $('#ox-score'); if (sc) sc.textContent = '🎯 ' + O.score + '점';
           if (rec.graduated) toast('🎓 오답노트 졸업!', 'good', 1100);
@@ -1507,7 +1729,7 @@
             compareCardHTML() +
             '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
               '<button class="btn primary" id="ox-again" style="flex:1">한 번 더! 🚀</button>' +
-              '<button class="btn ghost" id="ox-home" style="flex:1">🏠 경로로</button>' +
+              '<button class="btn ghost" id="ox-home" style="flex:1">🏠 홈으로</button>' +
             '</div></div></div>';
         $('#ox-again').addEventListener('click', function () { SFX.play('click'); go('#/ox'); });
         $('#ox-home').addEventListener('click', function () { SFX.play('click'); go('#/home'); });
@@ -1677,6 +1899,7 @@
         if (E.ended) return;
         var q = E.qs[E.idx];
         var item = q.item;
+        try { lastQuestionId = item.id; } catch (e) {}
         var m = Math.floor(E.timeLeft / 60), s = E.timeLeft % 60;
         var subj1 = E.idx < 20;
         var selected = E.answers[E.idx];
@@ -1699,6 +1922,7 @@
               '<div>' +
                 '<div class="q-card card" id="q-card">' +
                   '<div class="q-meta">' + chipsFor('w', item) + '<span class="chip">' + (subj1 ? '1과목' : '2과목') + ' ' + (subj1 ? E.idx + 1 : E.idx - 19) + '번</span></div>' +
+                  aiHotBanner(item) +
                   '<div class="q-text">' + h(item.q) + '</div>' +
                   '<div class="opts">' + q.ord.map(function (orig, di) {
                     return '<button class="opt' + (optionMono(item) ? ' mono' : '') + (selected === orig ? ' correct' : '') + '" data-pick="' + orig + '" style="' + (selected === orig ? 'background:rgba(56,189,248,.22);border-color:var(--accent)' : '') + '"><span class="key">' + (di + 1) + '</span><span class="opt-txt">' + h(item.o[orig]) + '</span></button>';
@@ -1817,7 +2041,7 @@
               '<div class="card" style="margin-top:14px"><div class="section-title" style="font-size:17px">❌ 틀린 문제 리뷰 (' + wrongs.length + '개) <span class="small muted" style="font-weight:700">— 💡 일상 비유로 한 방에 외우기</span></div>' +
                 wrongs.map(function (w) {
                   var it = w.q.item;
-                  return '<div class="review-item"><div class="ri-q">' + (w.i + 1) + '. ' + h(it.q) + '</div>' +
+                  return '<div class="review-item">' + aiHotBanner(it) + '<div class="ri-q">' + (w.i + 1) + '. ' + h(it.q) + '</div>' +
                     '<div class="ri-a no">✗ 내 답: ' + (w.picked === null ? '(안 풀었어요)' : h(it.o[w.picked])) + '</div>' +
                     '<div class="ri-a ok">✓ 정답: ' + h(it.o[it.a]) + '</div>' +
                     '<div class="ri-ex">' + h(it.ex) + '</div>' +
@@ -1829,7 +2053,7 @@
             '<div style="display:flex;gap:8px;margin:14px 0 0;flex-wrap:wrap">' +
               (wrongs.length ? '<button class="btn primary" id="ex-review-wrong" style="flex:1">틀린 문제 다시 풀기 📕</button>' : '') +
               '<button class="btn ghost" id="ex-again" style="flex:1">다시 응시 📝</button>' +
-              '<button class="btn ghost" id="ex-home" style="flex:1">🏠 경로로</button>' +
+              '<button class="btn ghost" id="ex-home" style="flex:1">🏠 홈으로</button>' +
             '</div>' +
           '</div>';
         var br = $('#ex-review-wrong');
@@ -1874,7 +2098,7 @@
         if (!item) return '';
         var ansText = w.type === 'ox' ? (item.a ? 'O — 맞다' : 'X — 아니다') : item.o[item.a];
         return '<details class="wrong-item"><summary><span class="w-idx">' + (i + 1) + '</span>' +
-          '<div class="w-q">' + h(item.q) + '<div class="w-meta" style="margin-top:6px">' + chipsFor(w.type, item) + '<span class="chip red">' + (w.count || 1) + '번 틀림</span></div></div></summary>' +
+          '<div class="w-q">' + aiHotBanner(item) + h(item.q) + '<div class="w-meta" style="margin-top:6px">' + chipsFor(w.type, item) + '<span class="chip red">' + (w.count || 1) + '번 틀림</span></div></div></summary>' +
           '<div class="w-body">' +
             '<div class="wrong-answer">✓ 정답: ' + h(ansText) + '</div>' +
             '<div class="mini-card analogy" style="margin-bottom:8px"><h4>💡 일상 비유 &amp; 암기 팁</h4><p>' + h(item.tip || '') + '</p></div>' +
@@ -2033,6 +2257,9 @@
      ============================================================ */
   function viewStats(main) {
     var st = STORE.state();
+    var remOn = st.reminderEnabled !== false;
+    var nick = st.nickname || '예준';
+    var lm = levelMeta(st.level);
     var lvl = STORE.levelFromXp(st.xp);
     var rank = STORE.rankFromLevel(lvl);
     var s1 = st.stats.bySubject[1] || { solved: 0, correct: 0 };
@@ -2078,10 +2305,51 @@
         }).join('') + '</div>' +
         '<div class="small muted" style="font-weight:700;margin-top:6px">막대 위 숫자 = 그날 얻은 XP · 오늘 ' + daily.xp + ' XP</div>' +
       '</div>' +
+      '<div class="card profile-card" id="profile-card" style="margin-bottom:12px">' +
+        '<div class="profile-row">' +
+          '<div class="profile-avatar">' + (lm ? lm.icon : '👤') + '</div>' +
+          '<div class="profile-info"><div class="profile-nick" id="profile-nick">' + h(nick) + '</div>' +
+            '<div class="small muted" style="font-weight:700">' + (lm ? lm.name + ' · ' + lm.desc : '아직 수준 체크를 하지 않았어요') + '</div></div>' +
+          '<div class="profile-actions"><button class="btn ghost sm" id="st-rename">✏️ 닉네임 변경</button>' +
+            '<button class="btn ghost sm" id="st-level">🎯 수준 체크 다시하기</button>' +
+            '<button class="btn ghost sm" id="st-bg">🎨 배경색 바꾸기</button>' +
+            '<button class="btn ghost sm" id="st-bug">🐛 버그신고</button></div>' +
+        '</div>' +
+        '<div class="profile-divider"></div>' +
+        '<div class="reminder-row" id="reminder-row">' +
+          '<div class="reminder-info"><span class="reminder-title">⏰ 23시 연속 학습 알림 <b id="reminder-state">' + (remOn ? 'ON' : 'OFF') + '</b></span>' +
+            '<span class="small muted" style="font-weight:700">매일 23시(자정 1시간 전)에 오늘 아직 문제를 안 풀었으면 알려 드려요!</span></div>' +
+          '<button class="btn ghost sm" id="st-reminder">' + (remOn ? '🔔 23시 알림 ON' : '🔕 23시 알림 OFF') + '</button>' +
+        '</div>' +
+      '</div>' +
+      '<div class="card" style="margin-bottom:12px" id="update-card"><div class="section-title" style="font-size:16px">🔄 업데이트</div>' +
+        '<div class="small muted" style="font-weight:700;margin-bottom:10px">현재 버전 <b style="color:var(--txt)">v' + h(APP_VERSION) + '</b> · 새 버전이 나오면 앱을 열 때 알려 드려요. 업데이트해도 진행도·코인·오답노트·연속 학습일은 그대로 유지됩니다.</div>' +
+        '<button class="btn ghost sm" id="st-update">🔄 업데이트 확인</button></div>' +
       '<div class="card"><div class="section-title" style="font-size:16px">⚙️ 기록 관리</div>' +
         '<div class="small muted" style="font-weight:700;margin-bottom:10px">진행도·코인·오답노트·일별 기록이 이 기기에 저장돼요. (인터넷 없이 100% 오프라인 동작)</div>' +
         '<button class="btn danger sm" id="st-reset">모든 기록 초기화</button></div>';
     main.innerHTML = html;
+    var stUpdate = $('#st-update');
+    if (stUpdate) stUpdate.addEventListener('click', function () { SFX.play('click'); runUpdateCheckManual(stUpdate); });
+    var stRename = $('#st-rename');
+    if (stRename) stRename.addEventListener('click', function () { SFX.play('open'); openNicknameModal(false); });
+    var stLevel = $('#st-level');
+    if (stLevel) stLevel.addEventListener('click', function () { SFX.play('open'); openLevelCheckModal(true); });
+    var stBg = $('#st-bg');
+    if (stBg) stBg.addEventListener('click', function () { SFX.play('open'); openBgPicker(); });
+    var stBug = $('#st-bug');
+    if (stBug) stBug.addEventListener('click', function () { SFX.play('open'); openBugReportModal(); });
+    var stRem = $('#st-reminder');
+    if (stRem) stRem.addEventListener('click', function () {
+      SFX.play('click');
+      var on = !(STORE.state().reminderEnabled !== false);
+      STORE.setReminderEnabled(on);
+      stRem.textContent = on ? '🔔 23시 알림 ON' : '🔕 23시 알림 OFF';
+      var rs = $('#reminder-state'); if (rs) rs.textContent = on ? 'ON' : 'OFF';
+      if (on) { requestNotifPermissionIfNeeded(); toast('⏰ 매일 23시에 연속 학습 알림을 보내 드려요!', 'good', 2000); }
+      else toast('🔕 23시 알림을 껐어요', '', 1600);
+      updateReminderBanner();
+    });
     $('#st-reset').addEventListener('click', function () {
       openConfirm('모든 기록을 초기화할까요?', '레벨·코인·상점 아이템·오답노트·일별 기록이 모두 사라지고 되돌릴 수 없어요.', '초기화', function () {
         SFX.play('wrong');
@@ -2107,7 +2375,9 @@
   }
 
   /* ---------- 👑 관리자 모드 (솔티드 SHA-256 게이트) ---------- */
-  function closeModals() { $$('.modal-backdrop').forEach(function (e) { e.remove(); }); }
+  var adminPollId = null;
+  function stopAdminPoll() { if (adminPollId) { try { clearInterval(adminPollId); } catch (e) {} adminPollId = null; } }
+  function closeModals() { stopAdminPoll(); $$('.modal-backdrop').forEach(function (e) { e.remove(); }); }
   function openAdmin() {
     var unlocked = false;
     try { unlocked = sessionStorage.getItem('cw_admin') === '1'; } catch (e) {}
@@ -2132,6 +2402,7 @@
       if (!v) { input.focus(); return; }
       if (STORE.checkAdminPassword(v)) {
         try { sessionStorage.setItem('cw_admin', '1'); } catch (e) {}
+        STORE.setAdminDevice(true);   // 이 브라우저/기기에서는 관리자 활동을 통계에서 제외 (기본 ON)
         SFX.play('correct');
         renderAdminDashboard();
       } else {
@@ -2169,10 +2440,135 @@
     document.body.appendChild(bd);
     $$('[data-x]', bd).forEach(function (b) { b.addEventListener('click', function () { SFX.play('click'); bd.remove(); }); });
     renderAdminBody();
-    if (online) loadServer();
+    if (online) {
+      loadServer();
+      stopAdminPoll();
+      adminPollId = setInterval(function () {
+        var ae = document.activeElement;
+        if (ae && ae.closest && ae.closest('#admin-body .oc-streak-input')) return;
+        if ($('#admin-body') && !$('#admin-msg-compose')) loadServer();
+      }, 5000);
+    }
 
     function kpi(label, value, sub) {
       return '<div class="stat-card"><div class="st-label">' + label + '</div><div class="st-value">' + value + '</div><div class="st-sub">' + (sub || '') + '</div></div>';
+    }
+    function sendAdminCmd(clientId, type, args, btn, okMsg) {
+      if (!STORE.API_BASE) { toast('📡 오프라인 모드에서는 보낼 수 없어요', 'bad', 1800); return; }
+      if (btn) btn.disabled = true;
+      SFX.play('click');
+      STORE.sendAdminCommand(clientId, type, args || {}).then(function () {
+        if (btn) btn.disabled = false;
+        SFX.play('coin');
+        toast('📤 ' + (okMsg || '명령을 보냈어요!'), 'good', 2200);
+      }).catch(function () {
+        if (btn) btn.disabled = false;
+        toast('📡 명령을 보낼 수 없어요. 서버 연결을 확인해 주세요.', 'bad', 2200);
+      });
+    }
+    var bugState = { filter: 'all', data: null, loading: false };
+    function bugPanelHTML() {
+      var d = bugState.data;
+      var counts = (d && d.counts) || { open: 0, done: 0 };
+      var reports = (d && d.reports) || [];
+      var f = bugState.filter;
+      var tabs = [['all', '전체', (counts.open || 0) + (counts.done || 0)], ['open', '미처리', counts.open || 0], ['done', '처리완료', counts.done || 0]];
+      var body;
+      if (bugState.loading && !d) body = '<div class="small muted" style="font-weight:700;padding:8px">⏳ 버그신고를 불러오는 중이에요…</div>';
+      else if (!reports.length) body = '<div class="online-empty">' + (f === 'open' ? '🎉 미처리 버그신고가 없어요!' : '아직 접수된 버그신고가 없어요.') + '</div>';
+      else body = reports.map(function (r) {
+        var done = r.status === 'done';
+        return '<div class="bug-row' + (done ? ' done' : '') + '" data-bug="' + r.id + '">' +
+          '<div class="bug-row-head"><span class="chip ' + (done ? 'green' : 'red') + '">' + (done ? '✅ 처리완료' : '🟡 미처리') + '</span>' +
+            '<span class="chip">' + h(r.category || '기타') + '</span><b>' + h(r.nickname || '익명') + '</b>' +
+            '<span class="small muted" style="font-weight:700;margin-left:auto">' + h((r.day || '').slice(5) + ' ' + (r.time || '')) + '</span></div>' +
+          '<div class="bug-row-msg">' + h(r.message || '') + '</div>' +
+          (r.context ? '<div class="small muted bug-row-ctx">📍 ' + h(r.context) + '</div>' : '') +
+          (done ? '' : '<div class="bug-row-actions"><button class="btn good sm bug-resolve" data-id="' + r.id + '">✅ 처리 완료</button></div>') +
+        '</div>';
+      }).join('');
+      return '<div class="section-title" style="font-size:16px">🐛 버그신고함 <span class="online-count">미처리 ' + (counts.open || 0) + '건</span></div>' +
+        '<div class="bug-filters">' + tabs.map(function (t) {
+          return '<button class="chip bug-filter' + (f === t[0] ? ' active' : '') + '" data-f="' + t[0] + '">' + t[1] + ' <b>' + t[2] + '</b></button>';
+        }).join('') + '</div>' + body;
+    }
+    function bindBugPanel() {
+      var panel = $('#bug-panel', bd);
+      if (!panel) return;
+      $$('.bug-filter', panel).forEach(function (b) {
+        b.addEventListener('click', function () { SFX.play('click'); bugState.filter = b.getAttribute('data-f'); loadBugs(); });
+      });
+      $$('.bug-resolve', panel).forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (!STORE.API_BASE) return;
+          b.disabled = true; SFX.play('click');
+          STORE.resolveBug(b.getAttribute('data-id'), 'done').then(function () {
+            SFX.play('correct'); toast('✅ 버그신고를 처리 완료로 표시했어요!', 'good', 1800); loadBugs();
+          }).catch(function () { b.disabled = false; toast('📡 처리하지 못했어요. 서버 연결을 확인해 주세요.', 'bad', 1900); });
+        });
+      });
+    }
+    function loadBugs() {
+      if (!online) return;
+      bugState.loading = true;
+      STORE.fetchBugs(bugState.filter).then(function (j) {
+        bugState.loading = false;
+        if (j && j.ok) bugState.data = j;
+        var panel = $('#bug-panel', bd);
+        if (panel) { panel.innerHTML = bugPanelHTML(); bindBugPanel(); }
+      }).catch(function () {
+        bugState.loading = false;
+        var panel = $('#bug-panel', bd);
+        if (panel) { panel.innerHTML = bugPanelHTML() + '<div class="small muted" style="font-weight:700;padding:6px">🟡 버그신고함을 불러오지 못했어요.</div>'; bindBugPanel(); }
+      });
+    }
+    function onlinePanelHTML(list) {
+      var arr = Array.isArray(list) ? list : [];
+      var rows;
+      if (!arr.length) {
+        rows = '<div class="online-empty">지금 공부 중인 학습자가 없어요.<br><span class="small muted">최근 2분 내 접속 기준 · 관리자 본인은 제외돼요</span></div>';
+      } else {
+        rows = arr.map(function (u) {
+          var pm = PRESENCE_MODES[u.mode] || { icon: '🎮', label: (u.mode || '학습') };
+          var lm = levelMeta(u.level);
+          var nick = u.nickname || '익명';
+          var ago = u.ago === undefined ? Math.max(0, Math.round(Date.now() / 1000 - (u.last_seen || 0))) : u.ago;
+          var agoTxt = ago <= 5 ? '방금 전' : (ago < 60 ? ago + '초 전' : Math.floor(ago / 60) + '분 전');
+          var subjTxt = u.subject === 1 ? '1과목 컴퓨터 일반' : (u.subject === 2 ? '2과목 스프레드시트 일반' : '');
+          var cid = h(u.client_id);
+          var nk = h(nick);
+          return '<div class="online-card" data-cid="' + cid + '">' +
+            '<div class="oc-head"><span class="oc-avatar">' + (lm ? lm.icon : '👤') + '</span>' +
+              '<b class="oc-nick">' + nk + '</b>' + (lm ? '<span class="chip lvl-chip ' + lm.cls + '">' + lm.icon + ' ' + lm.name + '</span>' : '') +
+              '<span class="oc-dot"></span><span class="oc-ago">' + agoTxt + ' 활동</span></div>' +
+            '<div class="oc-now"><span class="oc-mode">' + pm.icon + ' <b>' + h(pm.label) + '</b>' + (subjTxt ? ' · ' + subjTxt : '') + '</span>' +
+              (u.detail ? '<span class="oc-detail">' + h(u.detail) + '</span>' : '') + '</div>' +
+            '<div class="oc-stats">' +
+              '<span>🎯 정답률 <b>' + (u.accuracy || 0) + '%</b></span>' +
+              '<span>🔥 <b>' + (u.streak || 0) + '일</b></span>' +
+              '<span>🪙 <b>' + (u.coins || 0) + '</b></span>' +
+              '<span>⚡ <b>' + (u.xp || 0) + ' XP</b></span>' +
+              '<span>📚 <b>' + (u.solved || 0) + '문항</b></span>' +
+            '</div>' +
+            (STORE.API_BASE ? '<div class="oc-actions">' +
+              '<button class="btn sm gold oc-btn" data-cmd="grant_coins" data-cid="' + cid + '" data-nick="' + nk + '">🪙 +100</button>' +
+              '<button class="btn sm blue oc-btn" data-cmd="grant_xp" data-cid="' + cid + '" data-nick="' + nk + '">⚡ +100 XP</button>' +
+              '<button class="btn sm violet oc-btn" data-cmd="unlock_all" data-cid="' + cid + '" data-nick="' + nk + '">🔓 전체 해제</button>' +
+              '<button class="btn sm ghost oc-btn" data-cmd="send_message" data-cid="' + cid + '" data-nick="' + nk + '">📨 메시지</button>' +
+              '<button class="btn sm fire oc-btn" data-cmd="save_streak" data-cid="' + cid + '" data-nick="' + nk + '">🔥 오늘 연속일 이어주기</button>' +
+              '<button class="btn sm danger oc-btn" data-cmd="reset_player" data-cid="' + cid + '" data-nick="' + nk + '">♻️ 초기화</button>' +
+            '</div>' +
+            '<div class="oc-streak-row"><span class="small" style="font-weight:800">🔥 연속일 설정</span>' +
+              '<button class="btn sm ghost oc-streak-quick" data-cid="' + cid + '" data-nick="' + nk + '" data-n="0">0일</button>' +
+              '<button class="btn sm ghost oc-streak-quick" data-cid="' + cid + '" data-nick="' + nk + '" data-n="7">7일</button>' +
+              '<button class="btn sm ghost oc-streak-quick" data-cid="' + cid + '" data-nick="' + nk + '" data-n="30">30일</button>' +
+              '<input type="number" min="0" max="9999" class="oc-streak-input" placeholder="직접 입력" inputmode="numeric">' +
+              '<button class="btn sm gold oc-streak-set" data-cid="' + cid + '" data-nick="' + nk + '">설정</button>' +
+            '</div>' : '') +
+          '</div>';
+        }).join('');
+      }
+      return '<div class="card online-panel" id="online-panel"><div class="section-title" style="font-size:16px">🌐 실시간 온라인 유저 <span class="online-count">' + arr.length + '명</span> <span class="small muted" style="font-weight:700">· 최근 2분 내 활동</span></div>' + rows + '</div>';
     }
     function feedHTML(events, isServer) {
       if (!events || !events.length) return '<div class="small muted" style="font-weight:700;padding:8px">아직 기록이 없어요.</div>';
@@ -2228,17 +2624,24 @@
         banner = s ? '<div class="admin-banner online">🟢 서버 실시간 통계 연결됨 — 방문·풀이 기록을 서버에서 불러왔어요!</div>'
                    : '<div class="admin-banner online" id="srv-banner">🔄 서버 통계 불러오는 중…</div>';
       } else {
-        banner = '<div class="admin-banner offline">🟡 오프라인 모드 — APK(또는 file://)에서는 이 기기의 기록만 표시합니다. (인터넷 권한 없음 · 100% 오프라인)</div>';
+        banner = '<div class="admin-banner offline">🟡 오프라인 모드 — 이 기기의 기록만 표시합니다. (진행도는 기기에 저장)</div>';
       }
       var html = banner;
-      // 서버 통계
+      html += '<div class="admin-exempt-row">' +
+        '<label class="exempt-toggle"><input type="checkbox" id="adm-exempt"' + (STORE.state().adminExempt !== false ? ' checked' : '') + '>' +
+        '<span>🛡️ 관리자 본인 통계 제외 <small>내 접속·풀이를 서버 통계에서 빼요</small></span></label>' +
+        '<span class="exempt-state' + (STORE.isAdminExempt() ? ' on' : '') + '" id="adm-exempt-state">' + (STORE.isAdminExempt() ? '지금 제외 중' : '지금 통계에 포함됨') + '</span></div>';
+      // 실시간 온라인 유저 (가장 눈에 띄는 패널)
       if (online && s) {
-        html += '<div class="section-title" style="font-size:16px">🌐 서버 전체 통계</div>' +
+        html += onlinePanelHTML(s.online || []);
+        html += '<div class="card bug-panel" id="bug-panel">' + bugPanelHTML() + '</div>';
+        html += '<div class="section-title" style="font-size:16px">📊 서버 전체 통계</div>' +
           '<div class="stat-grid">' +
             kpi('👋 총 방문', s.total_visits || 0, '오늘 ' + (s.today_visits || 0) + '회') +
             kpi('🙋 순 방문자', s.unique_visitors || 0, '기기 기준 익명 ID') +
             kpi('📝 총 풀이', s.total_solved || 0, '전체 문제 풀이 수') +
             kpi('🎯 평균 정답률', (s.overall_accuracy || 0) + '%', '정답 ' + (s.total_correct || 0) + '개') +
+            kpi('🐛 미처리 버그신고', s.bugs_open || 0, '전체 ' + (s.bugs_total || 0) + '건') +
           '</div>' +
           '<div class="card" style="padding:14px;margin-bottom:10px"><div class="section-title" style="font-size:14px">🎯 과목별 정답률</div>' + subjBars(s.subjects) + '</div>' +
           '<div class="card" style="padding:14px;margin-bottom:10px"><div class="section-title" style="font-size:14px">🔥 인기 모드</div>' + modeBars(s.modes) + '</div>' +
@@ -2267,6 +2670,53 @@
           '<button class="btn ghost sm" id="adm-lock">🔒 잠금</button>' +
         '</div>';
       body.innerHTML = html;
+      var ex = $('#adm-exempt', body);
+      if (ex) ex.addEventListener('change', function () {
+        STORE.setAdminExempt(ex.checked);
+        var es = $('#adm-exempt-state', body);
+        if (es) { es.textContent = STORE.isAdminExempt() ? '지금 제외 중' : '지금 통계에 포함됨'; es.classList.toggle('on', STORE.isAdminExempt()); }
+        toast(ex.checked ? '🛡️ 관리자 본인 활동을 서버 통계에서 제외해요' : '📊 관리자 활동도 통계에 포함돼요', '', 1900);
+        syncNowSoon(60); setTimeout(loadServer, 400);
+      });
+      if ($('#bug-panel', body)) bindBugPanel();
+      $$('.oc-btn', body).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var cmd = b.getAttribute('data-cmd'), cid = b.getAttribute('data-cid'), nick = h(b.getAttribute('data-nick') || '학습자');
+          if (cmd === 'grant_coins') sendAdminCmd(cid, 'grant_coins', { amount: 100 }, b, nick + '님에게 🪙 100 코인을 보냈어요!');
+          else if (cmd === 'grant_xp') sendAdminCmd(cid, 'grant_xp', { amount: 100 }, b, nick + '님에게 ⚡ 100 XP를 보냈어요!');
+          else if (cmd === 'unlock_all') sendAdminCmd(cid, 'unlock_all', {}, b, nick + '님에게 🔓 전체 해제 명령을 보냈어요!');
+          else if (cmd === 'send_message') openAdminMessageComposer(cid, b.getAttribute('data-nick') || '학습자');
+          else if (cmd === 'save_streak') sendAdminCmd(cid, 'save_streak', {}, b, nick + '님의 오늘 연속 기록을 이어 주었어요! 🔥');
+          else if (cmd === 'reset_player') {
+            if (b.getAttribute('data-armed') === '1') {
+              b.removeAttribute('data-armed'); b.classList.remove('armed');
+              sendAdminCmd(cid, 'reset_player', {}, b, nick + '님의 학습 기록을 초기화했어요!');
+            } else {
+              b.setAttribute('data-armed', '1'); b.classList.add('armed'); b.textContent = '⚠️ 정말 초기화? 한 번 더!';
+              setTimeout(function () {
+                if (b.getAttribute('data-armed') === '1') { b.removeAttribute('data-armed'); b.classList.remove('armed'); b.textContent = '♻️ 초기화'; }
+              }, 3500);
+            }
+          }
+        });
+      });
+      $$('.oc-streak-quick', body).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var n = parseInt(b.getAttribute('data-n'), 10) || 0;
+          var nick = h(b.getAttribute('data-nick') || '학습자');
+          sendAdminCmd(b.getAttribute('data-cid'), 'set_streak', { streak: n }, b, nick + '님의 연속일을 ' + n + '일로 설정했어요!');
+        });
+      });
+      $$('.oc-streak-set', body).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var row = b.parentNode;
+          var inp = row ? row.querySelector('.oc-streak-input') : null;
+          var v = inp ? parseInt(inp.value, 10) : NaN;
+          if (isNaN(v) || v < 0 || v > 9999) { toast('0~9999 사이 숫자를 입력해 주세요!', 'bad', 1800); return; }
+          var nick = h(b.getAttribute('data-nick') || '학습자');
+          sendAdminCmd(b.getAttribute('data-cid'), 'set_streak', { streak: v }, b, nick + '님의 연속일을 ' + v + '일로 설정했어요!');
+        });
+      });
       var rf = $('#adm-refresh', body);
       if (rf) rf.addEventListener('click', function () { SFX.play('click'); loadServer(); });
       var rs = $('#adm-reset', body);
@@ -2279,7 +2729,8 @@
       var rl = $('#adm-lock', body);
       if (rl) rl.addEventListener('click', function () {
         try { sessionStorage.removeItem('cw_admin'); } catch (e) {}
-        SFX.play('click'); closeModals(); renderTabs();
+        STORE.setAdminDevice(false);
+        SFX.play('click'); closeModals(); renderTabs(); syncNowSoon(100);
       });
     }
     var lastServer = null;
@@ -2288,6 +2739,7 @@
       STORE.fetchServerStats().then(function (data) {
         lastServer = data;
         renderAdminBody(data);
+        loadBugs();
       }).catch(function () {
         lastServer = null;
         renderAdminBody(null);
@@ -2296,6 +2748,943 @@
       });
     }
   }
+
+  /* ============================================================
+     v1.0.2 — 👤 필수 닉네임 · 🎯 첫 수준 체크 · ✏️ 이름 변경
+     ============================================================ */
+  var LEVEL_META = {
+    beginner: { key: 'beginner', icon: '🌱', name: '입문 단계', cls: 'beginner', desc: 'Unit 1부터 차근차근', rec: 'Unit 1부터 차근차근 기초를 쌓아요!', href: '#/lesson/1-1', cta: 'Unit 1 시작하기 🚀' },
+    mid: { key: 'mid', icon: '🔥', name: '중급 단계', cls: 'mid', desc: 'Unit 3부터 실전 다지기', rec: 'Unit 3부터 실전 문제로 감각을 끌어올려요!', href: '#/lesson/3-1', cta: 'Unit 3 시작하기 🚀' },
+    pro: { key: 'pro', icon: '👑', name: '합격 직전', cls: 'pro', desc: '4지선다 · 모의고사 직행', rec: '🎯 4지선다와 📝 모의고사로 바로 실전 점검!', href: '#/mc4', cta: '🎯 4지선다 시작!', altHref: '#/exam', altCta: '📝 모의고사 도전!' }
+  };
+  function levelMeta(l) { return (l && LEVEL_META[l]) ? LEVEL_META[l] : null; }
+
+  function levelQuestions() {
+    var want = [['w', 'w1-01'], ['w', 'w2-01'], ['w', 'w1-03'], ['w', 'w2-03'], ['f', 'f10']];
+    var out = [];
+    want.forEach(function (p) { var it = ITEM_MAP[p[0] + ':' + p[1]]; if (it && it.o) out.push({ t: p[0], item: it }); });
+    if (out.length < 5) {
+      var have = {}; out.forEach(function (o) { have[o.item.id] = 1; });
+      var extra = WRITTEN.concat(FORMULAS).filter(function (x) { return x.o && !have[x.id]; });
+      while (out.length < 5 && extra.length) {
+        var x = extra.splice(Math.floor(Math.random() * extra.length), 1)[0];
+        out.push({ t: x._t, item: x });
+      }
+    }
+    return out.slice(0, 5);
+  }
+
+  var levelCheckRun = null;
+  function openNicknameModal(isRename) {
+    var prev = $('#nick-backdrop'); if (prev) prev.remove();
+    var cur = STORE.state().nickname || '';
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop nick-backdrop';
+    bd.id = 'nick-backdrop';
+    bd.setAttribute('data-mandatory', isRename ? '0' : '1');
+    if (!isRename) bd.setAttribute('data-persist', '1');
+    bd.innerHTML =
+      '<div class="modal nick-modal" id="nick-modal" role="dialog" aria-modal="true" aria-labelledby="nick-title">' +
+        '<div class="nick-hero">' +
+          '<div class="nick-logo">🎓</div>' +
+          '<div class="nick-kicker">' + (isRename ? '닉네임 변경' : '컴활 2급 정복에 오신 걸 환영해요!') + '</div>' +
+          '<h3 id="nick-title">' + (isRename ? '✏️ 새 닉네임을 입력해 주세요' : '👤 닉네임을 정해 주세요') + '</h3>' +
+          '<p class="nick-sub">' + (isRename ? '실시간 온라인 목록과 통계에 이 이름으로 보여요.'
+            : '시작하기 전에 닉네임을 꼭 정해 주세요! (1~12자)<br>실시간 온라인 학습자 목록에 이 이름이 보여요.') + '</p>' +
+        '</div>' +
+        '<div class="nick-field"><input type="text" id="nick-input" maxlength="12" placeholder="예: 컴활합격가즈아" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + h(isRename ? cur : '') + '">' +
+          '<span class="nick-count" id="nick-count">0/12</span></div>' +
+        '<div class="nick-err" id="nick-err"></div>' +
+        '<button class="btn primary wide nick-go" id="nick-go" disabled>' + (isRename ? '저장하기 ✅' : '시작하기 🚀') + '</button>' +
+        (isRename ? '<button class="btn ghost wide" id="nick-cancel" style="margin-top:8px">취소</button>' : '') +
+      '</div>';
+    document.body.appendChild(bd);
+    var input = $('#nick-input', bd), goBtn = $('#nick-go', bd), cnt = $('#nick-count', bd), err = $('#nick-err', bd);
+    function refresh() {
+      var raw = input.value;
+      var v = STORE.cleanNick(raw) || '';
+      var len = (Array.from ? Array.from(v) : v.split('')).length;
+      cnt.textContent = len + '/12';
+      var valid = !!STORE.nicknameValid(raw);
+      goBtn.disabled = !valid;
+      cnt.classList.toggle('ok', valid);
+      err.textContent = (raw.trim().length && !valid) ? '닉네임은 공백 제외 1~12자로 입력해 주세요.' : '';
+    }
+    input.addEventListener('input', refresh);
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !goBtn.disabled) { ev.preventDefault(); goBtn.click(); }
+    });
+    goBtn.addEventListener('click', function () {
+      var v = STORE.nicknameValid(input.value);
+      if (!v) { refresh(); return; }
+      SFX.play('correct');
+      STORE.setNickname(v);
+      bd.remove();
+      refreshChrome();
+      if (route.name === 'home') { try { viewHome($('#main')); } catch (e) {} }
+      else if (route.name === 'stats') { try { viewStats($('#main')); } catch (e) {} }
+      if (!isRename) {
+        openLevelCheckModal(false);
+      } else {
+        toast('✏️ 닉네임을 ' + h(v) + '(으)로 바꿨어요!', 'good', 1800);
+        if (route.name === 'stats') viewStats($('#main'));
+        if (route.name === 'home') viewHome($('#main'));
+      }
+      syncNowSoon(120);
+    });
+    if (isRename) {
+      $('#nick-cancel', bd).addEventListener('click', function () { SFX.play('click'); bd.remove(); });
+    }
+    refresh();
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+    return bd;
+  }
+
+  function openLevelCheckModal(isRetry) {
+    var prev = $('#level-backdrop'); if (prev) prev.remove();
+    var qs = levelQuestions();
+    if (!qs.length) { STORE.skipLevelCheck(); return null; }
+    var L = { qs: qs, idx: 0, correct: 0, locked: false, isRetry: !!isRetry };
+    levelCheckRun = L;
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop level-backdrop';
+    bd.id = 'level-backdrop';
+    bd.setAttribute('data-persist', '1');
+    bd.innerHTML = '<div class="modal level-modal" id="level-modal" role="dialog" aria-modal="true"></div>';
+    document.body.appendChild(bd);
+    var modal = $('#level-modal', bd);
+    STORE.setPresence({ mode: 'levelcheck', subject: null, detail: '수준 체크' });
+    syncNowSoon(200);
+
+    function dots() {
+      var s = '';
+      for (var i = 0; i < L.qs.length; i++) s += '<i class="' + (i < L.idx ? 'done' : (i === L.idx ? 'now' : '')) + '"></i>';
+      return s;
+    }
+    function renderQ() {
+      if (L.idx >= L.qs.length) { renderResult(); return; }
+      var c = L.qs[L.idx];
+      var ord = shuffle([0, 1, 2, 3]);
+      modal.innerHTML =
+        '<div class="level-head">' +
+          '<div class="level-top"><span class="level-kicker">🎯 수준 체크 <small>' + (L.idx + 1) + ' / ' + L.qs.length + '</small></span>' +
+          '<button class="level-skip" id="lc-skip">건너뛰기 →</button></div>' +
+          '<div class="level-dots">' + dots() + '</div>' +
+        '</div>' +
+        '<div class="q-card card level-qcard" id="q-card">' + questionCardHTML({ t: c.t, item: c.item, ord: ord }) + '</div>' +
+        '<div class="level-tip">정답을 고르면 바로 다음 문제로 넘어가요 · 점수는 기록에 남지 않아요!</div>';
+      $('#lc-skip', modal).addEventListener('click', function () { SFX.play('click'); skipCheck(); });
+      $$('.opt', modal).forEach(function (b) {
+        b.addEventListener('click', function () {
+          if (L.locked) return;
+          L.locked = true;
+          var dIdx = parseInt(b.getAttribute('data-idx'), 10);
+          var oIdx = ord[dIdx];
+          var ok = oIdx === c.item.a;
+          if (ok) L.correct += 1;
+          SFX.play(ok ? 'correct' : 'wrong', ok ? L.correct : 0);
+          $$('.opt', modal).forEach(function (x) {
+            var xi = ord[parseInt(x.getAttribute('data-idx'), 10)];
+            x.disabled = true;
+            if (xi === c.item.a) x.classList.add('correct');
+            else if (x === b) x.classList.add('wrong');
+            else x.classList.add('dim');
+          });
+          setTimeout(function () {
+            L.locked = false; L.idx += 1;
+            if (L.idx >= L.qs.length) { finishCheck(); return; }
+            renderQ();
+          }, ok ? 420 : 750);
+        });
+      });
+    }
+    function finishCheck() {
+      var n = L.correct;
+      var level = n <= 1 ? 'beginner' : (n <= 3 ? 'mid' : 'pro');
+      STORE.setLevelResult(level);
+      L.level = level;
+      renderResult();
+      SFX.play('victory'); confettiBurst(120);
+      syncNowSoon(150);
+    }
+    function skipCheck() {
+      STORE.skipLevelCheck();
+      levelCheckRun = null;
+      bd.remove();
+      if (route.name === 'home') { try { viewHome($('#main')); } catch (e) {} }
+      else if (route.name === 'stats') { try { viewStats($('#main')); } catch (e) {} }
+      toast('언제든 📊 통계 탭에서 🎯 수준 체크를 다시 할 수 있어요!', '', 2400);
+      maybeAutoUpdateCheck();
+      syncNowSoon(200);
+    }
+    function renderResult() {
+      var lm = levelMeta(L.level) || levelMeta('beginner');
+      var n = L.correct, total = L.qs.length;
+      var answered = L.level ? true : false;
+      modal.innerHTML =
+        '<div class="level-result ' + lm.cls + '" id="level-result" data-level="' + lm.key + '">' +
+          '<div class="lr-burst"></div>' +
+          '<div class="lr-badge">' + lm.icon + '</div>' +
+          '<div class="lr-kicker">수준 체크 결과</div>' +
+          '<div class="lr-title">' + lm.name + '</div>' +
+          '<div class="lr-score">' + total + '문항 중 <b>' + n + '</b>문항 정답</div>' +
+          '<div class="lr-bar"><i style="width:' + Math.round(n / total * 100) + '%"></i></div>' +
+          '<div class="lr-rec">' + h(lm.rec) + '</div>' +
+          '<div class="lr-actions">' +
+            '<button class="btn primary wide" id="lc-go">' + lm.cta + '</button>' +
+            (lm.altHref ? '<button class="btn primary wide lr-alt" id="lc-go-alt" style="margin-top:8px">' + lm.altCta + '</button>' : '') +
+            '<button class="btn ghost wide" id="lc-home" style="margin-top:8px">🏠 홈으로 둘러보기</button>' +
+          '</div>' +
+          '<div class="small muted" style="margin-top:10px;font-weight:700">통계 탭에서 언제든 다시 할 수 있어요</div>' +
+        '</div>';
+      function leave(href) {
+        SFX.play('click');
+        levelCheckRun = null;
+        bd.remove();
+        maybeAutoUpdateCheck();
+        syncNowSoon(150);
+        go(href);
+      }
+      $('#lc-go', modal).addEventListener('click', function () { leave(lm.href); });
+      var alt = $('#lc-go-alt', modal);
+      if (alt) alt.addEventListener('click', function () { leave(lm.altHref); });
+      $('#lc-home', modal).addEventListener('click', function () { leave('#/home'); });
+    }
+    renderQ();
+    if (isRetry) {
+      // 다시하기: 중간에 닫을 수 있게 상단 닫기 버튼 제공
+      var x = document.createElement('button');
+      x.className = 'modal-close level-x'; x.id = 'lc-close'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕';
+      modal.appendChild(x);
+      x.addEventListener('click', function () { SFX.play('click'); levelCheckRun = null; bd.remove(); });
+    }
+    return bd;
+  }
+
+  /* ---------- 온보딩(첫 실행): 닉네임 → 수준 체크 ---------- */
+  var autoUpdateTried = false;
+  function maybeAutoUpdateCheck() {
+    if (autoUpdateTried) return;
+    var st = STORE.state();
+    if (!st.nickname || !st.levelCheckDone) return;   // 온보딩이 끝난 뒤에만
+    autoUpdateTried = true;
+    requestNotifPermissionIfNeeded();                 // Android 13+ 알림 권한을 온보딩 뒤에 부드럽게 요청
+    if (!updateCanAutoCheck()) return;
+    setTimeout(function () {
+      if (session && session.queue) return;
+      checkForUpdate(false);
+    }, 450);
+  }
+  function maybeOnboarding() {
+    var st = STORE.state();
+    if (!st.nickname) { openNicknameModal(false); return true; }
+    if (!st.levelCheckDone) { openLevelCheckModal(false); return true; }
+    maybeAutoUpdateCheck();
+    return false;
+  }
+  function onboardingBlocking() {
+    var nb = $('#nick-backdrop');
+    if (nb && nb.getAttribute('data-mandatory') === '1') return true;
+    return !!$('#level-backdrop');
+  }
+
+  /* ============================================================
+     v1.0.2 — 🌐 실시간 온라인 상태 동기화 · 원격 관리자 명령
+     ============================================================ */
+  var syncTimerId = null, syncDebounceId = null, syncBusy = false;
+  var PRESENCE_MODES = {
+    home: { icon: '🏠', label: '경로 지도' }, lesson: { icon: '📖', label: '레슨' },
+    boss: { icon: '⚔️', label: '보스 배틀' }, speedrun: { icon: '⚡', label: '실기 함수 스피드런' },
+    ox: { icon: '🃏', label: 'O/X 스피드' }, mc4: { icon: '🎯', label: '4지선다' },
+    exam: { icon: '📝', label: '모의고사' }, review: { icon: '📕', label: '오답노트' },
+    shop: { icon: '🛒', label: '상점' }, stats: { icon: '📊', label: '통계' },
+    compare: { icon: '⚖️', label: '비교도감' }, levelcheck: { icon: '🎯', label: '수준 체크' },
+    friends: { icon: '👥', label: '친구' }
+  };
+  function updatePresenceForRoute() {
+    var p = { mode: route.name, subject: null, detail: '' };
+    switch (route.name) {
+      case 'home': p.mode = 'home'; p.detail = '경로 지도'; break;
+      case 'lesson': p.mode = 'lesson'; p.subject = route.a <= 3 ? 1 : 2; p.detail = 'Unit ' + route.a + '-' + route.b + ' · ' + (unitOf(route.a) ? unitOf(route.a).lessons[route.b - 1] : '레슨'); break;
+      case 'boss': p.mode = 'boss'; p.detail = '보스 선택'; break;
+      case 'bossBattle': p.mode = 'boss'; p.detail = (route.a && route.a.unit ? ('Unit ' + route.a.unit + ' 보스') : '과목별 랜덤 보스'); break;
+      case 'speedrun': p.mode = 'speedrun'; p.detail = '실기 함수 스피드런'; break;
+      case 'ox': p.mode = 'ox'; p.detail = 'O/X 스피드'; break;
+      case 'mc4': p.mode = 'mc4'; p.detail = '4지선다'; break;
+      case 'exam': p.mode = 'exam'; p.detail = '모의고사'; break;
+      case 'review': p.mode = 'review'; p.detail = '오답노트'; break;
+      case 'shop': p.mode = 'shop'; p.detail = '상점'; break;
+      case 'stats': p.mode = 'stats'; p.detail = '통계'; break;
+      case 'compare': p.mode = 'compare'; p.detail = '비교도감'; break;
+      case 'friends': p.mode = 'friends'; p.detail = '친구 탭'; break;
+    }
+    STORE.setPresence(p);
+  }
+  function syncNowSoon(delay) {
+    if (!STORE.API_BASE) return;
+    var d = (delay === undefined) ? 400 : delay;
+    if (syncDebounceId) clearTimeout(syncDebounceId);
+    syncDebounceId = setTimeout(function () { syncDebounceId = null; doSync(); }, d);
+  }
+  function doSync() {
+    if (!STORE.API_BASE) return Promise.resolve(null);
+    try { if (document.visibilityState === 'hidden') return Promise.resolve(null); } catch (e) {}
+    if (syncBusy) return Promise.resolve(null);
+    if (!STORE.state().nickname) return Promise.resolve(null);   // 닉네임 입력 전에는 온라인에 올리지 않음
+    syncBusy = true;
+    return STORE.syncNow().then(function (res) {
+      syncBusy = false;
+      if (res && Array.isArray(res.commands) && res.commands.length) applyServerCommands(res.commands);
+      if (res && Array.isArray(res.cheers) && res.cheers.length) {
+        res.cheers.forEach(function (c) {
+          var fn = String((c && c.from_nick) || '친구').replace(/[<>]/g, '').slice(0, 16);
+          SFX.play('star');
+          toast('👋 ' + h(fn) + '님이 응원해요! 오늘도 파이팅!', 'gold', 3200);
+        });
+      }
+      if (res && res.friend_code) STORE.setFriendCode(res.friend_code);
+      return res;
+    }).catch(function () { syncBusy = false; return null; });
+  }
+  window.CW_SYNC = { now: doSync, soon: syncNowSoon };
+  function startPresenceLoop() {
+    if (!STORE.API_BASE || syncTimerId) return;
+    syncTimerId = setInterval(function () {
+      try { if (document.visibilityState === 'hidden') return; } catch (e) {}
+      doSync();
+    }, 10000);
+    document.addEventListener('visibilitychange', function () {
+      if (document.visibilityState === 'visible') doSync();
+    });
+  }
+  function applyServerCommands(cmds) {
+    var applied = [];
+    cmds.forEach(function (cmd) {
+      if (!cmd || cmd.id === undefined || cmd.id === null) return;
+      if (STORE.hasAppliedCommand(cmd.id)) { applied.push(cmd.id); return; }
+      var args = cmd.args || {};
+      var ok = false;
+      try {
+        if (cmd.type === 'grant_coins') {
+          var amt = clamp(parseInt(args.amount, 10) || 0, 1, 100000);
+          STORE.addCoins(amt);
+          SFX.play('coin'); toast('🪙 관리자 선물! +' + amt + ' 코인', 'gold', 2800);
+          updatePills(true); ok = true;
+        } else if (cmd.type === 'grant_xp') {
+          var x = clamp(parseInt(args.amount, 10) || 0, 1, 100000);
+          var r = STORE.addXp(x);
+          updatePills(false); confettiBurst(90); SFX.play('levelup');
+          toast('⚡ 관리자 선물! +' + x + ' XP', 'gold', 2800);
+          if (r && r.leveledUp) toast('🎉 레벨 업! Lv.' + r.newLevel, 'gold', 2400);
+          ok = true;
+        } else if (cmd.type === 'unlock_all') {
+          STORE.setUnlockedAll();
+          SFX.play('star'); toast('🔓 관리자 권한! 모든 유닛·노드 잠금 해제 완료!', 'gold', 2800);
+          if (route.name === 'home') viewHome($('#main'));
+          ok = true;
+        } else if (cmd.type === 'send_message') {
+          var text = String(args.text === undefined || args.text === null ? '' : args.text).replace(/[<>]/g, '').trim().slice(0, 200);
+          if (text) { showAdminMessage(text, args.title ? String(args.title).replace(/[<>]/g, '').slice(0, 40) : ''); ok = true; }
+        } else if (cmd.type === 'set_streak') {
+          var sn = parseInt(args.streak, 10);
+          if (!isNaN(sn) && sn >= 0 && sn <= 9999) {
+            STORE.setStreak(sn);
+            updatePills(false); SFX.play('levelup');
+            toast('🔥 관리자가 연속 학습일을 ' + sn + '일로 설정했어요!', 'gold', 2800);
+            if (route.name === 'home' || route.name === 'stats' || route.name === 'friends') onRoute();
+            ok = true;
+          }
+        } else if (cmd.type === 'save_streak') {
+          var sres = STORE.saveStreakToday();
+          try { localStorage.setItem('cw_reminder_dismissed_day', STORE.kstTodayStr()); } catch (e) {}
+          updatePills(false); updateReminderBanner();
+          SFX.play('levelup'); confettiBurst(70);
+          showStreakSavedBanner(sres && sres.streak);
+          ok = true;
+        } else if (cmd.type === 'reset_player') {
+          STORE.resetAll(true);
+          closeModals(); clearTimers(); levelCheckRun = null;
+          document.body.setAttribute('data-aura', 'a_default');
+          updatePills(false); renderTabs();
+          toast('♻️ 관리자에 의해 학습 기록이 초기화되었어요', '', 2800);
+          go('#/home'); ok = true;
+        }
+      } catch (e) { ok = false; }
+      if (ok) { STORE.markCommandApplied(cmd.id); applied.push(cmd.id); }
+    });
+    if (applied.length) syncNowSoon(150);
+  }
+  function showStreakSavedBanner(streak) {
+    var prev = $('#streak-saved-banner'); if (prev) prev.remove();
+    var el = document.createElement('div');
+    el.id = 'streak-saved-banner';
+    el.className = 'streak-saved-banner';
+    el.innerHTML = '<span class="ssb-ic">👑</span><div class="ssb-text"><b>관리자가 오늘의 연속 기록을 이어주었어요! 🔥</b><span>연속 ' + (streak || 1) + '일 · 오늘의 23시 알림은 보내지 않아요</span></div>' +
+      '<button class="ssb-x" id="ssb-x" aria-label="닫기">✕</button>';
+    document.body.appendChild(el);
+    var x = $('#ssb-x', el);
+    if (x) x.addEventListener('click', function () { SFX.play('click'); el.remove(); });
+    setTimeout(function () { if (el.parentNode) el.remove(); }, 9000);
+  }
+  function openAdminMessageComposer(clientId, nick) {
+    var prev = $('#admin-msg-compose'); if (prev) prev.remove();
+    var presets = ['화이팅! 관리자가 응원해요 💪', '오늘도 컴활 2급 정복 중! 🔥', '자정 전에 3분만 풀고 연속 기록 지켜요 ⏰', '곧 새 문제가 추가돼요! 기대해 주세요 🎁'];
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop'; bd.id = 'admin-msg-compose';
+    bd.innerHTML = '<div class="modal" style="max-width:440px" id="admin-msg-compose-modal">' +
+      '<div class="modal-head"><h3>📨 ' + h(nick || '학습자') + '님에게 메시지</h3><button class="modal-close" data-x>✕</button></div>' +
+      '<div class="compose-presets">' + presets.map(function (t) { return '<button class="chip compose-preset" data-text="' + h(t) + '">' + h(t) + '</button>'; }).join('') + '</div>' +
+      '<div class="field"><input type="text" id="msg-input" maxlength="120" placeholder="보낼 메시지 (최대 120자)" autocomplete="off"></div>' +
+      '<button class="btn primary wide" id="msg-send">📨 메시지 보내기</button></div>';
+    document.body.appendChild(bd);
+    var input = $('#msg-input', bd), sendBtn = $('#msg-send', bd);
+    $$('[data-x]', bd).forEach(function (b) { b.addEventListener('click', function () { SFX.play('click'); bd.remove(); }); });
+    $$('.compose-preset', bd).forEach(function (b) { b.addEventListener('click', function () { SFX.play('click'); input.value = b.getAttribute('data-text'); try { input.focus(); } catch (e) {} }); });
+    sendBtn.addEventListener('click', function () {
+      var text = input.value.trim();
+      if (!text) { try { input.focus(); } catch (e) {} return; }
+      if (!STORE.API_BASE) { toast('📡 오프라인 모드에서는 보낼 수 없어요', 'bad', 1800); return; }
+      SFX.play('click');
+      STORE.sendAdminCommand(clientId, 'send_message', { text: text }).then(function () {
+        SFX.play('coin'); toast('📤 ' + h(nick || '학습자') + '님에게 메시지를 보냈어요!', 'good', 2200);
+      }).catch(function () { toast('📡 메시지를 보낼 수 없어요. 서버 연결을 확인해 주세요.', 'bad', 2200); });
+      bd.remove();
+    });
+    setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
+    return bd;
+  }
+  function showAdminMessage(text, title) {
+    var prev = $('#admin-msg-modal'); if (prev && prev.parentNode) prev.parentNode.remove();
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop admin-msg-backdrop';
+    bd.id = 'admin-msg-backdrop';
+    bd.innerHTML = '<div class="modal admin-msg-modal" id="admin-msg-modal" role="dialog" aria-modal="true">' +
+      '<div class="admin-msg-icon">📢</div>' +
+      '<div class="admin-msg-kicker">' + h(title || '관리자 메시지') + '</div>' +
+      '<div class="admin-msg-text" id="admin-msg-text"></div>' +
+      '<button class="btn primary wide" id="admin-msg-ok">확인 완료! 👍</button></div>';
+    document.body.appendChild(bd);
+    $('#admin-msg-text', bd).textContent = text;
+    $('#admin-msg-ok', bd).addEventListener('click', function () { SFX.play('click'); bd.remove(); });
+    SFX.play('open');
+  }
+
+
+  /* ============================================================
+     v1.0.2 — 👁️ 눈 편안 테마 · ⏰ 자정 전 연속 학습 알림
+     ============================================================ */
+  var THEME_KEY = 'cw_theme';
+  function currentTheme() { try { return localStorage.getItem(THEME_KEY) === 'eye' ? 'eye' : 'default'; } catch (e) { return 'default'; } }
+  function applyTheme(t) {
+    var eye = (t === 'eye');
+    try { document.documentElement.setAttribute('data-theme', eye ? 'eye' : 'dark'); } catch (e) {}
+    try { localStorage.setItem(THEME_KEY, eye ? 'eye' : 'default'); } catch (e) {}
+    var b = $('#btn-eye');
+    if (b) { b.classList.toggle('on', eye); b.title = eye ? '기본 테마로' : '눈 편안 모드'; b.setAttribute('aria-pressed', eye ? 'true' : 'false'); }
+  }
+  function toggleTheme() {
+    var eye = currentTheme() !== 'eye';
+    applyBackground(eye ? 'eye' : 'default');
+    if (route.name === 'home') renderTopbar();
+    SFX.play('click');
+    toast(eye ? '👁️ 눈 편안 모드 ON — 따뜻한 저자극 색감으로 바꿨어요' : '🌙 기본 다크 테마로 돌아왔어요', 'good', 1900);
+  }
+  var reminderDebugNow = null;
+  function reminderNow() { return reminderDebugNow ? new Date(reminderDebugNow) : new Date(); }
+  function reminderDismissedToday() {
+    try { return localStorage.getItem('cw_reminder_dismissed_day') === STORE.dayStr(reminderNow()); } catch (e) { return false; }
+  }
+  function reminderDue(now) {
+    now = now || reminderNow();
+    if (window.CWAndroid) return false;               // APK 에서는 네이티브 23시 알림이 담당
+    if (STORE.state().reminderEnabled === false) return false;
+    var hr = now.getHours();
+    if (hr < 22) return false;                        // 22:00 ~ 23:59 사이에만 표시
+    var t = STORE.ensureToday();
+    if ((t.solved || 0) > 0) return false;            // 오늘 이미 풀었으면 조용히
+    if (reminderDismissedToday()) return false;
+    return true;
+  }
+  function updateReminderBanner() {
+    var due = false;
+    try { due = reminderDue(); } catch (e) { due = false; }
+    var el = $('#streak-reminder-banner');
+    if (!due) { if (el) el.remove(); return; }
+    if (el) return;
+    el = document.createElement('div');
+    el.id = 'streak-reminder-banner';
+    el.className = 'streak-reminder-banner';
+    el.innerHTML = '<span class="srb-emoji">⏰</span>' +
+      '<div class="srb-text"><b>자정까지 1시간도 안 남았어요!</b><span>오늘 컴활 아직 안 풀었어요 — 딱 3분만 풀고 🔥 연속 기록 지켜요!</span></div>' +
+      '<button class="btn primary sm" id="srb-go">지금 풀기 ▶</button>' +
+      '<button class="srb-x" id="srb-x" aria-label="오늘 하루 숨기기">✕</button>';
+    document.body.appendChild(el);
+    var gb = $('#srb-go', el);
+    if (gb) gb.addEventListener('click', function () {
+      SFX.play('click');
+      var t = STORE.currentTarget();
+      if (t) go(t.boss ? '#/boss/u/' + t.u : '#/lesson/' + t.u + '-' + t.l); else go('#/lesson/1-1');
+    });
+    var xb = $('#srb-x', el);
+    if (xb) xb.addEventListener('click', function () {
+      SFX.play('click');
+      try { localStorage.setItem('cw_reminder_dismissed_day', STORE.dayStr(reminderNow())); } catch (e) {}
+      el.remove();
+    });
+  }
+  function requestNotifPermissionIfNeeded() {
+    try {
+      if (window.CWAndroid && typeof window.CWAndroid.requestNotificationPermission === 'function') {
+        window.CWAndroid.requestNotificationPermission();
+      }
+    } catch (e) {}
+  }
+  window.CW_THEME = { apply: applyTheme, toggle: toggleTheme, current: currentTheme };
+  window.CW_REMINDER = {
+    due: reminderDue, update: updateReminderBanner,
+    setNow: function (iso) { reminderDebugNow = iso || null; updateReminderBanner(); },
+    resetDismiss: function () { try { localStorage.removeItem('cw_reminder_dismissed_day'); } catch (e) {} }
+  };
+
+  /* ============================================================
+     v1.0.2 — 🎨 배경색 고르기 (프리셋 + 자유 색상 + 초기화)
+     ============================================================ */
+  var BG_KEY = 'cw_bg';
+  var BG_VARS = ['--bg1', '--bg2', '--bg3', '--panel', '--panel-solid', '--panel-2', '--line', '--line-strong',
+    '--txt', '--txt-2', '--muted', '--accent', '--accent-2', '--accent-deep', '--glow', '--shadow',
+    '--topbar-bg', '--tab-bg', '--modal-bg', '--modal-bg2', '--sheet-bg', '--sheet-bg2', '--sheet-good1', '--sheet-good2',
+    '--sheet-bad1', '--sheet-bad2', '--win1', '--win2', '--overlay-bg', '--overlay-soft', '--toast-bg',
+    '--upd1', '--upd2', '--grad-b', '--grad-c', '--good', '--bad', '--gold'];
+  var BG_PRESETS = [
+    { key: 'default', name: '기본 딥네이비', swatch: '#0b1220', mode: 'default' },
+    { key: 'eye', name: '따뜻한 크림 (눈 편안)', swatch: '#1e1710', mode: 'eye' },
+    { key: 'sage', name: '올리브 세이지', swatch: '#151d14', vars: {
+      bg1: '#121a12', bg2: '#19241a', bg3: '#233324', panel: 'rgba(34,48,35,.76)', 'panel-solid': '#243328', 'panel-2': 'rgba(46,64,47,.76)',
+      line: 'rgba(190,220,180,.15)', 'line-strong': 'rgba(190,220,180,.3)', txt: '#eef4e6', 'txt-2': '#c9d6bd', muted: '#96a88c',
+      accent: '#a3c76d', 'accent-2': '#6e9a45', 'accent-deep': '#3f6326', glow: 'rgba(163,199,109,.22)', shadow: '0 18px 50px rgba(0,0,0,.42)',
+      'topbar-bg': 'rgba(14,22,14,.8)', 'tab-bg': 'rgba(14,22,14,.82)', 'modal-bg': '#243326', 'modal-bg2': '#131b13',
+      'sheet-bg': '#22301f', 'sheet-bg2': '#121a11', 'sheet-good1': '#1e3320', 'sheet-good2': '#0f1e11', 'sheet-bad1': '#3a2622', 'sheet-bad2': '#1f1210',
+      win1: '#27392a', win2: '#131c13', 'overlay-bg': 'rgba(6,10,6,.74)', 'overlay-soft': 'rgba(6,10,6,.55)', 'toast-bg': 'rgba(20,30,18,.96)',
+      upd1: 'rgba(40,56,40,.97)', upd2: 'rgba(16,24,16,.98)', 'grad-b': 'rgba(120,170,90,.16)', 'grad-c': 'rgba(200,190,100,.1)',
+      good: '#9cc85a', bad: '#d97b5f', gold: '#e8c46a' } },
+    { key: 'purple', name: '미드나잇 퍼플', swatch: '#170f2b', vars: {
+      bg1: '#120b24', bg2: '#1b1134', bg3: '#27194a', panel: 'rgba(38,28,68,.76)', 'panel-solid': '#231a3e', 'panel-2': 'rgba(54,40,92,.76)',
+      line: 'rgba(200,180,245,.15)', 'line-strong': 'rgba(200,180,245,.3)', txt: '#f0eaff', 'txt-2': '#cbbde8', muted: '#9a8cbb',
+      accent: '#c39bff', 'accent-2': '#8055e0', 'accent-deep': '#4e2fa0', glow: 'rgba(195,155,255,.22)', shadow: '0 18px 50px rgba(0,0,0,.45)',
+      'topbar-bg': 'rgba(14,10,28,.8)', 'tab-bg': 'rgba(14,10,28,.82)', 'modal-bg': '#2a1f4a', 'modal-bg2': '#130d24',
+      'sheet-bg': '#241a44', 'sheet-bg2': '#120c24', 'sheet-good1': '#1a2e2a', 'sheet-good2': '#0d1a18', 'sheet-bad1': '#3a1a2c', 'sheet-bad2': '#1e0d17',
+      win1: '#2b2050', win2: '#140e28', 'overlay-bg': 'rgba(6,4,14,.76)', 'overlay-soft': 'rgba(6,4,14,.55)', 'toast-bg': 'rgba(22,16,40,.96)',
+      upd1: 'rgba(42,30,72,.97)', upd2: 'rgba(16,11,32,.98)', 'grad-b': 'rgba(140,100,240,.2)', 'grad-c': 'rgba(80,180,220,.1)',
+      good: '#9fd36a', bad: '#e57a8c', gold: '#ecc96f' } },
+    { key: 'charcoal', name: '차콜 그레이', swatch: '#18191c', vars: {
+      bg1: '#151619', bg2: '#1c1e22', bg3: '#272a30', panel: 'rgba(38,41,47,.78)', 'panel-solid': '#25282e', 'panel-2': 'rgba(54,58,66,.78)',
+      line: 'rgba(210,215,225,.14)', 'line-strong': 'rgba(210,215,225,.28)', txt: '#eef0f4', 'txt-2': '#c6cbd4', muted: '#8f97a4',
+      accent: '#9cc3e6', 'accent-2': '#5b86b3', 'accent-deep': '#345a80', glow: 'rgba(156,195,230,.2)', shadow: '0 18px 50px rgba(0,0,0,.45)',
+      'topbar-bg': 'rgba(17,18,21,.82)', 'tab-bg': 'rgba(17,18,21,.84)', 'modal-bg': '#2a2d34', 'modal-bg2': '#17191d',
+      'sheet-bg': '#24272d', 'sheet-bg2': '#141619', 'sheet-good1': '#1d2e20', 'sheet-good2': '#0f1a11', 'sheet-bad1': '#3a1f1f', 'sheet-bad2': '#1f1010',
+      win1: '#2b2f37', win2: '#17191d', 'overlay-bg': 'rgba(8,9,11,.74)', 'overlay-soft': 'rgba(8,9,11,.55)', 'toast-bg': 'rgba(26,28,32,.96)',
+      upd1: 'rgba(44,48,56,.97)', upd2: 'rgba(18,20,24,.98)', 'grad-b': 'rgba(120,150,190,.14)', 'grad-c': 'rgba(160,160,170,.08)',
+      good: '#98c76a', bad: '#df7b73', gold: '#e6c36e' } },
+    { key: 'forest', name: '포레스트 그린', swatch: '#0f2318', vars: {
+      bg1: '#0c1c12', bg2: '#12291b', bg3: '#1b3a27', panel: 'rgba(24,52,36,.78)', 'panel-solid': '#193424', 'panel-2': 'rgba(34,68,48,.78)',
+      line: 'rgba(160,225,185,.15)', 'line-strong': 'rgba(160,225,185,.3)', txt: '#e9f5ec', 'txt-2': '#bfd9c6', muted: '#89a894',
+      accent: '#6fd39a', 'accent-2': '#2e9a64', 'accent-deep': '#1b6542', glow: 'rgba(111,211,154,.2)', shadow: '0 18px 50px rgba(0,0,0,.44)',
+      'topbar-bg': 'rgba(10,22,14,.82)', 'tab-bg': 'rgba(10,22,14,.84)', 'modal-bg': '#1c3a28', 'modal-bg2': '#0c1a11',
+      'sheet-bg': '#183323', 'sheet-bg2': '#0b1a11', 'sheet-good1': '#16382a', 'sheet-good2': '#0a1f16', 'sheet-bad1': '#3a2222', 'sheet-bad2': '#1e1010',
+      win1: '#1e3f2b', win2: '#0d1d13', 'overlay-bg': 'rgba(4,10,6,.76)', 'overlay-soft': 'rgba(4,10,6,.55)', 'toast-bg': 'rgba(14,30,20,.96)',
+      upd1: 'rgba(28,58,40,.97)', upd2: 'rgba(10,22,14,.98)', 'grad-b': 'rgba(70,180,120,.16)', 'grad-c': 'rgba(150,200,100,.08)',
+      good: '#86d16e', bad: '#e07f6e', gold: '#e9c76a' } },
+    { key: 'burgundy', name: '로즈 버건디', swatch: '#2a1118', vars: {
+      bg1: '#200d13', bg2: '#2d131c', bg3: '#401b27', panel: 'rgba(58,26,36,.78)', 'panel-solid': '#361722', 'panel-2': 'rgba(76,36,48,.78)',
+      line: 'rgba(240,190,200,.15)', 'line-strong': 'rgba(240,190,200,.3)', txt: '#f8eaee', 'txt-2': '#dcc0c8', muted: '#ac8b95',
+      accent: '#e88aa0', 'accent-2': '#b44d6a', 'accent-deep': '#7a2a44', glow: 'rgba(232,138,160,.2)', shadow: '0 18px 50px rgba(0,0,0,.46)',
+      'topbar-bg': 'rgba(26,10,16,.82)', 'tab-bg': 'rgba(26,10,16,.84)', 'modal-bg': '#3d1b28', 'modal-bg2': '#1d0c13',
+      'sheet-bg': '#361a24', 'sheet-bg2': '#1b0c12', 'sheet-good1': '#1e2e22', 'sheet-good2': '#101a12', 'sheet-bad1': '#43202a', 'sheet-bad2': '#220f15',
+      win1: '#421e2c', win2: '#1f0d15', 'overlay-bg': 'rgba(10,4,6,.76)', 'overlay-soft': 'rgba(10,4,6,.55)', 'toast-bg': 'rgba(32,14,20,.96)',
+      upd1: 'rgba(62,28,40,.97)', upd2: 'rgba(24,10,16,.98)', 'grad-b': 'rgba(200,90,120,.18)', 'grad-c': 'rgba(220,150,120,.08)',
+      good: '#9fd07a', bad: '#ef8a84', gold: '#ecc777' } },
+    { key: 'sky', name: '파스텔 스카이 (밝음)', swatch: '#dcebf7', light: true, vars: {
+      bg1: '#e8f2fb', bg2: '#d9e9f7', bg3: '#c9def2', panel: 'rgba(255,255,255,.7)', 'panel-solid': '#f6fafd', 'panel-2': 'rgba(240,247,253,.8)',
+      line: 'rgba(40,70,110,.14)', 'line-strong': 'rgba(40,70,110,.28)', txt: '#172436', 'txt-2': '#33465e', muted: '#5d7189',
+      accent: '#2b7fc4', 'accent-2': '#3a5fd0', 'accent-deep': '#1d5a94', glow: 'rgba(43,127,196,.18)', shadow: '0 14px 34px rgba(40,70,110,.16)',
+      'topbar-bg': 'rgba(246,251,255,.82)', 'tab-bg': 'rgba(240,247,253,.86)', 'modal-bg': '#f8fbff', 'modal-bg2': '#e7f1fa',
+      'sheet-bg': '#f4f9fe', 'sheet-bg2': '#e3eef8', 'sheet-good1': '#e3f5e6', 'sheet-good2': '#cdebd2', 'sheet-bad1': '#fbe4e4', 'sheet-bad2': '#f4cccc',
+      win1: '#f8fbff', win2: '#e4eff9', 'overlay-bg': 'rgba(30,50,80,.42)', 'overlay-soft': 'rgba(30,50,80,.28)', 'toast-bg': 'rgba(250,253,255,.97)',
+      upd1: 'rgba(248,251,255,.98)', upd2: 'rgba(226,239,250,.99)', 'grad-b': 'rgba(255,220,150,.35)', 'grad-c': 'rgba(150,210,240,.3)',
+      good: '#2e9b4f', bad: '#c94141', gold: '#a8710a' } }
+  ];
+  var _bgCustomVars = null;
+  function _hexToRgb(hex) {
+    var m = String(hex || '').replace('#', '').match(/^([0-9a-f]{6})$/i);
+    if (!m) return null;
+    var n = parseInt(m[1], 16);
+    return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+  }
+  function _mix(c1, c2, t) { return [Math.round(c1[0] + (c2[0] - c1[0]) * t), Math.round(c1[1] + (c2[1] - c1[1]) * t), Math.round(c1[2] + (c2[2] - c1[2]) * t)]; }
+  function _rgb(c) { return 'rgb(' + c[0] + ',' + c[1] + ',' + c[2] + ')'; }
+  function _rgba(c, a) { return 'rgba(' + c[0] + ',' + c[1] + ',' + c[2] + ',' + a + ')'; }
+  function _lum(c) { return (0.2126 * c[0] + 0.7152 * c[1] + 0.0722 * c[2]) / 255; }
+  function customVarsFromHex(hex) {
+    var c = _hexToRgb(hex); if (!c) return null;
+    var dark = _lum(c) < 0.5;
+    if (dark) {
+      return {
+        bg1: _rgb(c), bg2: _rgb(_mix(c, [255, 255, 255], 0.06)), bg3: _rgb(_mix(c, [255, 255, 255], 0.13)),
+        panel: _rgba(_mix(c, [255, 255, 255], 0.1), 0.74), 'panel-solid': _rgb(_mix(c, [255, 255, 255], 0.1)), 'panel-2': _rgba(_mix(c, [255, 255, 255], 0.16), 0.76),
+        line: 'rgba(230,236,246,.15)', 'line-strong': 'rgba(230,236,246,.3)', txt: '#eef2f8', 'txt-2': '#cad3e0', muted: '#97a3b6',
+        accent: '#7cc4f2', 'accent-2': '#5a7fe0', 'accent-deep': '#2e57a8', glow: 'rgba(124,196,242,.2)', shadow: '0 18px 50px rgba(0,0,0,.44)',
+        'topbar-bg': _rgba(_mix(c, [0, 0, 0], 0.25), 0.82), 'tab-bg': _rgba(_mix(c, [0, 0, 0], 0.25), 0.84),
+        'modal-bg': _rgb(_mix(c, [255, 255, 255], 0.12)), 'modal-bg2': _rgb(_mix(c, [0, 0, 0], 0.32)),
+        'sheet-bg': _rgb(_mix(c, [255, 255, 255], 0.1)), 'sheet-bg2': _rgb(_mix(c, [0, 0, 0], 0.28)),
+        'sheet-good1': '#1c3122', 'sheet-good2': '#0e1b12', 'sheet-bad1': '#3a1f22', 'sheet-bad2': '#1f1012',
+        win1: _rgb(_mix(c, [255, 255, 255], 0.13)), win2: _rgb(_mix(c, [0, 0, 0], 0.3)),
+        'overlay-bg': 'rgba(4,8,14,.74)', 'overlay-soft': 'rgba(4,8,14,.55)', 'toast-bg': _rgba(_mix(c, [0, 0, 0], 0.15), 0.96),
+        upd1: _rgba(_mix(c, [255, 255, 255], 0.12), 0.97), upd2: _rgba(_mix(c, [0, 0, 0], 0.3), 0.98),
+        'grad-b': 'rgba(120,150,220,.16)', 'grad-c': 'rgba(80,180,160,.1)', good: '#96cd68', bad: '#e07c74', gold: '#e9c56e'
+      };
+    }
+    return {
+      bg1: _rgb(c), bg2: _rgb(_mix(c, [0, 0, 0], 0.05)), bg3: _rgb(_mix(c, [0, 0, 0], 0.1)),
+      panel: 'rgba(255,255,255,.7)', 'panel-solid': _rgb(_mix(c, [255, 255, 255], 0.55)), 'panel-2': 'rgba(255,255,255,.82)',
+      line: 'rgba(30,50,80,.15)', 'line-strong': 'rgba(30,50,80,.3)', txt: '#14202e', 'txt-2': '#2e3f55', muted: '#566a82',
+      accent: '#1f6fb5', 'accent-2': '#3455c4', 'accent-deep': '#164a80', glow: 'rgba(31,111,181,.18)', shadow: '0 14px 34px rgba(30,50,80,.18)',
+      'topbar-bg': 'rgba(250,253,255,.84)', 'tab-bg': 'rgba(244,250,255,.88)',
+      'modal-bg': _rgb(_mix(c, [255, 255, 255], 0.6)), 'modal-bg2': _rgb(_mix(c, [255, 255, 255], 0.45)),
+      'sheet-bg': _rgb(_mix(c, [255, 255, 255], 0.55)), 'sheet-bg2': _rgb(_mix(c, [255, 255, 255], 0.4)),
+      'sheet-good1': '#e3f5e6', 'sheet-good2': '#cdebd2', 'sheet-bad1': '#fbe4e4', 'sheet-bad2': '#f4cccc',
+      win1: _rgb(_mix(c, [255, 255, 255], 0.62)), win2: _rgb(_mix(c, [255, 255, 255], 0.45)),
+      'overlay-bg': 'rgba(30,45,70,.4)', 'overlay-soft': 'rgba(30,45,70,.26)', 'toast-bg': 'rgba(252,254,255,.97)',
+      upd1: 'rgba(252,254,255,.98)', upd2: 'rgba(232,242,250,.99)',
+      'grad-b': 'rgba(255,230,170,.4)', 'grad-c': 'rgba(170,220,250,.3)', good: '#237d42', bad: '#bf3b3b', gold: '#946208'
+    };
+  }
+  function currentBgKey() { try { return localStorage.getItem(BG_KEY) || 'default'; } catch (e) { return 'default'; } }
+  function _clearBgVars() {
+    try { BG_VARS.forEach(function (v) { document.documentElement.style.removeProperty(v); }); } catch (e) {}
+  }
+  function applyBackground(key) {
+    key = key || 'default';
+    var dec = document.documentElement;
+    _clearBgVars();
+    try { localStorage.setItem(BG_KEY, key); } catch (e) {}
+    if (key === 'eye') {
+      applyTheme('eye');
+      try { dec.removeAttribute('data-bg'); } catch (e) {}
+      return;
+    }
+    if (key === 'default') {
+      applyTheme('default');
+      try { dec.removeAttribute('data-bg'); } catch (e) {}
+      return;
+    }
+    var vars = null;
+    if (key.indexOf('custom:') === 0) vars = customVarsFromHex(key.slice(7));
+    else {
+      var p = BG_PRESETS.filter(function (x) { return x.key === key; })[0];
+      if (p && p.vars) vars = p.vars;
+    }
+    if (!vars) { applyBackground('default'); return; }
+    applyTheme('default');
+    try { dec.setAttribute('data-bg', key.indexOf('custom:') === 0 ? 'custom' : key); } catch (e) {}
+    Object.keys(vars).forEach(function (k) { try { dec.style.setProperty(k.indexOf('--') === 0 ? k : ('--' + k), vars[k]); } catch (e) {} });
+    // 밝은 배경이면 어두운 글자색 계열 그림자/스크롤바도 살짝 조정
+    var b = $('#btn-bg');
+    if (b) b.classList.toggle('on', true);
+  }
+  function applySavedBackground() { applyBackground(currentBgKey()); }
+  function openBgPicker() {
+    var prev = $('#bg-backdrop'); if (prev) prev.remove();
+    var cur = currentBgKey();
+    var curHex = cur.indexOf('custom:') === 0 ? cur.slice(7) : '#0b1220';
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop bg-backdrop'; bd.id = 'bg-backdrop';
+    bd.innerHTML =
+      '<div class="modal bg-modal" id="bg-modal" role="dialog" aria-modal="true">' +
+        '<div class="modal-head"><h3>🎨 배경색 고르기</h3><button class="modal-close" data-x>✕</button></div>' +
+        '<div class="small muted" style="font-weight:700;margin-bottom:10px">마음에 드는 배경을 고르면 글자 대비가 자동으로 맞춰져요! (선택은 이 기기에 저장돼요)</div>' +
+        '<div class="bg-swatches" id="bg-swatches">' +
+          BG_PRESETS.map(function (p) {
+            var on = (cur === p.key) || (p.key === 'eye' && cur === 'eye') || (p.key === 'default' && cur === 'default');
+            return '<button class="bg-swatch' + (on ? ' active' : '') + '" data-bgkey="' + p.key + '">' +
+              '<span class="bg-dot" style="background:' + p.swatch + '"></span><span class="bg-name">' + h(p.name) + '</span>' + (on ? '<span class="bg-check">✓</span>' : '') + '</button>';
+          }).join('') +
+        '</div>' +
+        '<div class="bg-custom-row"><label class="bg-custom-label" for="bg-color">🎨 내가 원하는 색 직접 고르기</label>' +
+          '<input type="color" id="bg-color" value="' + (cur.indexOf('custom:') === 0 ? curHex : '#12243d') + '">' +
+          '<span class="small muted" style="font-weight:700" id="bg-hex-label">' + h(curHex.toUpperCase()) + '</span></div>' +
+        '<div class="bg-actions">' +
+          '<button class="btn primary wide" id="bg-apply-custom">🎨 이 색으로 적용하기</button>' +
+          '<button class="btn ghost wide" id="bg-reset" style="margin-top:8px">↩️ 기본으로 되돌리기</button>' +
+        '</div>' +
+      '</div>';
+    document.body.appendChild(bd);
+    function close() { SFX.play('click'); bd.remove(); }
+    $$('[data-x]', bd).forEach(function (b) { b.addEventListener('click', close); });
+    $$('.bg-swatch', bd).forEach(function (b) {
+      b.addEventListener('click', function () {
+        SFX.play('click');
+        applyBackground(b.getAttribute('data-bgkey'));
+        openBgPicker();
+        toast('🎨 배경색을 바꿨어요!', 'good', 1500);
+      });
+    });
+    var color = $('#bg-color', bd), hexLabel = $('#bg-hex-label', bd);
+    color.addEventListener('input', function () { hexLabel.textContent = String(color.value || '').toUpperCase(); });
+    $('#bg-apply-custom', bd).addEventListener('click', function () {
+      var v = String(color.value || '').toLowerCase();
+      if (!_hexToRgb(v)) { toast('색상을 다시 골라 주세요!', 'bad', 1500); return; }
+      SFX.play('click');
+      applyBackground('custom:' + v);
+      openBgPicker();
+      toast('🎨 내 배경색으로 바꿨어요! (' + v.toUpperCase() + ')', 'good', 1600);
+    });
+    $('#bg-reset', bd).addEventListener('click', function () {
+      SFX.play('click');
+      applyBackground('default');
+      openBgPicker();
+      toast('↩️ 기본 딥네이비 배경으로 되돌렸어요!', 'good', 1600);
+    });
+    return bd;
+  }
+  window.CW_BG = { presets: BG_PRESETS, apply: applyBackground, open: openBgPicker, current: currentBgKey, customVars: customVarsFromHex };
+
+  /* ============================================================
+     v1.0.2 — 👥 친구 탭 (친구 코드 · 닉네임 추가 · 응원하기)
+     ============================================================ */
+  function copyTextFallback(text) {
+    try {
+      var ta = document.createElement('textarea');
+      ta.value = text; ta.style.position = 'fixed'; ta.style.opacity = '0';
+      document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove();
+      return true;
+    } catch (e) { return false; }
+  }
+  function viewFriends(main) {
+    var st = STORE.state();
+    var cached = STORE.cachedFriends();
+    var vstate = {
+      loading: !cached, offline: false, seq: 0, flash: null,
+      data: cached ? { me: cached.me || null, friends: cached.friends || [] } : { me: null, friends: [] }
+    };
+    function myCode() { return (vstate.data && vstate.data.me && vstate.data.me.friend_code) || STORE.state().friendCode || ''; }
+    function load(showSpin) {
+      if (!STORE.API_BASE) { vstate.loading = false; vstate.offline = true; draw(); return; }
+      if (showSpin) vstate.loading = true;
+      var seq = ++vstate.seq;
+      if (showSpin) draw();
+      STORE.fetchFriends().then(function (j) {
+        if (seq !== vstate.seq) return;
+        vstate.loading = false; vstate.offline = false;
+        if (j && j.ok) vstate.data = { me: j.me || null, friends: j.friends || [] };
+        draw();
+      }).catch(function () {
+        if (seq !== vstate.seq) return;
+        vstate.loading = false; vstate.offline = true; draw();
+      });
+    }
+    function draw() {
+      var friends = (vstate.data && vstate.data.friends) || [];
+      var st2 = STORE.state();
+      var lm = levelMeta(st2.level);
+      var code = myCode();
+      var html = '<div class="section-title">👥 친구</div>' +
+        '<div class="card friend-me-card">' +
+          '<div class="fm-left"><div class="fm-avatar">' + (lm ? lm.icon : '👤') + '</div><div class="fm-info">' +
+            '<div class="fm-nick">' + h(st2.nickname || '게스트') + '</div>' +
+            '<div class="small muted" style="font-weight:700">' + (lm ? lm.name + ' · ' : '') + '🔥 ' + STORE.effectiveStreak() + '일 · ⚡ ' + st2.xp + ' XP · 🪙 ' + st2.coins + '</div></div>' +
+            '<button class="btn ghost sm" id="btn-rename-friends">✏️ 이름 변경</button></div>' +
+          '<div class="fm-code-box"><div class="fm-code-col"><span class="fm-code-label">내 친구 코드</span><b class="fm-code" id="my-friend-code">' + (code ? h(code) : '······') + '</b></div>' +
+            '<button class="btn primary sm" id="btn-copy-code"' + (code ? '' : ' disabled') + '>📋 코드 복사</button></div>' +
+          '<div class="small muted fm-hint">친구에게 내 코드 6자리를 알려 주세요. 아래에 친구의 <b>코드</b>나 <b>정확한 닉네임</b>을 입력하면 친구로 추가돼요!</div>' +
+        '</div>' +
+        '<div class="card friend-add-card">' +
+          '<div class="friend-add-row"><input type="text" id="friend-query" maxlength="24" placeholder="친구 코드 6자리 또는 닉네임" autocomplete="off" autocapitalize="characters" spellcheck="false">' +
+          '<button class="btn primary" id="btn-add-friend">➕ 친구 추가</button></div>' +
+          '<div class="small ' + (vstate.flash ? vstate.flash.cls : '') + '" id="friend-add-msg" style="min-height:18px;font-weight:800;margin-top:4px">' + (vstate.flash ? h(vstate.flash.text) : '') + '</div>' +
+        '</div>';
+      if (vstate.offline) html += '<div class="friend-offline">🟡 오프라인 상태예요 — 저장해 둔 친구 목록을 보여 드려요. 연결되면 최신 정보로 바뀌어요.</div>';
+      html += '<div class="card friend-list-card"><div class="friend-list-head"><span class="section-title" style="font-size:16px;margin:0">내 친구 <span class="online-count">' + friends.length + '명</span></span>' +
+        '<button class="btn ghost sm" id="btn-refresh-friends">🔄 새로고침</button></div><div id="friend-list"></div></div>' +
+        '<div class="small muted" style="font-weight:700;line-height:1.6;padding:0 4px">👋 응원하기를 누르면 친구가 다음 접속 때 “○○님이 응원해요! 오늘도 파이팅!” 알림을 받아요.</div>';
+      main.innerHTML = html;
+
+      var listEl = $('#friend-list', main);
+      if (vstate.loading && !friends.length) {
+        listEl.innerHTML = '<div class="friend-empty">⏳ 친구 목록을 불러오는 중이에요…</div>';
+      } else if (!friends.length) {
+        listEl.innerHTML = '<div class="friend-empty"><div class="fe-emoji">🫂</div><b>아직 친구가 없어요!</b><span>위에서 친구 코드나 닉네임으로 친구를 추가해 보세요.<br>친구의 연속일·XP·오늘 푼 문제를 한눈에 보고 👋 응원할 수 있어요!</span></div>';
+      } else {
+        listEl.innerHTML = friends.map(function (f) {
+          var flm = levelMeta(f.level);
+          var dot = f.online ? '<span class="fr-dot online"></span>온라인' : '<span class="fr-dot"></span>오프라인';
+          var solvedTxt = f.today_solved ? '<span class="fr-today done">✅ 오늘 풀었어요</span>' : '<span class="fr-today">⏳ 오늘 아직</span>';
+          var doing = (f.online && f.detail) ? '<div class="fr-doing">' + ((PRESENCE_MODES[f.mode] || {}).icon || '🎮') + ' 지금 <b>' + h(f.detail) + '</b></div>' : '';
+          return '<div class="friend-card" data-fid="' + h(f.client_id) + '">' +
+            '<div class="fr-top"><div class="fr-avatar">' + (flm ? flm.icon : '👤') + '</div><b class="fr-nick">' + h(f.nickname || '익명') + '</b>' +
+              (flm ? '<span class="chip lvl-chip ' + flm.cls + '">' + flm.icon + ' ' + flm.name + '</span>' : '') +
+              '<span class="fr-status">' + dot + '</span></div>' +
+            '<div class="fr-stats"><span>🔥 <b>' + (f.streak || 0) + '일</b></span><span>⚡ <b>' + (f.xp || 0) + ' XP</b></span><span>🎯 <b>' + (f.accuracy || 0) + '%</b></span>' + solvedTxt + '</div>' +
+            doing +
+            '<div class="fr-actions"><button class="btn primary sm fr-cheer" data-fid="' + h(f.client_id) + '" data-nick="' + h(f.nickname || '친구') + '">👋 응원하기</button>' +
+              '<button class="btn ghost sm fr-remove" data-fid="' + h(f.client_id) + '" data-nick="' + h(f.nickname || '친구') + '">삭제</button></div>' +
+          '</div>';
+        }).join('');
+      }
+      bind();
+    }
+    function bind() {
+      var copyBtn = $('#btn-copy-code', main);
+      if (copyBtn) copyBtn.addEventListener('click', function () {
+        var c = myCode(); if (!c) return;
+        SFX.play('click');
+        var done = function () { toast('📋 친구 코드 ' + h(c) + ' 복사 완료!', 'good', 1600); };
+        try {
+          if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(c).then(done).catch(function () { copyTextFallback(c); done(); });
+          else { copyTextFallback(c); done(); }
+        } catch (e) { copyTextFallback(c); done(); }
+      });
+      var rn = $('#btn-rename-friends', main);
+      if (rn) rn.addEventListener('click', function () { SFX.play('open'); openNicknameModal(true); });
+      var qInput = $('#friend-query', main), addBtn = $('#btn-add-friend', main), addMsg = $('#friend-add-msg', main);
+      function setMsg(txt, cls) { if (!addMsg) return; addMsg.textContent = txt; addMsg.className = 'small ' + (cls || ''); }
+      function doAdd() {
+        if (!qInput || !addBtn) return;
+        var q = STORE.cleanNick(qInput.value);
+        if (!q) { setMsg('친구 코드나 닉네임을 입력해 주세요.', 'bad-txt'); qInput.focus(); return; }
+        if (!STORE.API_BASE) { setMsg('📡 오프라인에서는 친구를 추가할 수 없어요.', 'bad-txt'); return; }
+        addBtn.disabled = true; setMsg('⏳ 친구를 찾는 중…', '');
+        STORE.addFriend(q).then(function (j) {
+          addBtn.disabled = false;
+          if (j && j.ok) {
+            SFX.play('correct');
+            var okMsg = j.already ? '이미 친구예요! 👥' : ('✅ ' + (j.friend.nickname || '친구') + '님을 친구로 추가했어요!');
+            vstate.flash = { text: okMsg, cls: 'good-txt' };
+            setMsg(okMsg, 'good-txt');
+            qInput.value = '';
+            load(false);
+          } else {
+            SFX.play('wrong');
+            setMsg('❌ ' + ((j && j.message) || '친구를 찾지 못했어요. 코드·닉네임을 확인해 주세요.'), 'bad-txt');
+          }
+        }).catch(function () { addBtn.disabled = false; setMsg('📡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.', 'bad-txt'); });
+      }
+      if (addBtn) addBtn.addEventListener('click', doAdd);
+      if (qInput) qInput.addEventListener('keydown', function (ev) { if (ev.key === 'Enter') { ev.preventDefault(); doAdd(); } });
+      if (qInput) qInput.addEventListener('input', function () { vstate.flash = null; });
+      var rf = $('#btn-refresh-friends', main);
+      if (rf) rf.addEventListener('click', function () { SFX.play('click'); load(true); });
+      $$('.fr-cheer', main).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var fid = b.getAttribute('data-fid'), nick = b.getAttribute('data-nick');
+          if (!STORE.API_BASE) { toast('📡 오프라인에서는 응원을 보낼 수 없어요.', 'bad', 1800); return; }
+          b.disabled = true;
+          STORE.cheerFriend(fid).then(function (j) {
+            b.disabled = false;
+            if (j && j.ok) { SFX.play('star'); b.textContent = '👋 응원 보냄!'; toast('👋 ' + h(nick) + '님에게 응원을 보냈어요!', 'good', 2000); }
+            else { SFX.play('wrong'); toast('📡 ' + h((j && j.message) || '응원을 보내지 못했어요.'), 'bad', 1900); }
+          }).catch(function () { b.disabled = false; toast('📡 오프라인이라 응원을 보내지 못했어요.', 'bad', 1900); });
+        });
+      });
+      $$('.fr-remove', main).forEach(function (b) {
+        b.addEventListener('click', function () {
+          var fid = b.getAttribute('data-fid'), nick = b.getAttribute('data-nick');
+          openConfirm('친구 삭제', '“' + nick + '”님을 친구 목록에서 삭제할까요?', '삭제', function () {
+            STORE.removeFriend(fid).then(function () { toast('친구를 삭제했어요.', '', 1400); load(false); })
+              .catch(function () { toast('📡 오프라인에서는 삭제할 수 없어요.', 'bad', 1700); });
+          });
+        });
+      });
+    }
+    draw();
+    load(true);
+    interval(function () {
+      var ae = document.activeElement;
+      if (ae && ae.id === 'friend-query') return;
+      if (!$('#friend-list')) return;
+      load(false);
+    }, 15000);
+  }
+
+  /* ============================================================
+     v1.0.2 — 🐛 버그신고 (필터 + 접수)
+     ============================================================ */
+  var BUG_CATS = ['문제 오류', '화면·UI', '소리·알림', '친구·온라인', '기타'];
+  var BUG_PROFANITY = ['시발', '씨발', 'ㅅㅂ', 'ㅆㅂ', '개새끼', '새끼', '병신', 'ㅂㅅ', '지랄', '염병', '좆', '씹', '미친놈', '미친년', '개같', '뒤져', '뒤질', '꺼져', '닥쳐', '느금', '닝겐', 'fuck', 'shit', 'bitch', 'asshole'];
+  var BUG_URL_RE = /(https?:\/\/|www\.|t\.me\/|bit\.ly\/|[a-z0-9-]+\.(com|net|org|kr|xyz|shop|top|ru|info|me)(\b|\/))/i;
+  var lastQuestionId = null;
+  function bugClientFilter(raw) {
+    var s = String(raw === undefined || raw === null ? '' : raw).replace(/[\u0000-\u001f\u007f<>]/g, '').trim();
+    if (s.length < 5) return '내용이 너무 짧아요. 5자 이상으로 자세히 적어 주세요.';
+    if (s.length > 300) return '내용은 300자 이하로 적어 주세요.';
+    var flat = s.replace(/\s+/g, '').toLowerCase();
+    for (var i = 0; i < BUG_PROFANITY.length; i++) if (flat.indexOf(BUG_PROFANITY[i]) >= 0) return '불편한 표현은 남길 수 없어요. 정중한 표현으로 다시 적어 주세요.';
+    if (BUG_URL_RE.test(s)) return '링크·광고성 주소는 신고에 넣을 수 없어요. 문제 내용만 적어 주세요.';
+    if (/(.)\1{4,}/.test(flat)) return '같은 글자가 너무 많이 반복됐어요. 내용을 조금만 정리해 주세요.';
+    if (flat.length > 0 && flat.split('').filter(function (ch, idx, a) { return a.indexOf(ch) === idx; }).length <= 2) return '내용을 조금 더 자세히 적어 주세요.';
+    return null;
+  }
+  function currentBugContext() {
+    var pr = STORE.getPresence();
+    var ctx = { mode: pr.mode || route.name, detail: pr.detail || '', screen: route.name, version: APP_VERSION };
+    if (lastQuestionId) ctx.question_id = lastQuestionId;
+    return ctx;
+  }
+  function openBugReportModal(prefillCat) {
+    var prev = $('#bug-backdrop'); if (prev) prev.remove();
+    var selCat = prefillCat || BUG_CATS[0];
+    var ctx = currentBugContext();
+    var bd = document.createElement('div');
+    bd.className = 'modal-backdrop bug-backdrop'; bd.id = 'bug-backdrop';
+    bd.innerHTML =
+      '<div class="modal bug-modal" id="bug-modal" role="dialog" aria-modal="true">' +
+        '<div class="modal-head"><h3>🐛 버그신고</h3><button class="modal-close" data-x>✕</button></div>' +
+        '<div class="small muted" style="font-weight:700;margin-bottom:10px">불편한 점이나 틀린 문제를 알려 주세요! 소중한 제보는 더 나은 컴활 2급 정복을 만드는 데 쓰여요.</div>' +
+        '<div class="bug-cats" id="bug-cats">' + BUG_CATS.map(function (c) {
+          return '<button class="chip bug-cat' + (c === selCat ? ' active' : '') + '" data-cat="' + h(c) + '">' + h(c) + '</button>';
+        }).join('') + '</div>' +
+        '<div class="field"><textarea id="bug-msg" maxlength="300" rows="4" placeholder="어떤 문제가 있었나요? (5~300자) 예: 4지선다에서 정답이 두 개 같아 보여요"></textarea></div>' +
+        '<div class="bug-msg-row"><span class="nick-err" id="bug-err"></span><span class="nick-count" id="bug-count">0/300</span></div>' +
+        '<div class="bug-ctx small muted">📍 자동 첨부: ' + h((ctx.mode || '') + (ctx.detail ? ' · ' + ctx.detail : '') + (ctx.question_id ? ' · ' + ctx.question_id : '')) + '</div>' +
+        '<button class="btn primary wide" id="bug-send">🐛 신고 보내기</button>' +
+      '</div>';
+    document.body.appendChild(bd);
+    var msg = $('#bug-msg', bd), err = $('#bug-err', bd), cnt = $('#bug-count', bd), sendBtn = $('#bug-send', bd);
+    $$('[data-x]', bd).forEach(function (b) { b.addEventListener('click', function () { SFX.play('click'); bd.remove(); }); });
+    $$('.bug-cat', bd).forEach(function (b) {
+      b.addEventListener('click', function () {
+        SFX.play('click'); selCat = b.getAttribute('data-cat');
+        $$('.bug-cat', bd).forEach(function (x) { x.classList.toggle('active', x === b); });
+      });
+    });
+    function refresh() {
+      var v = msg.value || '';
+      cnt.textContent = v.length + '/300';
+      err.textContent = '';
+    }
+    msg.addEventListener('input', refresh);
+    sendBtn.addEventListener('click', function () {
+      var reason = bugClientFilter(msg.value);
+      if (reason) { SFX.play('wrong'); err.textContent = '❌ ' + reason; try { msg.focus(); } catch (e) {} return; }
+      if (!STORE.API_BASE) { SFX.play('wrong'); err.textContent = '📡 오프라인 상태에서는 신고를 보낼 수 없어요. 연결 후 다시 시도해 주세요.'; return; }
+      sendBtn.disabled = true; sendBtn.textContent = '⏳ 보내는 중…';
+      STORE.reportBug({ category: selCat, message: msg.value.trim(), context: ctx }).then(function (j) {
+        sendBtn.disabled = false; sendBtn.textContent = '🐛 신고 보내기';
+        if (j && j.ok) {
+          SFX.play('correct'); bd.remove();
+          toast('🐛 버그신고 접수 완료! 소중한 제보 감사해요 💚', 'good', 2600);
+        } else {
+          SFX.play('wrong');
+          err.textContent = '❌ ' + ((j && j.message) || '신고를 보내지 못했어요. 잠시 후 다시 시도해 주세요.');
+        }
+      }).catch(function () {
+        sendBtn.disabled = false; sendBtn.textContent = '🐛 신고 보내기';
+        SFX.play('wrong'); err.textContent = '📡 서버에 연결할 수 없어요. 잠시 후 다시 시도해 주세요.';
+      });
+    });
+    refresh();
+    return bd;
+  }
+  window.CW_BUG = { open: openBugReportModal, filter: bugClientFilter };
 
   /* ============================================================
      전역 키보드
@@ -2312,7 +3701,13 @@
       return;
     }
     if (modalOpen) {
-      if (ev.key === 'Escape') closeModals();
+      if (ev.key === 'Escape') {
+        var bds = $$('.modal-backdrop');
+        var top = bds.length ? bds[bds.length - 1] : null;
+        if (top && top.id === 'nick-backdrop' && top.getAttribute('data-mandatory') === '1') return;  // 필수 닉네임은 닫히지 않음
+        if (bds.length > 1 && top && (top.id === 'admin-msg-compose' || top.id === 'admin-msg-backdrop')) { top.remove(); return; }
+        closeModals();
+      }
       return;
     }
     if (route.name === 'lesson' || route.name === 'bossBattle' || route.name === 'speedrun' || route.name === 'ox' || route.name === 'mc4') {
@@ -2343,7 +3738,15 @@
   // Android 뒤로가기 버튼: 모달/시트 닫기 → 홈으로 → (홈이면) false(앱 종료)
   window.__cwBack = function () {
     try {
+      var nb = $('#nick-backdrop');
+      if (nb && nb.getAttribute('data-mandatory') === '1') return true;   // 필수 닉네임 화면은 뒤로가기로 못 닫음
+      var bds = $$('.modal-backdrop');
+      if (bds.length > 1) {
+        var top = bds[bds.length - 1];
+        if (top.id === 'admin-msg-compose' || top.id === 'admin-msg-backdrop') { top.remove(); return true; }
+      }
       if ($('.modal-backdrop')) { closeModals(); return true; }
+      if ($('#update-modal')) { var ub = $('#update-backdrop'); if (ub) ub.remove(); return true; }
       if ($('.sheet')) { if (activeSheetContinue) activeSheetContinue(); return true; }
       if ($('.boss-overlay')) return true;
       if (route.name !== 'home') { clearTimers(); go('#/home'); return true; }
@@ -2352,16 +3755,25 @@
   };
 
   function boot() {
-    // 저장된 오라 적용
+    // 저장된 오라 · 테마 · 배경색 적용
+    try { applySavedBackground(); } catch (e) { try { applyTheme(currentTheme()); } catch (e2) {} }
     try {
       var aura = STORE.state().shop.aura || 'a_default';
       document.body.setAttribute('data-aura', aura);
     } catch (e) {}
-    STORE.subscribe(function () { updatePills(false); });
+    STORE.subscribe(function () { updatePills(false); try { updateReminderBanner(); } catch (e) {} });
     window.addEventListener('hashchange', onRoute);
     if (!location.hash) location.hash = '#/home';
     STORE.trackVisit();
     onRoute();
+    // v1.0.2 첫 실행: 👤 필수 닉네임 → 🎯 수준 체크 → 메인 앱
+    // (업데이트 자동 확인은 온보딩이 끝난 뒤 maybeAutoUpdateCheck()에서 실행)
+    var onboarded = maybeOnboarding();
+    if (!onboarded) maybeAutoUpdateCheck();
+    startPresenceLoop();
+    syncNowSoon(300);
+    updateReminderBanner();
+    setInterval(function () { try { updateReminderBanner(); } catch (e) {} }, 60000);
     // 첫 사용자 상호작용에 AudioContext 활성화
     var unlock = function () { SFX.unlock(); document.removeEventListener('pointerdown', unlock); document.removeEventListener('keydown', unlock); };
     document.addEventListener('pointerdown', unlock);
