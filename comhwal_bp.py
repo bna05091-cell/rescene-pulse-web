@@ -9,6 +9,7 @@
 import hmac
 import json
 import os
+import re
 import sqlite3
 import threading
 import time
@@ -18,6 +19,9 @@ from flask import Blueprint, jsonify, request, send_from_directory
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 COMHWAL_DIR = os.path.join(BASE_DIR, "comhwal")
+APK_DIR = os.path.join(COMHWAL_DIR, "download")
+APK_MIME = "application/vnd.android.package-archive"
+APK_NAME_RE = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,80}\.apk$")
 DATA_DIR = os.environ.get("DATA_DIR") or BASE_DIR
 COMHWAL_DB = os.path.join(DATA_DIR, "comhwal.db")
 
@@ -155,6 +159,29 @@ def comhwal_index():
     return resp
 
 
+# ---------- APK 직접 다운로드 (/comhwal/<파일>.apk) ----------
+def _send_apk(filename):
+    if not APK_NAME_RE.match(filename or ""):
+        return ("Not Found", 404)
+    full = os.path.join(APK_DIR, filename)
+    if not os.path.isfile(full):
+        return ("Not Found", 404)
+    resp = send_from_directory(APK_DIR, filename, mimetype=APK_MIME, as_attachment=True, download_name=filename)
+    resp.headers["Content-Type"] = APK_MIME
+    resp.headers["Content-Disposition"] = 'attachment; filename="%s"' % filename
+    resp.headers["Content-Length"] = str(os.path.getsize(full))
+    resp.headers["Cache-Control"] = "no-cache, must-revalidate"
+    resp.headers["X-Content-Type-Options"] = "nosniff"
+    return resp
+
+
+@comhwal_bp.get("/download/<path:filename>")
+@comhwal_bp.get("/<filename>.apk")
+def comhwal_apk(filename):
+    name = filename if filename.lower().endswith(".apk") else filename + ".apk"
+    return _send_apk(name)
+
+
 @comhwal_bp.get("/<path:filename>")
 def comhwal_static(filename):
     safe = filename.replace("\\", "/")
@@ -162,6 +189,8 @@ def comhwal_static(filename):
         return jsonify(ok=False, error="not found"), 404
     parts = safe.split("/")
     if not safe or safe.startswith("/") or any(p in ("", ".", "..") for p in parts):
+        return ("Not Found", 404)
+    if safe.lower().endswith(".apk"):
         return ("Not Found", 404)
     if not safe.lower().endswith(ALLOWED_EXT):
         return ("Not Found", 404)
