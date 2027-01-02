@@ -3778,6 +3778,18 @@ def handle_500(err):
     return err
 
 
+# ===== 설원 사냥 타이쿤 v2.3.0 — 온라인 관전·원격 조정 Blueprint (/frosthunt/) =====
+# 기존 리센느 사이트(/), 1초겜 아케이드(/arcade/)와 완전히 격리된 자체 DB(frosthunt.db) 사용.
+# 등록에 실패해도 기존 사이트는 그대로 정상 동작한다.
+try:
+    from frosthunt_bp import frosthunt_bp as _frosthunt_bp
+    app.register_blueprint(_frosthunt_bp)
+except Exception as _fh_err:  # pragma: no cover - 방어적 격리
+    try:
+        app.logger.exception("frosthunt blueprint registration failed: %s", _fh_err)
+    except Exception:
+        pass
+
 # ===== 앱 시작 1회 초기화 (스키마 · WAL · SECRET_KEY 고정) =====
 init_db()
 _load_or_create_secret_key()

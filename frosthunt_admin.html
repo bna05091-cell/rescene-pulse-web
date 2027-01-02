@@ -1,0 +1,455 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>❄️ 설원 사냥 타이쿤 · 원격 관제탑</title>
+<style>
+:root{
+  --glass:linear-gradient(180deg, rgba(20,44,82,.82), rgba(10,26,52,.72));
+  --line:rgba(255,255,255,.2);
+  --gold:#ffbf4d; --gold2:#ff8f1f; --ice:#7fd8ff; --green:#49d980; --red:#ff6a5c;
+  --font:"SamsungOne","Noto Sans KR","Malgun Gothic","Apple SD Gothic Neo",system-ui,sans-serif;
+}
+*{box-sizing:border-box}
+html,body{margin:0;padding:0;min-height:100%;font-family:var(--font);color:#eaf3ff;
+  background:radial-gradient(1200px 700px at 15% -10%, #234f8f 0%, #10294f 45%, #081831 100%) fixed;}
+button,input{font-family:var(--font)}
+button{cursor:pointer;border:0;background:none;color:inherit}
+.wrap{max-width:1120px;margin:0 auto;padding:18px 16px 40px}
+header{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-bottom:14px}
+.badge{width:46px;height:46px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:24px;
+  background:radial-gradient(circle at 35% 28%, rgba(124,204,255,.95), rgba(28,91,165,.95));
+  border:2px solid rgba(255,255,255,.8);box-shadow:0 8px 24px rgba(8,32,70,.45)}
+h1{font-size:22px;margin:0;letter-spacing:-.4px;text-shadow:0 2px 8px rgba(0,0,0,.4)}
+.sub{font-size:12px;color:#a9c4e6;font-weight:700;margin-top:2px}
+.pill{display:inline-flex;align-items:center;gap:6px;height:30px;padding:0 12px;border-radius:999px;
+  background:rgba(10,26,52,.66);border:1px solid var(--line);font-size:12px;font-weight:800}
+.pill i{width:8px;height:8px;border-radius:50%;background:#8fa3bd}
+.pill.on i{background:var(--green);box-shadow:0 0 8px var(--green)}
+.pill.off i{background:var(--red);box-shadow:0 0 8px var(--red)}
+.grow{flex:1}
+.ghost{height:34px;padding:0 14px;border-radius:12px;background:rgba(255,255,255,.1);border:1px solid var(--line);font-weight:800;font-size:12.5px}
+.ghost:active{transform:scale(.96)}
+.card{background:var(--glass);border:1px solid var(--line);border-radius:20px;padding:16px;
+  box-shadow:0 16px 40px rgba(3,12,30,.45), inset 0 1px 0 rgba(255,255,255,.14);
+  -webkit-backdrop-filter:blur(14px);backdrop-filter:blur(14px)}
+.login-page{min-height:70vh;display:flex;align-items:center;justify-content:center}
+.login-card{width:min(380px,94vw);text-align:center;padding:24px 22px}
+.login-card h2{margin:0 0 6px;font-size:19px;color:#ffe2a6}
+.login-card p{margin:0 0 14px;font-size:12px;color:#a9c4e6;line-height:1.55;font-weight:700}
+.field{display:flex;gap:8px}
+.field input{flex:1;min-width:0;height:44px;border-radius:13px;border:2px solid rgba(255,255,255,.28);
+  background:rgba(6,16,34,.72);color:#fff;padding:0 12px;font-size:15px;font-weight:800;outline:none}
+.field input:focus{border-color:#ffbe4a;box-shadow:0 0 0 3px rgba(255,180,60,.22)}
+.err{min-height:18px;margin-top:8px;font-size:12px;font-weight:800;color:#ff8b80}
+.grid{display:grid;grid-template-columns:minmax(280px,360px) 1fr;gap:14px}
+@media (max-width:820px){.grid{grid-template-columns:1fr}}
+.list{display:flex;flex-direction:column;gap:8px;max-height:70vh;overflow:auto}
+.prow{display:flex;flex-direction:column;gap:4px;text-align:left;padding:10px 12px;border-radius:14px;
+  background:rgba(8,22,46,.58);border:1.5px solid rgba(255,255,255,.12);transition:border-color .15s, background .15s}
+.prow:hover{border-color:rgba(255,255,255,.3)}
+.prow.sel{border-color:#ffc457;background:rgba(62,44,10,.5);box-shadow:0 0 0 2px rgba(255,180,60,.2)}
+.prow .top{display:flex;align-items:center;gap:7px;font-weight:900;font-size:14.5px}
+.prow .nick{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.dot{width:9px;height:9px;border-radius:50%;background:#7e8ea6;flex:none}
+.dot.on{background:var(--green);box-shadow:0 0 8px var(--green)}
+.prow .meta{font-size:11.5px;color:#b6cce8;font-weight:700;display:flex;gap:8px;flex-wrap:wrap}
+.tag{display:inline-flex;align-items:center;height:19px;padding:0 7px;border-radius:999px;background:rgba(255,255,255,.1);font-size:10.5px;font-weight:800}
+.tag.pend{background:rgba(255,170,40,.28);color:#ffe0a0;border:1px solid rgba(255,190,80,.45)}
+.empty{padding:26px 10px;text-align:center;color:#9fb6d4;font-size:13px;font-weight:700}
+.sel-head{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px}
+.sel-head .nick{font-size:19px;font-weight:900}
+.sel-head .pid{font-size:11px;color:#8fa9c9;font-weight:700}
+.stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(104px,1fr));gap:8px;margin-bottom:12px}
+.stat{background:rgba(8,22,46,.55);border:1px solid rgba(255,255,255,.12);border-radius:13px;padding:8px 10px}
+.stat b{display:block;font-size:15px;font-weight:900;color:#fff}
+.stat span{font-size:10.5px;color:#9fb8d8;font-weight:800;letter-spacing:.2px}
+.mapbox{position:relative;border-radius:16px;overflow:hidden;border:1px solid rgba(255,255,255,.16);background:#0a1c38;margin-bottom:12px}
+#map{display:block;width:100%;height:230px}
+.mapbox .lbl{position:absolute;left:10px;top:8px;font-size:10.5px;font-weight:800;color:#bcd4ef;text-shadow:0 1px 3px #000;pointer-events:none}
+.sec{font-size:11.5px;font-weight:900;color:#9fc1ea;letter-spacing:.4px;margin:12px 4px 6px;text-transform:uppercase}
+.btns{display:flex;flex-wrap:wrap;gap:6px}
+.cmd{height:36px;padding:0 13px;border-radius:11px;font-weight:900;font-size:12.5px;
+  background:rgba(255,255,255,.1);border:1.5px solid rgba(255,255,255,.22);transition:transform .07s}
+.cmd:active{transform:scale(.95)}
+.cmd.gold{background:linear-gradient(180deg,#ffd064,#ffa22e);color:#3a1c00;border-color:#fff0c8}
+.cmd.green{background:linear-gradient(180deg,rgba(70,206,124,.96),rgba(30,150,82,.96));border-color:#c4ffd9}
+.cmd.red{background:linear-gradient(180deg,rgba(255,110,94,.95),rgba(190,55,45,.95));border-color:#ffd0ca}
+.cmd.ice{background:linear-gradient(180deg,rgba(88,176,240,.96),rgba(36,104,190,.96));border-color:#c7e6ff}
+.cmd:disabled{opacity:.45}
+.msgrow{display:flex;gap:8px;margin-top:6px}
+.msgrow input{flex:1;min-width:0;height:38px;border-radius:12px;border:1.5px solid rgba(255,255,255,.22);
+  background:rgba(6,16,34,.72);color:#fff;padding:0 12px;font-size:13px;font-weight:700;outline:none}
+.msgrow input:focus{border-color:#ffbe4a}
+#flash{position:fixed;left:50%;bottom:22px;transform:translateX(-50%) translateY(30px);opacity:0;pointer-events:none;
+  padding:9px 18px;border-radius:999px;font-weight:900;font-size:13.5px;z-index:20;
+  background:linear-gradient(180deg,rgba(255,196,84,.97),rgba(240,142,28,.96));color:#3a1c00;
+  border:1.5px solid #fff3d0;box-shadow:0 10px 26px rgba(0,0,0,.4);transition:all .22s}
+#flash.on{opacity:1;transform:translateX(-50%) translateY(0)}
+#flash.bad{background:linear-gradient(180deg,#ff7d70,#c93a2e);color:#fff;border-color:#ffd6d0}
+.hidden{display:none!important}
+footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weight:700}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="badge">❄️</div>
+    <div>
+      <h1>설원 사냥 타이쿤 · 원격 관제탑</h1>
+      <div class="sub">FrostHunt <b>v__FH_VERSION__</b> · 실시간 관전 &amp; 원격 조정</div>
+    </div>
+    <div class="grow"></div>
+    <span class="pill off" id="srv"><i></i><span id="srv-t">서버 확인 중…</span></span>
+    <button class="ghost hidden" id="logout">로그아웃</button>
+  </header>
+
+  <section id="login" class="login-page">
+    <div class="card login-card">
+      <h2>🔒 관리자 입장</h2>
+      <p>비밀번호는 서버에서 소금값 SHA-256 해시로만 검증되며<br>브라우저에는 저장되지 않습니다.</p>
+      <div class="field">
+        <input id="pw" type="password" placeholder="관리자 비밀번호" autocomplete="off" maxlength="64">
+        <button class="cmd gold" id="enter" style="height:44px;padding:0 18px">입장</button>
+      </div>
+      <div class="err" id="lerr"></div>
+    </div>
+  </section>
+
+  <main id="app" class="hidden">
+    <div class="grid">
+      <section class="card">
+        <div class="sec" style="margin-top:0">🌐 접속 플레이어 <span id="pcount" style="color:#ffd27a"></span></div>
+        <div class="list" id="list"><div class="empty">플레이어를 기다리는 중…</div></div>
+      </section>
+      <section class="card" id="detail">
+        <div class="empty" id="dempty">왼쪽에서 플레이어를 선택하면<br>실시간 위치와 원격 조종 버튼이 열립니다.</div>
+        <div id="dbody" class="hidden">
+          <div class="sel-head">
+            <span class="dot" id="d-dot"></span>
+            <span class="nick" id="d-nick">-</span>
+            <span class="pid" id="d-pid"></span>
+            <span class="pill" id="d-state" style="height:24px"><i></i><span>상태</span></span>
+          </div>
+          <div class="stats" id="d-stats"></div>
+          <div class="mapbox"><canvas id="map" width="720" height="460"></canvas><span class="lbl">🗺 실시간 미니맵 (x, z)</span></div>
+
+          <div class="sec">⚡ 이동 속도</div>
+          <div class="btns" data-grp="speed">
+            <button class="cmd" data-cmd="set_speed" data-val="0.5">0.5×</button>
+            <button class="cmd" data-cmd="set_speed" data-val="1">1×</button>
+            <button class="cmd" data-cmd="set_speed" data-val="1.5">1.5×</button>
+            <button class="cmd" data-cmd="set_speed" data-val="2">2×</button>
+            <button class="cmd" data-cmd="set_speed" data-val="3">3×</button>
+          </div>
+          <div class="sec">🗡 공격력</div>
+          <div class="btns" data-grp="atk">
+            <button class="cmd" data-cmd="set_atk" data-val="1">1×</button>
+            <button class="cmd" data-cmd="set_atk" data-val="2">2×</button>
+            <button class="cmd" data-cmd="set_atk" data-val="5">5×</button>
+          </div>
+          <div class="sec">💰 현금</div>
+          <div class="btns">
+            <button class="cmd gold" data-cmd="grant_money" data-val="500">+₩500</button>
+            <button class="cmd gold" data-cmd="grant_money" data-val="5000">+₩5,000</button>
+            <button class="cmd red" data-cmd="grant_money" data-val="-500">-₩500</button>
+          </div>
+          <div class="sec">🛡 · ⏭ · 🍌 · 🍿</div>
+          <div class="btns">
+            <button class="cmd green" data-cmd="set_invincible" data-toggle="inv">🛡 무적 토글</button>
+            <button class="cmd ice" data-cmd="skip_next">⏭ 다음 해금 열기</button>
+            <button class="cmd" data-cmd="set_part" data-val="frost">❄️ 설원으로</button>
+            <button class="cmd gold" data-cmd="set_part" data-val="banana">🍌 마트로</button>
+            <button class="cmd red" data-cmd="oven_break">🔧 오븐 고장</button>
+            <button class="cmd green" data-cmd="oven_repair">🛠 오븐 수리</button>
+          </div>
+          <div class="sec">📢 메시지 보내기 (최대 80자)</div>
+          <div class="msgrow">
+            <input id="msg" maxlength="80" placeholder="플레이어 화면에 뜰 메시지…">
+            <button class="cmd gold" id="send">보내기</button>
+          </div>
+          <div class="sec" style="color:#ffada4">위험</div>
+          <div class="btns">
+            <button class="cmd red" data-cmd="kick_offline">📴 오프라인 전환</button>
+          </div>
+        </div>
+      </section>
+    </div>
+  </main>
+  <footer>기존 리센느 아카이브(/), 1초겜 아케이드(/arcade/)와는 분리된 독립 Blueprint · 자체 DB frosthunt.db</footer>
+</div>
+<div id="flash"></div>
+
+<script>
+(function(){
+  'use strict';
+  var API = '/frosthunt/api';
+  var PWD = '';                 // 메모리에만 보관 (저장 안 함)
+  var players = [];
+  var selectedId = null;
+  var pollTimer = null;
+  var mapRaf = 0;
+  var lastData = null;
+  var trail = {};
+  var $ = function(id){ return document.getElementById(id); };
+
+  function flash(text, bad){
+    var el = $('flash'); el.textContent = text; el.className = 'on' + (bad ? ' bad' : '');
+    clearTimeout(flash._t); flash._t = setTimeout(function(){ el.className = ''; }, 1900);
+  }
+  function setSrv(ok, text){
+    var el = $('srv'); el.className = 'pill ' + (ok ? 'on' : 'off');
+    $('srv-t').textContent = text;
+  }
+  function api(path, opts){
+    opts = opts || {};
+    opts.headers = Object.assign({ 'Content-Type': 'application/json', 'X-Admin-Password': PWD }, opts.headers || {});
+    return fetch(API + path, opts).then(function(res){
+      return res.json().catch(function(){ return {}; }).then(function(j){ return { status: res.status, json: j }; });
+    });
+  }
+  function showLogin(msg){
+    PWD = '';
+    $('app').classList.add('hidden'); $('login').classList.remove('hidden'); $('logout').classList.add('hidden');
+    $('lerr').textContent = msg || '';
+    if (pollTimer){ clearInterval(pollTimer); pollTimer = null; }
+    if (mapRaf){ cancelAnimationFrame(mapRaf); mapRaf = 0; }
+  }
+  function showApp(){
+    $('login').classList.add('hidden'); $('app').classList.remove('hidden'); $('logout').classList.remove('hidden');
+    if (!pollTimer) pollTimer = setInterval(pollPlayers, 2500);
+    if (!mapRaf) mapRaf = requestAnimationFrame(drawLoop);
+  }
+
+  function enter(){
+    var pw = $('pw').value;
+    if (!pw){ $('lerr').textContent = '비밀번호를 입력해 주세요'; return; }
+    PWD = pw;
+    api('/admin/players').then(function(r){
+      if (r.status === 200 && r.json.ok){
+        $('pw').value = ''; $('lerr').textContent = '';
+        setSrv(true, '연결됨 · ' + (r.json.version || ''));
+        applyPlayers(r.json);
+        showApp();
+      } else if (r.status === 401){
+        $('lerr').textContent = '비밀번호가 올바르지 않습니다'; PWD = '';
+      } else if (r.status === 429){
+        $('lerr').textContent = '시도가 너무 많습니다. 잠시 후 다시 시도해 주세요'; PWD = '';
+      } else {
+        $('lerr').textContent = '서버에 연결할 수 없어요 (' + r.status + ')'; PWD = '';
+      }
+    }).catch(function(){ $('lerr').textContent = '서버에 연결할 수 없어요'; PWD = ''; });
+  }
+
+  function applyPlayers(j){
+    players = j.players || [];
+    lastData = j;
+    setSrv(true, '연결됨 · v' + (j.version || ''));
+    $('pcount').textContent = '(' + players.length + ')';
+    if (selectedId && !players.some(function(p){ return p.player_id === selectedId; })) selectedId = null;
+    if (!selectedId && players.length) selectedId = players[0].player_id;
+    renderList();
+    renderDetail();
+  }
+  function pollPlayers(){
+    api('/admin/players').then(function(r){
+      if (r.status === 401 || r.status === 429){ showLogin(r.status === 429 ? '시도가 너무 많습니다. 잠시 후 다시 로그인해 주세요' : '세션이 만료되었어요. 다시 로그인해 주세요'); return; }
+      if (r.status === 200 && r.json.ok) applyPlayers(r.json);
+      else setSrv(false, '서버 오류 ' + r.status);
+    }).catch(function(){ setSrv(false, '서버 연결 끊김'); });
+  }
+  function partEmoji(p){ return p === 'banana' ? '🍌' : '❄️'; }
+  function fmt(n){ return Math.floor(n).toLocaleString('ko-KR'); }
+  function renderList(){
+    var host = $('list');
+    if (!players.length){ host.innerHTML = '<div class="empty">최근 5분 안에 접속한 플레이어가 없어요.<br>게임에서 온라인 모드로 시작하면 여기에 나타납니다.</div>'; return; }
+    var html = '';
+    for (var i = 0; i < players.length; i++){
+      var p = players[i];
+      html += '<button class="prow' + (p.player_id === selectedId ? ' sel' : '') + '" data-pid="' + esc(p.player_id) + '">'
+        + '<div class="top"><span class="dot' + (p.online ? ' on' : '') + '"></span>'
+        + '<span class="nick">' + partEmoji(p.part) + ' ' + esc(p.nickname) + '</span>'
+        + (p.online ? '<span class="tag" style="margin-left:auto;background:rgba(60,200,120,.25);color:#a8f5c4">온라인</span>' : '<span class="tag" style="margin-left:auto">오프라인</span>')
+        + (p.pending > 0 ? '<span class="tag pend">대기 ' + p.pending + '</span>' : '')
+        + '</div>'
+        + '<div class="meta"><span>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : '설원')) + '</span>'
+        + '<span>₩' + fmt(p.money) + '</span><span>♥ ' + p.hp + '/' + p.max_hp + '</span>'
+        + '<span>⚡' + p.speed_mult + '×</span><span>🗡' + p.atk_mult + '×</span></div>'
+        + '</button>';
+    }
+    host.innerHTML = html;
+  }
+  function esc(s){
+    return String(s == null ? '' : s).replace(/[&<>"']/g, function(c){
+      return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c];
+    });
+  }
+  function sel(){ for (var i = 0; i < players.length; i++) if (players[i].player_id === selectedId) return players[i]; return null; }
+  function renderDetail(){
+    var p = sel();
+    if (!p){ $('dempty').classList.remove('hidden'); $('dbody').classList.add('hidden'); return; }
+    $('dempty').classList.add('hidden'); $('dbody').classList.remove('hidden');
+    $('d-dot').className = 'dot' + (p.online ? ' on' : '');
+    $('d-nick').textContent = partEmoji(p.part) + ' ' + p.nickname;
+    $('d-pid').textContent = p.player_id;
+    $('d-state').className = 'pill ' + (p.online ? 'on' : 'off');
+    $('d-state').querySelector('span').textContent = p.online ? '온라인' : ('오프라인 · ' + Math.round(p.age) + '초 전');
+    $('d-stats').innerHTML =
+      '<div class="stat"><span>구역</span><b>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : '설원')) + '</b></div>'
+      + '<div class="stat"><span>현금</span><b>₩' + fmt(p.money) + '</b></div>'
+      + '<div class="stat"><span>체력</span><b>' + p.hp + ' / ' + p.max_hp + '</b></div>'
+      + '<div class="stat"><span>이동 속도</span><b>' + p.speed_mult + '×</b></div>'
+      + '<div class="stat"><span>공격력</span><b>' + p.atk_mult + '×</b></div>'
+      + '<div class="stat"><span>무적 / 오븐</span><b>' + (p.invincible ? '🛡 ON' : 'OFF') + ' / ' + (p.oven_broken ? '🔧 고장' : '정상') + '</b></div>'
+      + '<div class="stat"><span>좌표</span><b>x ' + p.x + ' · z ' + p.z + '</b></div>';
+    var inv = document.querySelector('[data-toggle="inv"]');
+    if (inv) inv.textContent = p.invincible ? '🛡 무적 끄기' : '🛡 무적 켜기';
+  }
+
+  function send(payload, label){
+    if (!selectedId){ flash('플레이어를 먼저 선택해 주세요', true); return; }
+    payload.player_id = selectedId;
+    api('/admin/command', { method: 'POST', body: JSON.stringify(payload) }).then(function(r){
+      if (r.status === 200 && r.json.ok) flash('✅ ' + label + ' 전송됨');
+      else if (r.status === 401){ showLogin('세션이 만료되었어요'); }
+      else flash('⚠️ ' + (r.json.error || ('전송 실패 ' + r.status)), true);
+      setTimeout(pollPlayers, 500);
+    }).catch(function(){ flash('⚠️ 서버에 연결할 수 없어요', true); });
+  }
+
+  document.addEventListener('click', function(e){
+    var pick = e.target.closest('[data-pid]');
+    if (pick){ selectedId = pick.getAttribute('data-pid'); renderList(); renderDetail(); return; }
+    var btn = e.target.closest('[data-cmd]');
+    if (btn){
+      var cmd = btn.getAttribute('data-cmd'), val = btn.getAttribute('data-val'), togg = btn.getAttribute('data-toggle');
+      if (cmd === 'set_speed' || cmd === 'set_atk') send({ type: cmd, mult: Number(val) }, cmd === 'set_speed' ? ('이동 속도 ' + val + '×') : ('공격력 ' + val + '×'));
+      else if (cmd === 'grant_money') send({ type: cmd, amount: Number(val) }, (Number(val) >= 0 ? '₩' + fmt(val) + ' 지급' : '₩' + fmt(Math.abs(Number(val))) + ' 회수'));
+      else if (cmd === 'set_part') send({ type: cmd, part: val }, val === 'banana' ? '마트로 이동' : '설원으로 이동');
+      else if (cmd === 'set_invincible'){ var p = sel(); send({ type: cmd, on: !(p && p.invincible) }, (p && p.invincible) ? '무적 해제' : '무적 켜기'); }
+      else if (cmd === 'toast'){ var txt = ($('msg').value || '').trim(); if (!txt){ flash('메시지를 입력해 주세요', true); return; } send({ type: 'toast', text: txt }, '메시지'); $('msg').value = ''; }
+      else if (cmd === 'skip_next') send({ type: 'skip_next' }, '다음 해금 열기');
+      else if (cmd === 'oven_break') send({ type: 'oven_break' }, '오븐 고장');
+      else if (cmd === 'oven_repair') send({ type: 'oven_repair' }, '오븐 수리');
+      else if (cmd === 'kick_offline') send({ type: 'kick_offline' }, '오프라인 전환');
+    }
+  });
+  $('enter').addEventListener('click', enter);
+  $('pw').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); enter(); } });
+  $('send').addEventListener('click', function(){
+    if (!selectedId){ flash('플레이어를 먼저 선택해 주세요', true); return; }
+    var txt = ($('msg').value || '').trim();
+    if (!txt){ flash('메시지를 입력해 주세요', true); return; }
+    send({ type: 'toast', text: txt }, '메시지'); $('msg').value = '';
+  });
+  $('msg').addEventListener('keydown', function(e){ if (e.key === 'Enter'){ e.preventDefault(); $('send').click(); } });
+  $('logout').addEventListener('click', function(){ showLogin(''); });
+
+  /* ── 미니맵 ── */
+  var cv = $('map'), cx = cv.getContext('2d');
+  var BOUNDS = { x0: -31, x1: 37, z0: -30, z1: 30 };
+  var ZONES = [
+    ['북극곰', 22, 0, 10.5, 11.5, '#7fc2ff'], ['늑대', 4, 17.6, 10, 8, '#7fb5ea'], ['설인', 4, -18, 10, 8, '#a9d9ff'],
+    ['순록', 22.5, -18.5, 9, 6.8, '#ffd58f'], ['멧돼지', 22.5, 18.5, 9, 6.8, '#c9d6e8'], ['매머드', -17, 17.5, 9.5, 7, '#e2b180'], ['드래곤', -17, -18.5, 9.5, 7, '#7f8fff']
+  ];
+  function mapXY(x, z, W, H){
+    var pad = 16;
+    var s = Math.min((W - pad * 2) / (BOUNDS.x1 - BOUNDS.x0), (H - pad * 2) / (BOUNDS.z1 - BOUNDS.z0));
+    var ox = (W - (BOUNDS.x1 - BOUNDS.x0) * s) / 2, oy = (H - (BOUNDS.z1 - BOUNDS.z0) * s) / 2;
+    return [ox + (x - BOUNDS.x0) * s, oy + (z - BOUNDS.z0) * s, s];
+  }
+  function drawLoop(t){
+    mapRaf = requestAnimationFrame(drawLoop);
+    if ($('app').classList.contains('hidden')) return;
+    drawMap(t || 0);
+  }
+  function drawMap(t){
+    var W = cv.width, H = cv.height, p = sel();
+    cx.clearRect(0, 0, W, H);
+    // grid
+    var g = cx.createLinearGradient(0, 0, 0, H); g.addColorStop(0, '#0c2242'); g.addColorStop(1, '#081a33');
+    cx.fillStyle = g; cx.fillRect(0, 0, W, H);
+    cx.strokeStyle = 'rgba(255,255,255,.06)'; cx.lineWidth = 2;
+    for (var gx = -30; gx <= 35; gx += 5){
+      var a = mapXY(gx, -30, W, H), b = mapXY(gx, 30, W, H);
+      cx.beginPath(); cx.moveTo(a[0], a[1]); cx.lineTo(b[0], b[1]); cx.stroke();
+    }
+    for (var gz = -30; gz <= 30; gz += 5){
+      var c = mapXY(-30, gz, W, H), d = mapXY(37, gz, W, H);
+      cx.beginPath(); cx.moveTo(c[0], c[1]); cx.lineTo(d[0], d[1]); cx.stroke();
+    }
+    // island ocean
+    var o = mapXY(1.2, 0, W, H);
+    cx.fillStyle = 'rgba(46,150,190,.28)';
+    cx.beginPath(); cx.arc(o[0], o[1], 40 * o[2], 0, 6.283); cx.fill();
+    // zones (frost)
+    for (var i = 0; i < ZONES.length; i++){
+      var zn = ZONES[i], q = mapXY(zn[1], zn[2], W, H);
+      cx.fillStyle = 'rgba(120,170,230,.13)'; cx.strokeStyle = 'rgba(150,200,255,.32)'; cx.lineWidth = 2;
+      cx.beginPath(); cx.ellipse(q[0], q[1], zn[3] * q[2], zn[4] * q[2], 0, 0, 6.283); cx.fill(); cx.stroke();
+      cx.fillStyle = 'rgba(190,220,255,.62)'; cx.font = '800 ' + Math.round(Math.max(15, Math.min(20, q[2] * 2.6))) + 'px sans-serif'; cx.textAlign = 'center';
+      cx.fillText(zn[0], q[0], q[1] + 5);
+    }
+    // base
+    var b0 = mapXY(-9.2, -7.2, W, H), b1 = mapXY(9.2, 7.2, W, H);
+    cx.fillStyle = 'rgba(200,150,80,.22)'; cx.strokeStyle = 'rgba(255,205,130,.65)'; cx.lineWidth = 2.5;
+    cx.beginPath(); cx.roundRect(b0[0], b0[1], b1[0] - b0[0], b1[1] - b0[1], 10); cx.fill(); cx.stroke();
+    cx.fillStyle = 'rgba(255,225,170,.85)'; cx.font = '800 17px sans-serif'; cx.textAlign = 'center';
+    cx.fillText('기지', (b0[0] + b1[0]) / 2, (b0[1] + b1[1]) / 2 + 5);
+    // farm plots (banana)
+    var plots = [[19.6, 0, '과수원'], [4.6, 17, '옥수수'], [4.6, -17, '젖소'], [30, 0, '해변']];
+    for (var k = 0; k < plots.length; k++){
+      var pl = plots[k], pp = mapXY(pl[0], pl[1], W, H);
+      cx.fillStyle = 'rgba(90,200,120,.14)'; cx.strokeStyle = 'rgba(140,235,170,.35)';
+      cx.beginPath(); cx.roundRect(pp[0] - 34, pp[1] - 26, 68, 52, 8); cx.fill(); cx.stroke();
+      cx.fillStyle = 'rgba(190,255,210,.6)'; cx.font = '800 15px sans-serif'; cx.fillText(pl[2], pp[0], pp[1] + 5);
+    }
+    if (!p) return;
+    // trail
+    var key = p.player_id;
+    var tr = trail[key] || (trail[key] = []);
+    var last = tr[tr.length - 1];
+    if (!last || Math.hypot(last[0] - p.x, last[1] - p.z) > 0.15){ tr.push([p.x, p.z]); if (tr.length > 80) tr.shift(); }
+    var pos = mapXY(p.x, p.z, W, H);
+    cx.lineWidth = 3; cx.strokeStyle = p.part === 'banana' ? 'rgba(255,210,80,.45)' : 'rgba(130,210,255,.45)';
+    cx.beginPath();
+    for (var j = 0; j < tr.length; j++){
+      var tp = mapXY(tr[j][0], tr[j][1], W, H);
+      if (j === 0) cx.moveTo(tp[0], tp[1]); else cx.lineTo(tp[0], tp[1]);
+    }
+    cx.stroke();
+    // pulsing ring + dot
+    var pulse = (Math.sin(t / 320) + 1) / 2;
+    cx.beginPath(); cx.arc(pos[0], pos[1], 10 + pulse * 14, 0, 6.283);
+    cx.fillStyle = p.online ? 'rgba(255,190,70,' + (0.32 - pulse * 0.22) + ')' : 'rgba(150,170,200,.12)'; cx.fill();
+    cx.beginPath(); cx.arc(pos[0], pos[1], 11, 0, 6.283);
+    cx.fillStyle = p.online ? '#ffbe47' : '#8da0bb'; cx.fill();
+    cx.lineWidth = 3; cx.strokeStyle = '#fff'; cx.stroke();
+    cx.beginPath(); cx.arc(pos[0], pos[1], 4, 0, 6.283); cx.fillStyle = '#3a1c00'; cx.fill();
+    cx.fillStyle = '#fff'; cx.font = '900 20px sans-serif'; cx.textAlign = 'left';
+    cx.shadowColor = 'rgba(0,0,0,.8)'; cx.shadowBlur = 6;
+    cx.fillText((p.part === 'banana' ? '🍌 ' : '❄️ ') + p.nickname, Math.min(pos[0] + 16, W - 150), Math.max(pos[1] - 12, 26));
+    cx.shadowBlur = 0;
+  }
+  if (!CanvasRenderingContext2D.prototype.roundRect){
+    CanvasRenderingContext2D.prototype.roundRect = function(x, y, w, h, r){
+      this.moveTo(x + r, y); this.arcTo(x + w, y, x + w, y + h, r); this.arcTo(x + w, y + h, x, y + h, r);
+      this.arcTo(x, y + h, x, y, r); this.arcTo(x, y, x + w, y, r); this.closePath(); return this;
+    };
+  }
+
+  // 서버 상태 확인 (로그인 전에도)
+  setInterval(function(){
+    if (PWD) return;
+    fetch(API + '/health').then(function(r){ return r.json(); }).then(function(j){
+      if (j && j.ok) setSrv(true, '서버 정상 · v' + j.version); else setSrv(false, '서버 응답 이상');
+    }).catch(function(){ setSrv(false, '서버 연결 안 됨'); });
+  }, 5000);
+  fetch(API + '/health').then(function(r){ return r.json(); }).then(function(j){
+    if (j && j.ok) setSrv(true, '서버 정상 · v' + j.version); else setSrv(false, '서버 응답 이상');
+  }).catch(function(){ setSrv(false, '서버 연결 안 됨'); });
+})();
+</script>
+</body>
+</html>
