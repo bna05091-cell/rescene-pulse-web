@@ -27,7 +27,7 @@ ADMIN_PWD_HASH = "1ec22364a74f04b59dfb78930d398bb4b34ed9850e344300d483a54138e750
 
 KST = timezone(timedelta(hours=9))
 ALLOWED_EXT = (".html", ".css", ".js", ".png", ".jpg", ".jpeg", ".svg", ".ico", ".json", ".webmanifest", ".txt")
-ALLOWED_EVENTS = ("visit", "lesson_complete", "question_answer", "boss_clear", "mock_exam", "speedrun", "ox_speed")
+ALLOWED_EVENTS = ("visit", "lesson_complete", "question_answer", "boss_clear", "mock_exam", "speedrun", "ox_speed", "mc4_complete")
 MAX_BODY = 4096
 
 COMHWAL_CSP = (
@@ -305,6 +305,8 @@ def comhwal_admin_stats():
                     ev.update({"score": r["score"], "s1": r["s1"], "s2": r["s2"], "pass": bool(r["pass"]), "total": r["total"]})
                 elif r["type"] in ("speedrun", "ox_speed"):
                     ev.update({"score": r["score"]})
+                elif r["type"] == "mc4_complete":
+                    ev.update({"subject": r["subject"], "mode": r["mode"], "accuracy": r["accuracy"], "total": r["total"], "combo": r["combo"]})
                 recent.append(ev)
 
             totals = {

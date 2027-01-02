@@ -188,6 +188,7 @@
     { id: 'boss', label: '⚔️ 보스', href: '#/boss' },
     { id: 'speedrun', label: '⚡ 스피드런', href: '#/speedrun' },
     { id: 'ox', label: '🃏 O/X', href: '#/ox' },
+    { id: 'mc4', label: '🎯 4지선다', href: '#/mc4' },
     { id: 'exam', label: '📝 모의고사', href: '#/exam' },
     { id: 'review', label: '📕 오답노트', href: '#/review' },
     { id: 'compare', label: '⚖️ 비교도감', href: '#/compare' },
@@ -263,7 +264,7 @@
       if (parts[1] === 's' && parts[2] !== undefined) return { name: 'bossBattle', a: { subject: parseInt(parts[2], 10) } };
       return { name: 'boss' };
     }
-    if (n === 'home' || n === 'speedrun' || n === 'ox' || n === 'exam' || n === 'review' || n === 'shop' || n === 'stats' || n === 'compare') return { name: n };
+    if (n === 'home' || n === 'speedrun' || n === 'ox' || n === 'mc4' || n === 'exam' || n === 'review' || n === 'shop' || n === 'stats' || n === 'compare') return { name: n };
     return { name: 'home' };
   }
 
@@ -282,6 +283,7 @@
       case 'bossBattle': viewBossBattle(main, route.a); break;
       case 'speedrun': viewSpeedrun(main); break;
       case 'ox': viewOxSpeed(main); break;
+      case 'mc4': viewMc4(main); break;
       case 'exam': viewExam(main); break;
       case 'review': viewReview(main); break;
       case 'shop': viewShop(main); break;
@@ -308,6 +310,7 @@
     if (t === 'f') s += '<span class="chip violet">🧮 ' + h(item.fn || '함수') + '</span>';
     if (t === 'ox') s += '<span class="chip gold">🃏 O/X</span>';
     if (t === 'w' && item.s) s += '<span class="chip">' + (item.s === 1 ? '1과목 컴퓨터 일반' : '2과목 스프레드시트') + '</span>';
+    if (item.tr) s += '<span class="chip trend">🏷️ ' + h(item.tr) + '</span>';
     return s;
   }
   function gridHTML(grid) {
@@ -559,9 +562,47 @@
       var stars = q.wrongFirst === 0 ? 3 : (q.wrongFirst === 1 ? 2 : 1);
       var bonusXp = stars === 3 ? 15 : 8;
       STORE.addXp(bonusXp); q.xpEarned += bonusXp;
-      var coins = q.mode === 'lesson' ? (12 + stars * 5) : (6 + stars * 2);
+      var coins = q.mode === 'lesson' ? (12 + stars * 5) : (q.mode === 'mc4' ? (10 + stars * 5 + Math.floor(q.firstTotal / 10) * 2) : (6 + stars * 2));
       STORE.addCoins(coins); q.coinsEarned += coins;
       updatePills(true); renderTabs();
+      if (q.mode === 'mc4') {
+        var mc4Subj = { all: '전체 혼합', s1: '1과목 컴퓨터 일반', s2: '2과목 스프레드시트 일반', fn: '실기 함수 4지선다' }[opts.subjectKey] || '4지선다';
+        var mc4SubjNum = opts.subjectKey === 's1' ? 1 : (opts.subjectKey === 's2' ? 2 : null);
+        var mc4Perfect = q.firstTotal > 0 && q.firstCorrect === q.firstTotal;
+        var mc4Streak = STORE.effectiveStreak();
+        STORE.track({ type: 'mc4_complete', mode: 'mc4', subject: mc4SubjNum, accuracy: accuracy, total: q.firstTotal, combo: q.maxCombo });
+        SFX.play('victory');
+        confettiBurst(150);
+        main.innerHTML =
+          '<div class="quiz-shell">' +
+            '<div class="win-card" style="max-width:520px;margin:0 auto">' +
+              '<div class="win-trophy">' + (mc4Perfect ? '🏆' : '🎯') + '</div>' +
+              '<div class="win-title">' + (mc4Perfect ? '만점! 4지선다 완벽 클리어! 🎉' : '4지선다 완료!') + '</div>' +
+              '<div class="win-sub">' + h(mc4Subj) + ' · ' + q.firstTotal + '문항 · 첫 시도 정답률 ' + accuracy + '%</div>' +
+              '<div style="font-size:30px;letter-spacing:2px;margin:4px 0 6px">' + starsHTML(stars) + '</div>' +
+              '<div class="small muted" style="font-weight:800;margin-bottom:4px">정답 ' + q.firstCorrect + ' / ' + q.firstTotal + ' · 다시 도전 ' + q.retries + '회</div>' +
+              '<div class="reward-row">' +
+                '<span class="reward">⚡ +' + q.xpEarned + ' XP</span>' +
+                '<span class="reward gold">🪙 +' + q.coinsEarned + '</span>' +
+                '<span class="reward">🔥 최고 콤보 x' + q.maxCombo + '</span>' +
+                '<span class="reward">🔥 연속 ' + mc4Streak + '일</span>' +
+              '</div>' +
+              compareCardHTML() +
+              '<div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:14px">' +
+                '<button class="btn primary" id="btn-mc4-again" style="flex:1">같은 조건으로 한 번 더! 🚀</button>' +
+                '<button class="btn ghost" id="btn-mc4-change" style="flex:1">조건 바꾸기 🎯</button>' +
+                '<button class="btn ghost" id="btn-home" style="flex:1">🏠 경로로</button>' +
+              '</div>' +
+            '</div>' +
+          '</div>';
+        var bm4again = $('#btn-mc4-again');
+        if (bm4again) bm4again.addEventListener('click', function () { SFX.play('click'); if (opts.onRestart) opts.onRestart(); else go('#/mc4'); });
+        var bm4change = $('#btn-mc4-change');
+        if (bm4change) bm4change.addEventListener('click', function () { SFX.play('click'); go('#/mc4'); });
+        $('#btn-home').addEventListener('click', function () { SFX.play('click'); go('#/home'); });
+        session = null;
+        return;
+      }
       if (q.mode === 'lesson') {
         STORE.completeLesson(q.u, q.l, stars, accuracy);
         STORE.track({ type: 'lesson_complete', u: q.u, l: q.l, stars: stars, accuracy: accuracy });
@@ -1476,6 +1517,114 @@
   }
 
   /* ============================================================
+     🎯 4지선다 집중 모드 (O/X 제외 · 과목/문항 수 1탭 선택)
+     ============================================================ */
+  var mc4Sel = { subject: 'all', count: 20 };
+  function mc4Pool(key) {
+    if (key === 's1') return WRITTEN.filter(function (x) { return x.s === 1; }).map(function (x) { return wrap('w', x); });
+    if (key === 's2') return WRITTEN.filter(function (x) { return x.s === 2; }).map(function (x) { return wrap('w', x); });
+    if (key === 'fn') return FORMULAS.map(function (x) { return wrap('f', x); });
+    return WRITTEN.map(function (x) { return wrap('w', x); }).concat(FORMULAS.map(function (x) { return wrap('f', x); }));
+  }
+  function viewMc4(main) {
+    var SUBJECTS = [
+      { k: 'all', icon: '🎲', name: '전체 혼합', sub: '필기 1·2과목 + 실기 함수' },
+      { k: 's1', icon: '🖥️', name: '1과목 컴퓨터 일반', sub: 'Windows 11 · 네트워크 · 보안 · AI' },
+      { k: 's2', icon: '📊', name: '2과목 스프레드시트 일반', sub: '엑셀 2021 · 함수 · 데이터 분석' },
+      { k: 'fn', icon: '🧮', name: '실기 함수 4지선다', sub: '미니 엑셀 표를 보고 수식 고르기' }
+    ];
+    var counts = [10, 20, 40];
+    var pools = { all: mc4Pool('all').length, s1: mc4Pool('s1').length, s2: mc4Pool('s2').length, fn: mc4Pool('fn').length };
+    var trendCount = 0;
+    WRITTEN.concat(FORMULAS).forEach(function (x) { if (x.tr) trendCount += 1; });
+    if (!SUBJECTS.some(function (x) { return x.k === mc4Sel.subject; })) mc4Sel.subject = 'all';
+    if (mc4Sel.count > pools[mc4Sel.subject]) mc4Sel.count = pools[mc4Sel.subject] >= 20 ? 20 : 10;
+
+    main.innerHTML =
+      '<div class="mode-intro card mc4-intro">' +
+        '<div class="mi-icon">🎯</div><h2>4지선다 집중 모드</h2>' +
+        '<p>딱 <b>4지선다</b>만 모아서 풀어요. O/X는 섞이지 않아요!<br>과목과 문항 수를 <b>1탭</b>으로 고르고 바로 시작!</p>' +
+        '<div class="rules">' +
+          '<span class="chip blue">📚 4지선다 ' + pools.all + '문항</span>' +
+          '<span class="chip gold">🏷️ 2025~2026 최신형 ' + trendCount + '문항</span>' +
+          '<span class="chip green">⌨️ PC 1~4 숫자키</span>' +
+          '<span class="chip violet">🔁 틀린 문제 다시 도전</span>' +
+        '</div>' +
+        '<div class="mc4-step">① 과목 선택 <small>1탭으로 골라요</small></div>' +
+        '<div class="mc4-grid" id="mc4-subjects">' +
+          SUBJECTS.map(function (s) {
+            return '<button class="mc4-opt" data-sub="' + s.k + '" aria-pressed="false">' +
+              '<span class="mc4-ic">' + s.icon + '</span><b>' + h(s.name) + '</b><small>' + h(s.sub) + '</small><em>' + pools[s.k] + '문항</em></button>';
+          }).join('') +
+        '</div>' +
+        '<div class="mc4-step">② 문항 수 선택</div>' +
+        '<div class="mc4-count-row" id="mc4-counts">' +
+          counts.map(function (n) { return '<button class="mc4-count" data-count="' + n + '">' + n + '문항</button>'; }).join('') +
+        '</div>' +
+        '<div class="mc4-info" id="mc4-info"></div>' +
+        '<button class="btn primary wide mc4-start" id="mc4-start">🎯 4지선다 시작!</button>' +
+        '<div class="small muted" style="margin-top:10px;font-weight:700;word-break:keep-all">다 풀면 📈 어제 vs 오늘 성장 카드와 🔥 연속 학습 · ⚡ XP · 🪙 코인을 받아요!</div>' +
+      '</div>';
+
+    function selectedSubject() { return SUBJECTS.filter(function (x) { return x.k === mc4Sel.subject; })[0]; }
+    function draw() {
+      $$('.mc4-opt', main).forEach(function (b) {
+        var on = b.getAttribute('data-sub') === mc4Sel.subject;
+        b.classList.toggle('active', on);
+        b.setAttribute('aria-pressed', on ? 'true' : 'false');
+      });
+      $$('.mc4-count', main).forEach(function (b) {
+        var n = parseInt(b.getAttribute('data-count'), 10);
+        var max = pools[mc4Sel.subject] || 0;
+        var dis = n > max;
+        b.disabled = dis;
+        b.classList.toggle('active', n === mc4Sel.count && !dis);
+        b.classList.toggle('disabled', dis);
+        b.innerHTML = n + '문항' + (dis ? '<small>최대 ' + max + '</small>' : '');
+      });
+      var info = $('#mc4-info');
+      if (info) {
+        var ss = selectedSubject();
+        var n = Math.min(mc4Sel.count, pools[mc4Sel.subject]);
+        info.innerHTML = '<span class="chip">' + ss.icon + ' ' + h(ss.name) + '</span><span class="chip blue">📝 실제 출제 ' + n + '문항</span><span class="chip">🔀 보기 순서 매번 섞임</span>';
+      }
+    }
+    $$('.mc4-opt', main).forEach(function (b) {
+      b.addEventListener('click', function () {
+        SFX.play('click');
+        mc4Sel.subject = b.getAttribute('data-sub');
+        if (mc4Sel.count > pools[mc4Sel.subject]) mc4Sel.count = pools[mc4Sel.subject] >= 20 ? 20 : 10;
+        draw();
+      });
+    });
+    $$('.mc4-count', main).forEach(function (b) {
+      b.addEventListener('click', function () {
+        if (b.disabled) return;
+        SFX.play('click');
+        mc4Sel.count = parseInt(b.getAttribute('data-count'), 10);
+        draw();
+      });
+    });
+    $('#mc4-start').addEventListener('click', function () {
+      SFX.play('whoosh');
+      startMc4(main, mc4Sel.subject, mc4Sel.count);
+    });
+    draw();
+
+    function startMc4(mainEl, subjectKey, count) {
+      var pool = mc4Pool(subjectKey).filter(function (p) { return p.t === 'w' || p.t === 'f'; });
+      var n = Math.min(count, pool.length);
+      if (!n) { toast('문제가 없어요!', 'bad', 1600); return; }
+      var queue = makeQueue(pool, n).filter(function (c) { return c.t !== 'ox'; });
+      startQuizFlow(mainEl, {
+        mode: 'mc4', u: 0, l: 0, queue: queue, subjectKey: subjectKey, count: n,
+        onExit: function () { go('#/mc4'); },
+        onRestart: function () { startMc4(mainEl, subjectKey, count); }
+      });
+    }
+  }
+
+  /* ============================================================
      📝 실전 모의고사 (40문항 · 40분 · 과목별 40점/평균 60점)
      ============================================================ */
   function viewExam(main) {
@@ -2027,17 +2176,19 @@
     }
     function feedHTML(events, isServer) {
       if (!events || !events.length) return '<div class="small muted" style="font-weight:700;padding:8px">아직 기록이 없어요.</div>';
-      var icons = { visit: '👋', lesson_complete: '🏆', question_answer: '📝', boss_clear: '⚔️', mock_exam: '📝', speedrun: '⚡', ox_speed: '🃏' };
-      var labels = { visit: '방문', lesson_complete: '레슨 클리어', question_answer: '문제 풀이', boss_clear: '보스 격파', mock_exam: '모의고사', speedrun: '스피드런', ox_speed: 'O/X 스피드' };
+      var icons = { visit: '👋', lesson_complete: '🏆', question_answer: '📝', boss_clear: '⚔️', mock_exam: '📝', speedrun: '⚡', ox_speed: '🃏', mc4_complete: '🎯' };
+      var labels = { visit: '방문', lesson_complete: '레슨 클리어', question_answer: '문제 풀이', boss_clear: '보스 격파', mock_exam: '모의고사', speedrun: '스피드런', ox_speed: 'O/X 스피드', mc4_complete: '4지선다 완료' };
+      var modeNames = { lesson: '🏠 레슨', boss: '⚔️ 보스', speedrun: '⚡ 스피드런', ox: '🃏 O/X', mc4: '🎯 4지선다', exam: '📝 모의고사', review: '📕 오답 복습' };
       return events.map(function (ev) {
         var t = ev.type || 'visit';
         var ic = icons[t] || '•';
         var txt = labels[t] || t;
-        if (t === 'question_answer') txt += ' · ' + (ev.subject == 1 ? '컴퓨터 일반' : (ev.subject == 2 ? '스프레드시트' : '공통')) + ' · <span class="' + (ev.correct ? 'ok' : 'no') + '">' + (ev.correct ? '정답 ✓' : '오답 ✗') + '</span>' + (ev.mode ? ' <span style="color:var(--muted)">(' + h(ev.mode) + ')</span>' : '');
+        if (t === 'question_answer') txt += ' · ' + (ev.subject == 1 ? '컴퓨터 일반' : (ev.subject == 2 ? '스프레드시트' : '공통')) + ' · <span class="' + (ev.correct ? 'ok' : 'no') + '">' + (ev.correct ? '정답 ✓' : '오답 ✗') + '</span>' + (ev.mode ? ' <span style="color:var(--muted)">(' + h(modeNames[ev.mode] || ev.mode) + ')</span>' : '');
         else if (t === 'lesson_complete') txt += ' · Unit ' + ev.u + '-' + ev.l + ' ⭐' + (ev.stars || '') + ' · 정답률 ' + (ev.accuracy || 0) + '%';
         else if (t === 'boss_clear') txt += ' · ' + h(ev.boss || ('Unit ' + ev.unit)) + ' · 콤보 x' + (ev.combo || 0);
         else if (t === 'mock_exam') txt += ' · ' + (ev.pass ? '<span class="ok">합격 🏆</span>' : '<span class="no">불합격</span>') + ' · 평균 ' + (ev.score || 0) + '점 (1과목 ' + (ev.s1 || 0) + ' / 2과목 ' + (ev.s2 || 0) + ')';
         else if (t === 'speedrun' || t === 'ox_speed') txt += ' · ' + (ev.score || 0) + '점';
+        else if (t === 'mc4_complete') txt += ' · ' + (ev.subject == 1 ? '컴퓨터 일반' : (ev.subject == 2 ? '스프레드시트' : '전체 혼합')) + ' · 정답률 ' + (ev.accuracy || 0) + '% (' + (ev.total || 0) + '문항)';
         var tm = ev.ts ? STORE.fmtTime(ev.ts) + (isServer && ev.day ? ' (' + ev.day.slice(5) + ')' : '') : '';
         return '<div class="feed-row"><span class="fd-ic">' + ic + '</span><span class="fd-txt">' + txt + '</span><span class="fd-time">' + tm + '</span></div>';
       }).join('');
@@ -2062,7 +2213,7 @@
       var keys = Object.keys(map);
       if (!keys.length) return '<div class="small muted" style="font-weight:700">아직 기록이 없어요.</div>';
       var max = Math.max.apply(null, keys.map(function (k) { return map[k] || 0; }));
-      var names = { lesson: '🏠 레슨', boss: '⚔️ 보스', speedrun: '⚡ 스피드런', ox: '🃏 O/X', exam: '📝 모의고사', review: '📕 오답 복습' };
+      var names = { lesson: '🏠 레슨', boss: '⚔️ 보스', speedrun: '⚡ 스피드런', ox: '🃏 O/X', mc4: '🎯 4지선다', exam: '📝 모의고사', review: '📕 오답 복습' };
       keys.sort(function (a, b) { return (map[b] || 0) - (map[a] || 0); });
       return keys.map(function (k) {
         return '<div class="lvl-row"><span>' + (names[k] || h(k)) + '</span><span>' + (map[k] || 0) + '회</span></div><div class="bar" style="height:8px;margin-bottom:8px"><i style="width:' + Math.round((map[k] || 0) / max * 100) + '%"></i></div>';
@@ -2164,7 +2315,7 @@
       if (ev.key === 'Escape') closeModals();
       return;
     }
-    if (route.name === 'lesson' || route.name === 'bossBattle' || route.name === 'speedrun' || route.name === 'ox') {
+    if (route.name === 'lesson' || route.name === 'bossBattle' || route.name === 'speedrun' || route.name === 'ox' || route.name === 'mc4') {
       if (!session || session.answered || session.ended) return;
       var c = session.queue ? session.queue[session.idx] : null;
       if (!c) return;
