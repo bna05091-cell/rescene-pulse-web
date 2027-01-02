@@ -3790,6 +3790,22 @@ except Exception as _fh_err:  # pragma: no cover - 방어적 격리
     except Exception:
         pass
 
+# ===== 컴활 2급 정복 (/comhwal/) — 완전히 격리된 Blueprint + 자체 SQLite(comhwal.db) =====
+# 기존 리센느 사이트(/), 1초겜 아케이드(/arcade/), 설원 사냥 타이쿤(/frosthunt/)과
+# 코드·DB 모두 분리되어 있으며, 등록에 실패해도 기존 사이트는 그대로 정상 동작한다.
+try:
+    from comhwal_bp import comhwal_bp as _comhwal_bp
+    app.register_blueprint(_comhwal_bp)
+
+    @app.get("/comhwal")
+    def _comhwal_redirect():
+        return redirect("/comhwal/", code=301)
+except Exception as _cw_err:  # pragma: no cover - 방어적 격리
+    try:
+        app.logger.exception("comhwal blueprint registration failed: %s", _cw_err)
+    except Exception:
+        pass
+
 # ===== 앱 시작 1회 초기화 (스키마 · WAL · SECRET_KEY 고정) =====
 init_db()
 _load_or_create_secret_key()
