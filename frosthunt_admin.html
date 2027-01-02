@@ -161,6 +161,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
             <button class="cmd ice" data-cmd="skip_next">⏭ 다음 해금 열기</button>
             <button class="cmd" data-cmd="set_part" data-val="frost">❄️ 설원으로</button>
             <button class="cmd gold" data-cmd="set_part" data-val="banana">🍌 마트로</button>
+            <button class="cmd" data-cmd="set_part" data-val="forest">🪓 벌목으로</button>
             <button class="cmd red" data-cmd="oven_break">🔧 오븐 고장</button>
             <button class="cmd green" data-cmd="oven_repair">🛠 오븐 수리</button>
           </div>
@@ -259,7 +260,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
       else setSrv(false, '서버 오류 ' + r.status);
     }).catch(function(){ setSrv(false, '서버 연결 끊김'); });
   }
-  function partEmoji(p){ return p === 'banana' ? '🍌' : '❄️'; }
+  function partEmoji(p){ return p === 'banana' ? '🍌' : p === 'forest' ? '🪓' : '❄️'; }
   function fmt(n){ return Math.floor(n).toLocaleString('ko-KR'); }
   function renderList(){
     var host = $('list');
@@ -273,7 +274,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
         + (p.online ? '<span class="tag" style="margin-left:auto;background:rgba(60,200,120,.25);color:#a8f5c4">온라인</span>' : '<span class="tag" style="margin-left:auto">오프라인</span>')
         + (p.pending > 0 ? '<span class="tag pend">대기 ' + p.pending + '</span>' : '')
         + '</div>'
-        + '<div class="meta"><span>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : '설원')) + '</span>'
+        + '<div class="meta"><span>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : p.part === 'forest' ? '통나무 숲' : '설원')) + '</span>'
         + '<span>₩' + fmt(p.money) + '</span><span>♥ ' + p.hp + '/' + p.max_hp + '</span>'
         + '<span>⚡' + p.speed_mult + '×</span><span>🗡' + p.atk_mult + '×</span></div>'
         + '</button>';
@@ -296,7 +297,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     $('d-state').className = 'pill ' + (p.online ? 'on' : 'off');
     $('d-state').querySelector('span').textContent = p.online ? '온라인' : ('오프라인 · ' + Math.round(p.age) + '초 전');
     $('d-stats').innerHTML =
-      '<div class="stat"><span>구역</span><b>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : '설원')) + '</b></div>'
+      '<div class="stat"><span>구역</span><b>' + esc(p.zone || (p.part === 'banana' ? '원숭이 마트' : p.part === 'forest' ? '통나무 숲' : '설원')) + '</b></div>'
       + '<div class="stat"><span>현금</span><b>₩' + fmt(p.money) + '</b></div>'
       + '<div class="stat"><span>체력</span><b>' + p.hp + ' / ' + p.max_hp + '</b></div>'
       + '<div class="stat"><span>이동 속도</span><b>' + p.speed_mult + '×</b></div>'
@@ -326,7 +327,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
       var cmd = btn.getAttribute('data-cmd'), val = btn.getAttribute('data-val'), togg = btn.getAttribute('data-toggle');
       if (cmd === 'set_speed' || cmd === 'set_atk') send({ type: cmd, mult: Number(val) }, cmd === 'set_speed' ? ('이동 속도 ' + val + '×') : ('공격력 ' + val + '×'));
       else if (cmd === 'grant_money') send({ type: cmd, amount: Number(val) }, (Number(val) >= 0 ? '₩' + fmt(val) + ' 지급' : '₩' + fmt(Math.abs(Number(val))) + ' 회수'));
-      else if (cmd === 'set_part') send({ type: cmd, part: val }, val === 'banana' ? '마트로 이동' : '설원으로 이동');
+      else if (cmd === 'set_part') send({ type: cmd, part: val }, val === 'banana' ? '마트로 이동' : val === 'forest' ? '벌목으로 이동' : '설원으로 이동');
       else if (cmd === 'set_invincible'){ var p = sel(); send({ type: cmd, on: !(p && p.invincible) }, (p && p.invincible) ? '무적 해제' : '무적 켜기'); }
       else if (cmd === 'toast'){ var txt = ($('msg').value || '').trim(); if (!txt){ flash('메시지를 입력해 주세요', true); return; } send({ type: 'toast', text: txt }, '메시지'); $('msg').value = ''; }
       else if (cmd === 'skip_next') send({ type: 'skip_next' }, '다음 해금 열기');
@@ -429,7 +430,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     cx.beginPath(); cx.arc(pos[0], pos[1], 4, 0, 6.283); cx.fillStyle = '#3a1c00'; cx.fill();
     cx.fillStyle = '#fff'; cx.font = '900 20px sans-serif'; cx.textAlign = 'left';
     cx.shadowColor = 'rgba(0,0,0,.8)'; cx.shadowBlur = 6;
-    cx.fillText((p.part === 'banana' ? '🍌 ' : '❄️ ') + p.nickname, Math.min(pos[0] + 16, W - 150), Math.max(pos[1] - 12, 26));
+    cx.fillText((p.part === 'banana' ? '🍌 ' : p.part === 'forest' ? '🪓 ' : '❄️ ') + p.nickname, Math.min(pos[0] + 16, W - 150), Math.max(pos[1] - 12, 26));
     cx.shadowBlur = 0;
   }
   if (!CanvasRenderingContext2D.prototype.roundRect){

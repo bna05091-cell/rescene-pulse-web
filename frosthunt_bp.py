@@ -25,7 +25,15 @@ import time
 
 from flask import Blueprint, Response, jsonify, request
 
-FROSTHUNT_VERSION = "2.3.0"
+FROSTHUNT_VERSION = "2.4.0"
+LATEST_APP_VERSION = "2.4.0"
+APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v2.4.0/FrostHunt-v2.4.0.apk"
+RELEASE_NOTES = (
+    "🪓 Part 3 통나무 숲 추가 — 소나무·참나무·황금 거목 벌목, 회전 톱날 제재소(통나무→판자), "
+    "나무 의자 작업대, 통나무·판자·의자 판매대와 숲속 곰돌이 손님, 순차 해금 8단계, 나무꾼 고용!\n"
+    "🚀 앱 실행 시 새 업데이트 알림 창(지금 다운로드 / 나중에) + 메뉴의 업데이트 확인 버튼\n"
+    "🔄 360° 시점 좌우 회전(두 손가락 비틀기 · 위쪽 가로 드래그 · ↺/⌖/↻ 알약) · 화면 회전(가로·세로) 지원"
+)
 
 # ── 관리자 비밀번호: 기존 v2.2.0 과 동일한 소금값 SHA-256 상수만 사용 (평문 없음) ──
 ADMIN_PWD_SALT = "909d9d9c7b4c372522f9089b75ba520e"
@@ -219,7 +227,7 @@ def _build_command(body):
         pass
     elif ctype == "set_part":
         part = str(body.get("part") or "")
-        if part not in ("frost", "banana"):
+        if part not in ("frost", "banana", "forest"):
             return None
         cmd["part"] = part
     elif ctype == "toast":
@@ -261,6 +269,9 @@ def fh_health():
         ok=True,
         version=FROSTHUNT_VERSION,
         service="frosthunt",
+        latest_version=LATEST_APP_VERSION,
+        apk_url=APK_URL,
+        release_notes=RELEASE_NOTES,
         time=int(_now()),
     )
     resp.headers["Cache-Control"] = "no-store"
@@ -295,7 +306,7 @@ def fh_sync():
         return resp
 
     nickname = _clean_text(body.get("nickname"), 16) or "플레이어"
-    part = body.get("part") if body.get("part") in ("frost", "banana") else "frost"
+    part = body.get("part") if body.get("part") in ("frost", "banana", "forest") else "frost"
     zone = _clean_text(body.get("zone"), 24)
     money = _int(body.get("money"), -9999999, 999999999, 0)
     max_hp = round(_num(body.get("max_hp"), 1.0, 100000.0, 100.0), 1)
