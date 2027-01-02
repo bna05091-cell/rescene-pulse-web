@@ -40,15 +40,16 @@ ALLOWED_EVENTS = ("visit", "lesson_complete", "question_answer", "boss_clear", "
 MAX_BODY = 4096
 
 # ── 인앱 업데이트 알림용 버전 정보 (GET /comhwal/api/health) ──
-LATEST_APP_VERSION = "1.0.3"
-APK_URL = "https://github.com/bna05091-cell/comhwal2-game/releases/download/v1.0.3/Comhwal2Game-v1.0.3.apk"
-FALLBACK_APK_URL = "https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.3.apk"
+LATEST_APP_VERSION = "1.0.4"
+APK_URL = "https://github.com/bna05091-cell/comhwal2-game/releases/download/v1.0.4/Comhwal2Game-v1.0.4.apk"
+FALLBACK_APK_URL = "https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.4.apk"
 RELEASE_NOTES = (
+    "⏰ 하루 3번 연속 학습 알림 — 낮 13시 · 저녁 19시 · 밤 23시, 시간대마다 다른 다정한 문구(듀오링고식)\n"
+    "🔕 오늘 이미 컴활을 풀었으면 그 시간 알림은 완전히 조용히 넘어가요\n"
     "🛡️ 닉네임 중복 방지 — 다른 사람이 쓰는 닉네임은 시작·변경할 때 바로 막아 줘요\n"
-    "✅ 입력하는 동안 사용할 수 있는 닉네임인지 실시간으로 알려 줘요\n"
-    "📡 오프라인에서도 그대로 시작 — 온라인에 연결되면 중복 여부를 다시 확인해요\n"
+    "✅ 입력하는 동안 사용할 수 있는 닉네임인지 실시간으로 알려 줘요 (오프라인은 안내 후 그대로 시작)\n"
     "⏱️ 퀴즈 걸린 시간 스톱워치 — 레슨·보스·스피드런·O/X·4지선다·모의고사·수준 체크 헤더에 실시간 표시\n"
-    "🏁 완료 화면에 ⏱️ 걸린 시간 · 문항당 평균 시간 + 목표 페이스(1문항 60초) 비교\n"
+    "🏁 완료 화면에 걸린 시간 · 문항당 평균 시간 + 목표 페이스(1문항 60초) 비교\n"
     "💾 업데이트해도 레벨·코인·오답노트·연속 학습일은 그대로 유지 (같은 서명 키)"
 )
 

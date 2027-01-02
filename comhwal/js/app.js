@@ -186,9 +186,9 @@
      - 앱 시작 시 새 버전이 있는지 조용히 확인 (실패·오프라인은 무시)
      - 최신 버전 > 현재 버전이면 글래스 모달 + [📥 업데이트 받기] / [나중에]
      ============================================================ */
-  var APP_VERSION = '1.0.3';
+  var APP_VERSION = '1.0.4';
   var UPDATE_HEALTH_URL = 'https://ji1313.pythonanywhere.com/comhwal/api/health';
-  var UPDATE_FALLBACK_APK = 'https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.3.apk';
+  var UPDATE_FALLBACK_APK = 'https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.4.apk';
   var UPDATE_TIMEOUT_MS = 4000;
   var UPDATE_DISMISS_KEY = 'cw_update_dismissed';
   var updateState = { inFlight: null, last: null, openedUrl: null, overrideUrl: null, autoChecked: false };
@@ -2416,9 +2416,9 @@
         '</div>' +
         '<div class="profile-divider"></div>' +
         '<div class="reminder-row" id="reminder-row">' +
-          '<div class="reminder-info"><span class="reminder-title">⏰ 23시 연속 학습 알림 <b id="reminder-state">' + (remOn ? 'ON' : 'OFF') + '</b></span>' +
-            '<span class="small muted" style="font-weight:700">매일 23시(자정 1시간 전)에 오늘 아직 문제를 안 풀었으면 알려 드려요!</span></div>' +
-          '<button class="btn ghost sm" id="st-reminder">' + (remOn ? '🔔 23시 알림 ON' : '🔕 23시 알림 OFF') + '</button>' +
+          '<div class="reminder-info"><span class="reminder-title">⏰ 하루 알림(13·19·23시) <b id="reminder-state">' + (remOn ? 'ON' : 'OFF') + '</b></span>' +
+            '<span class="small muted" style="font-weight:700">매일 13시·19시·23시에 오늘 아직 문제를 안 풀었을 때만 알려 드려요! 이미 풀었으면 조용히 넘어가요.</span></div>' +
+          '<button class="btn ghost sm" id="st-reminder">' + (remOn ? '🔔 하루 알림 ON' : '🔕 하루 알림 OFF') + '</button>' +
         '</div>' +
       '</div>' +
       '<div class="card" style="margin-bottom:12px" id="update-card"><div class="section-title" style="font-size:16px">🔄 업데이트</div>' +
@@ -2443,10 +2443,10 @@
       SFX.play('click');
       var on = !(STORE.state().reminderEnabled !== false);
       STORE.setReminderEnabled(on);
-      stRem.textContent = on ? '🔔 23시 알림 ON' : '🔕 23시 알림 OFF';
+      stRem.textContent = on ? '🔔 하루 알림 ON' : '🔕 하루 알림 OFF';
       var rs = $('#reminder-state'); if (rs) rs.textContent = on ? 'ON' : 'OFF';
-      if (on) { requestNotifPermissionIfNeeded(); toast('⏰ 매일 23시에 연속 학습 알림을 보내 드려요!', 'good', 2000); }
-      else toast('🔕 23시 알림을 껐어요', '', 1600);
+      if (on) { requestNotifPermissionIfNeeded(); toast('⏰ 매일 13시·19시·23시에 오늘 안 풀었을 때만 알림을 보내 드려요!', 'good', 2000); }
+      else toast('🔕 하루 알림을 껐어요', '', 1600);
       updateReminderBanner();
     });
     $('#st-reset').addEventListener('click', function () {
