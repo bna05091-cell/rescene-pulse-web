@@ -1,0 +1,377 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta name="theme-color" content="#0b1220">
+  <title>컴활 2급 실기 함수 총정리 — 자주 나오는 엑셀 함수 36개</title>
+  <meta name="description" content="컴활 2급 실기·필기 필수 엑셀 함수 36개를 예제로 정리. VLOOKUP·SUMIF·COUNTIF·IFERROR·INDEX/MATCH 한눈에">
+  <meta name="keywords" content="컴활 2급 함수, 컴활 2급 실기 함수, 컴활 함수 정리, VLOOKUP, SUMIF, COUNTIF, INDEX MATCH, IFERROR">
+  <meta name="robots" content="index, follow">
+  <link rel="canonical" href="https://ji1313.pythonanywhere.com/comhwal/functions.html">
+  <link rel="icon" href="favicon.ico" sizes="any">
+  <link rel="icon" type="image/png" sizes="32x32" href="favicon-32x32.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="favicon-48x48.png">
+  <link rel="icon" type="image/png" sizes="192x192" href="icon-192.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="apple-touch-icon.png">
+  <meta property="og:type" content="article">
+  <meta property="og:locale" content="ko_KR">
+  <meta property="og:site_name" content="컴활 2급 정복">
+  <meta property="og:title" content="컴활 2급 실기 함수 총정리 — 자주 나오는 엑셀 함수 36개">
+  <meta property="og:description" content="컴활 2급 실기·필기 필수 엑셀 함수 36개를 예제로 정리. VLOOKUP·SUMIF·COUNTIF·IFERROR·INDEX/MATCH 한눈에">
+  <meta property="og:url" content="https://ji1313.pythonanywhere.com/comhwal/functions.html">
+  <meta property="og:image" content="https://ji1313.pythonanywhere.com/comhwal/og-cover.png">
+  <meta property="og:image:width" content="1200">
+  <meta property="og:image:height" content="630">
+  <meta property="og:image:alt" content="컴활 2급 정복 — 컴활 2급 필기 기출문제 게임">
+  <meta name="twitter:card" content="summary_large_image">
+  <meta name="twitter:title" content="컴활 2급 실기 함수 총정리 — 자주 나오는 엑셀 함수 36개">
+  <meta name="twitter:description" content="컴활 2급 실기·필기 필수 엑셀 함수 36개를 예제로 정리. VLOOKUP·SUMIF·COUNTIF·IFERROR·INDEX/MATCH 한눈에">
+  <meta name="twitter:image" content="https://ji1313.pythonanywhere.com/comhwal/og-cover.png">
+  <link rel="stylesheet" href="css/info.css">
+  <script type="application/ld+json">
+  {
+  "@context": "https://schema.org",
+  "@type": "BreadcrumbList",
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "컴활 2급 정복",
+      "item": "https://ji1313.pythonanywhere.com/comhwal/"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "컴활 2급 함수 정리",
+      "item": "https://ji1313.pythonanywhere.com/comhwal/functions.html"
+    }
+  ]
+}
+  </script>
+  <script type="application/ld+json">
+  {
+  "@context": "https://schema.org",
+  "@type": "ItemList",
+  "name": "컴활 2급 엑셀 함수 36개",
+  "numberOfItems": 36,
+  "itemListElement": [
+    {
+      "@type": "ListItem",
+      "position": 1,
+      "name": "COUNTIF"
+    },
+    {
+      "@type": "ListItem",
+      "position": 2,
+      "name": "SUMIF"
+    },
+    {
+      "@type": "ListItem",
+      "position": 3,
+      "name": "AVERAGEIF"
+    },
+    {
+      "@type": "ListItem",
+      "position": 4,
+      "name": "SUMIFS"
+    },
+    {
+      "@type": "ListItem",
+      "position": 5,
+      "name": "COUNTIFS"
+    },
+    {
+      "@type": "ListItem",
+      "position": 6,
+      "name": "COUNTA"
+    },
+    {
+      "@type": "ListItem",
+      "position": 7,
+      "name": "COUNTIF & AVERAGE"
+    },
+    {
+      "@type": "ListItem",
+      "position": 8,
+      "name": "IF 중첩"
+    },
+    {
+      "@type": "ListItem",
+      "position": 9,
+      "name": "IF + AND"
+    },
+    {
+      "@type": "ListItem",
+      "position": 10,
+      "name": "IFERROR + VLOOKUP"
+    },
+    {
+      "@type": "ListItem",
+      "position": 11,
+      "name": "VLOOKUP"
+    },
+    {
+      "@type": "ListItem",
+      "position": 12,
+      "name": "VLOOKUP 근사값"
+    },
+    {
+      "@type": "ListItem",
+      "position": 13,
+      "name": "HLOOKUP"
+    },
+    {
+      "@type": "ListItem",
+      "position": 14,
+      "name": "RANK.EQ"
+    },
+    {
+      "@type": "ListItem",
+      "position": 15,
+      "name": "RANK.EQ 오름차순"
+    },
+    {
+      "@type": "ListItem",
+      "position": 16,
+      "name": "INDEX + MATCH"
+    },
+    {
+      "@type": "ListItem",
+      "position": 17,
+      "name": "LARGE"
+    },
+    {
+      "@type": "ListItem",
+      "position": 18,
+      "name": "CHOOSE + WEEKDAY"
+    },
+    {
+      "@type": "ListItem",
+      "position": 19,
+      "name": "LEFT + RIGHT + &"
+    },
+    {
+      "@type": "ListItem",
+      "position": 20,
+      "name": "MID"
+    },
+    {
+      "@type": "ListItem",
+      "position": 21,
+      "name": "ROUNDUP + AVERAGE"
+    },
+    {
+      "@type": "ListItem",
+      "position": 22,
+      "name": "INT vs TRUNC"
+    },
+    {
+      "@type": "ListItem",
+      "position": 23,
+      "name": "MOD"
+    },
+    {
+      "@type": "ListItem",
+      "position": 24,
+      "name": "YEAR"
+    },
+    {
+      "@type": "ListItem",
+      "position": 25,
+      "name": "WEEKDAY"
+    },
+    {
+      "@type": "ListItem",
+      "position": 26,
+      "name": "FIND"
+    },
+    {
+      "@type": "ListItem",
+      "position": 27,
+      "name": "& 단위 붙이기"
+    },
+    {
+      "@type": "ListItem",
+      "position": 28,
+      "name": "REPT"
+    },
+    {
+      "@type": "ListItem",
+      "position": 29,
+      "name": "IFERROR + CHOOSE + RANK.EQ"
+    },
+    {
+      "@type": "ListItem",
+      "position": 30,
+      "name": "IF + AND + WEEKDAY"
+    },
+    {
+      "@type": "ListItem",
+      "position": 31,
+      "name": "VLOOKUP + UPPER + LEFT"
+    },
+    {
+      "@type": "ListItem",
+      "position": 32,
+      "name": "ABS + AVERAGEIF"
+    },
+    {
+      "@type": "ListItem",
+      "position": 33,
+      "name": "COUNTIF + &"
+    },
+    {
+      "@type": "ListItem",
+      "position": 34,
+      "name": "SUMIFS"
+    },
+    {
+      "@type": "ListItem",
+      "position": 35,
+      "name": "HLOOKUP + &"
+    },
+    {
+      "@type": "ListItem",
+      "position": 36,
+      "name": "혼합 참조"
+    }
+  ]
+}
+  </script>
+</head>
+<body>
+  <header class="top">
+    <div class="top-in">
+      <a class="brand" href="./"><img src="icon-192.png" alt="" width="30" height="30">컴활 2급 정복</a>
+      <nav aria-label="정보 페이지">
+        <a href="guide.html">시험 정보</a>
+        <a href="functions.html" class="on" aria-current="page">함수 정리</a>
+        <a href="trend-2027.html">출제 트렌드</a>
+        <a href="about.html">소개·개인정보</a>
+      </nav>
+      <a class="play" href="./">🎮 무료로 풀기</a>
+    </div>
+  </header>
+
+  <main>
+    <div class="crumb"><a href="./">컴활 2급 정복</a> › 함수 정리</div>
+    <div class="hero">
+      <span class="badge">실기 · 필기 공통 핵심</span>
+      <h1>컴활 2급 실기 함수 총정리 — 자주 나오는 엑셀 함수 36개</h1>
+      <p class="lead">컴활 2급 실기(스프레드시트 실무)와 필기(스프레드시트 일반)에 자주 나오는 엑셀 함수 <strong>36개</strong>를 문제·정답 수식·해설·암기 팁으로 정리했습니다. 모든 예제는 이 게임에 들어 있는 36문항을 그대로 옮긴 것입니다.</p>
+    </div>
+
+    <div class="chips">
+      <span class="chip a">조건부 집계 7</span>
+      <span class="chip a">논리·순위·조회 11</span>
+      <span class="chip a">문자·날짜·자릿수 10</span>
+      <span class="chip a">실전 조합 7</span>
+      <span class="chip a">셀 참조 1</span>
+    </div>
+
+    <h2>한눈에 보는 함수 목록</h2>
+    <div class="tbl-wrap">
+      <table>
+        <thead><tr><th>함수</th><th>무엇을 하나요?</th><th>암기 포인트</th></tr></thead>
+        <tbody>
+          <tr><td class="nowrap"><code>SUMIF</code> · <code>SUMIFS</code></td><td>조건에 맞는 값의 합계</td><td>SUMIF(조건범위, 조건, 합계범위) / SUMIFS는 <strong>합계범위가 먼저</strong></td></tr>
+          <tr><td class="nowrap"><code>COUNTIF</code> · <code>COUNTIFS</code></td><td>조건에 맞는 셀 개수</td><td>조건은 항상 따옴표 안에 — <code>"&gt;=80"</code></td></tr>
+          <tr><td class="nowrap"><code>AVERAGEIF</code> · <code>COUNTA</code></td><td>조건 평균 / 비어 있지 않은 셀 개수</td><td>COUNTA는 숫자·글자 모두 세고, COUNT는 숫자만 셉니다</td></tr>
+          <tr><td class="nowrap"><code>IF</code> · <code>AND</code> · <code>IFERROR</code></td><td>조건 분기 · 오류 처리</td><td>IFERROR(수식, 오류일 때 표시할 값)</td></tr>
+          <tr><td class="nowrap"><code>VLOOKUP</code> · <code>HLOOKUP</code></td><td>세로/가로 표에서 값 찾기</td><td>VLOOKUP 첫 열에서만, 마지막 인수 FALSE는 정확히 일치</td></tr>
+          <tr><td class="nowrap"><code>INDEX</code> · <code>MATCH</code></td><td>행·열 위치로 값 꺼내기</td><td>MATCH(찾을 값, 범위, 0) — 0은 정확히 일치</td></tr>
+          <tr><td class="nowrap"><code>RANK.EQ</code> · <code>LARGE</code></td><td>순위 · k번째로 큰 값</td><td>RANK.EQ(값, 범위) 는 내림차순, 오름차순은 마지막에 1</td></tr>
+          <tr><td class="nowrap"><code>LEFT</code> · <code>MID</code> · <code>RIGHT</code></td><td>글자 잘라내기</td><td>MID(문자열, 시작 위치, 글자 수) — 시작 위치는 1부터</td></tr>
+          <tr><td class="nowrap"><code>FIND</code> · <code>REPT</code> · <code>&amp;</code></td><td>위치 찾기 · 반복 · 글자 이어 붙이기</td><td>FIND는 대소문자를 구분하고 첫 위치를 숫자로 돌려줍니다</td></tr>
+          <tr><td class="nowrap"><code>ROUNDUP</code> · <code>INT</code> · <code>TRUNC</code> · <code>MOD</code></td><td>올림 · 내림 · 나머지</td><td>INT(-2.75) = -3, TRUNC(-2.75) = -2 — 음수에서 다릅니다</td></tr>
+          <tr><td class="nowrap"><code>YEAR</code> · <code>WEEKDAY</code> · <code>CHOOSE</code></td><td>연도 · 요일 숫자 · 목록 선택</td><td>WEEKDAY는 일요일이 1, 토요일이 7 (기본 유형 1)</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h2>목차</h2>
+    <div class="toc">
+        <a href="#g1">합계·평균·조건부 집계 (7)</a>
+        <a href="#g2">논리·순위·조회 (11)</a>
+        <a href="#g3">문자·날짜·자릿수 (10)</a>
+        <a href="#g4">함수 실전 조합 (7)</a>
+        <a href="#g5">셀 참조 함정 (1)</a>
+    </div>
+
+    <h2 id="g1">합계·평균·조건부 집계</h2>
+<p>SUMIF·COUNTIF·AVERAGEIF 계열은 조건을 따옴표 안에 쓰는 것이 핵심입니다. 범위와 조건, 합계 범위의 순서를 바꾸지 않도록 주의하세요.</p>
+<article class="fn-card" id="f01"><div class="fn-head"><span class="fn-name">1. COUNTIF</span><span class="chip g">기초</span><span class="chip a">결과 3</span></div><p class="fn-q">B2:B7에서 80 이상인 점수의 개수를 구하시오.</p><pre class="fn-a"><code>=COUNTIF(B2:B7,&quot;&gt;=80&quot;)</code></pre><p class="fn-tip">B2:B7에서 80 이상인 값은 85, 90, 95로 모두 3개예요. 조건은 따옴표 안에 &quot;&gt;=80&quot;처럼 써요.</p><p class="fn-tip"><b>💡 암기 팁</b> COUNTIF = 조건에 맞는 학생만 손들기! 조건은 반드시 따옴표 안에!</p></article>
+<article class="fn-card" id="f02"><div class="fn-head"><span class="fn-name">2. SUMIF</span><span class="chip g">기초</span><span class="chip a">결과 235</span></div><p class="fn-q">과목이 &quot;컴활&quot;인 점수의 합계를 구하시오.</p><pre class="fn-a"><code>=SUMIF(A2:A7,&quot;컴활&quot;,B2:B7)</code></pre><p class="fn-tip">A열이 &quot;컴활&quot;인 행은 2, 4, 5행이고, 그 B열 점수 85 + 90 + 60 = 235예요.</p><p class="fn-tip"><b>💡 암기 팁</b> SUMIF = 조건 먼저, 합계 나중에! (조건범위 → 조건 → 합계범위)</p></article>
+<article class="fn-card" id="f03"><div class="fn-head"><span class="fn-name">3. AVERAGEIF</span><span class="chip g">기초</span><span class="chip a">결과 82.5</span></div><p class="fn-q">과목이 &quot;워드&quot;인 점수의 평균을 구하시오.</p><pre class="fn-a"><code>=AVERAGEIF(A2:A7,&quot;워드&quot;,B2:B7)</code></pre><p class="fn-tip">워드 점수는 70과 95이므로 평균은 (70 + 95) ÷ 2 = 82.5예요.</p><p class="fn-tip"><b>💡 암기 팁</b> AVERAGEIF = 조건에 맞는 학생 점수만 모아 평균 내기!</p></article>
+<article class="fn-card" id="f04"><div class="fn-head"><span class="fn-name">4. SUMIFS</span><span class="chip a">실전</span><span class="chip a">결과 9</span></div><p class="fn-q">지역이 &quot;서울&quot;이고 제품이 &quot;노트북&quot;인 판매수량의 합계를 구하시오.</p><pre class="fn-a"><code>=SUMIFS(C2:C7,A2:A7,&quot;서울&quot;,B2:B7,&quot;노트북&quot;)</code></pre><p class="fn-tip">서울이면서 노트북인 행은 2행(5)과 5행(4)이므로 합계는 9예요. SUMIFS는 조건을 모두 만족(AND)하는 행만 더해요.</p><p class="fn-tip"><b>💡 암기 팁</b> SUMIFS = 합계 범위가 맨 앞! 그다음 조건 범위·조건을 짝지어 나열해요.</p></article>
+<article class="fn-card" id="f05"><div class="fn-head"><span class="fn-name">5. COUNTIFS</span><span class="chip a">실전</span><span class="chip a">결과 2</span></div><p class="fn-q">지역이 &quot;서울&quot;이고 판매수량이 4 이상인 행의 개수를 구하시오.</p><pre class="fn-a"><code>=COUNTIFS(A2:A7,&quot;서울&quot;,C2:C7,&quot;&gt;=4&quot;)</code></pre><p class="fn-tip">서울인 행은 2행(5), 4행(3), 5행(4)이고 이 중 4 이상은 5와 4 두 개예요.</p><p class="fn-tip"><b>💡 암기 팁</b> COUNTIFS = 문지기 여러 명이 조건을 전부 검사해서 통과한 사람만 세기!</p></article>
+<article class="fn-card" id="f06"><div class="fn-head"><span class="fn-name">6. COUNTA</span><span class="chip g">기초</span><span class="chip a">결과 4</span></div><p class="fn-q">A2:A7 범위에서 공백이 아닌 셀의 개수를 구하시오.</p><pre class="fn-a"><code>=COUNTA(A2:A7)</code></pre><p class="fn-tip">A2:A7에는 노트북, 마우스, 모니터, 키보드 4개가 비어 있지 않아요. COUNT는 숫자만 세므로 글자 열에서는 0이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> COUNT는 숫자만, COUNTA는 A(All) 비어 있지 않으면 다 셈, COUNTBLANK는 빈칸만!</p></article>
+<article class="fn-card" id="f07"><div class="fn-head"><span class="fn-name">7. COUNTIF &amp; AVERAGE</span><span class="chip y">함정</span><span class="chip a">결과 3</span></div><p class="fn-q">B2:B7에서 평균보다 큰 점수의 개수를 구하시오.</p><pre class="fn-a"><code>=COUNTIF(B2:B7,&quot;&gt;&quot;&amp;AVERAGE(B2:B7))</code></pre><p class="fn-tip">평균은 (85+70+90+60+78+95) ÷ 6 ≈ 79.67이에요. 평균보다 큰 값은 85, 90, 95로 3개예요. 조건 문자열과 함수 결과는 &amp;로 연결해야 해요.</p><p class="fn-tip"><b>💡 암기 팁</b> &amp; = 조건 문자열과 함수 결과를 이어 주는 풀! &quot;&gt;&quot;&amp;AVERAGE(...)처럼!</p></article>
+
+    <h2 id="g2">논리·순위·조회</h2>
+<p>IF·IFERROR·VLOOKUP·HLOOKUP·INDEX/MATCH·RANK.EQ는 실기 계산작업의 단골입니다. VLOOKUP의 마지막 인수 FALSE(정확히 일치)와 절대 참조 $를 잊지 마세요.</p>
+<article class="fn-card" id="f08"><div class="fn-head"><span class="fn-name">8. IF 중첩</span><span class="chip g">기초</span><span class="chip a">결과 A</span></div><p class="fn-q">B2 점수가 90 이상이면 &quot;A&quot;, 80 이상이면 &quot;B&quot;, 그 외는 &quot;C&quot;로 C2에 표시하시오.</p><pre class="fn-a"><code>=IF(B2&gt;=90,&quot;A&quot;,IF(B2&gt;=80,&quot;B&quot;,&quot;C&quot;))</code></pre><p class="fn-tip">B2=95는 90 이상이므로 &quot;A&quot;가 표시돼요. 중첩 IF는 큰 기준부터 차례대로 검사해야 해요.</p><p class="fn-tip"><b>💡 암기 팁</b> 중첩 IF = 높은 등급부터 체크! 90을 먼저 물어보고, 아니면 80을 물어봐요.</p></article>
+<article class="fn-card" id="f09"><div class="fn-head"><span class="fn-name">9. IF + AND</span><span class="chip a">실전</span><span class="chip a">결과 통과</span></div><p class="fn-q">출석이 90 이상이고 과제가 80 이상이면 &quot;통과&quot;, 아니면 공백(&quot;&quot;)을 D2에 표시하시오.</p><pre class="fn-a"><code>=IF(AND(B2&gt;=90,C2&gt;=80),&quot;통과&quot;,&quot;&quot;)</code></pre><p class="fn-tip">B2=95(≥90)이고 C2=85(≥80)이므로 두 조건을 모두 만족(AND)해 &quot;통과&quot;예요.</p><p class="fn-tip"><b>💡 암기 팁</b> AND = 모든 조건을 다 만족해야 통과하는 깐깐한 문지기! OR = 하나만 넘어도 통과하는 너그러운 문지기!</p></article>
+<article class="fn-card" id="f10"><div class="fn-head"><span class="fn-name">10. IFERROR + VLOOKUP</span><span class="chip y">함정</span><span class="chip a">결과 미등록</span></div><p class="fn-q">B2의 주문코드에 해당하는 과일명을 코드표(D2:E6)에서 찾고, 없으면 &quot;미등록&quot;을 표시하시오.</p><pre class="fn-a"><code>=IFERROR(VLOOKUP(B2,$D$2:$E$6,2,FALSE),&quot;미등록&quot;)</code></pre><p class="fn-tip">코드표에 &quot;A09&quot;가 없으므로 VLOOKUP은 #N/A 오류를 내고, IFERROR가 이를 잡아 &quot;미등록&quot;을 표시해요.</p><p class="fn-tip"><b>💡 암기 팁</b> IFERROR + VLOOKUP = 명단에 있으면 찾고, 없으면 안내 멘트! 시험 단골 조합!</p></article>
+<article class="fn-card" id="f11"><div class="fn-head"><span class="fn-name">11. VLOOKUP</span><span class="chip g">기초</span><span class="chip a">결과 800</span></div><p class="fn-q">B2 상품코드 &quot;P02&quot;의 단가를 코드표(D2:E5)에서 구하시오.</p><pre class="fn-a"><code>=VLOOKUP(B2,$D$2:$E$5,2,FALSE)</code></pre><p class="fn-tip">코드표 D2:E5의 첫 열에서 &quot;P02&quot;를 찾으면 3행이고, 범위의 2번째 열(단가) 값은 800이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> VLOOKUP = 세로 명단에서 이름 찾아 오른쪽 칸 전화번호 읽기! 열 번호는 시트 열이 아니라 범위 안에서 센 번호예요.</p></article>
+<article class="fn-card" id="f12"><div class="fn-head"><span class="fn-name">12. VLOOKUP 근사값</span><span class="chip y">함정</span><span class="chip a">결과 B</span></div><p class="fn-q">B2 점수 85의 등급을 구간표(D2:E6, 첫 열 오름차순)에서 찾으시오.</p><pre class="fn-a"><code>=VLOOKUP(B2,$D$2:$E$6,2,TRUE)</code></pre><p class="fn-tip">TRUE(또는 생략)는 근삿값을 찾아요. 구간표에서 85보다 작거나 같은 값 중 가장 큰 기준은 80이고, 그 등급은 &quot;B&quot;예요.</p><p class="fn-tip"><b>💡 암기 팁</b> 구간표(0/60/70/80/90)는 TRUE 또는 생략! 코드표는 FALSE 또는 0!</p></article>
+<article class="fn-card" id="f13"><div class="fn-head"><span class="fn-name">13. HLOOKUP</span><span class="chip a">실전</span><span class="chip a">결과 900</span></div><p class="fn-q">B5의 주문코드 &quot;P03&quot;의 단가를 가로 표(B1:D3)에서 구하시오.</p><pre class="fn-a"><code>=HLOOKUP(B5,$B$1:$D$3,3,FALSE)</code></pre><p class="fn-tip">가로 표의 첫 행(B1:D1)에서 &quot;P03&quot;을 찾으면 3번째 열이고, 그 열에서 3번째 행(단가) 값은 900이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> HLOOKUP = 가로 시간표에서 요일 찾아 아래 칸 과목 읽기! 행 번호는 범위 안에서 위에서부터 세요.</p></article>
+<article class="fn-card" id="f14"><div class="fn-head"><span class="fn-name">14. RANK.EQ</span><span class="chip a">실전</span><span class="chip a">결과 2</span></div><p class="fn-q">B2(88점)의 순위를 구하시오. (높은 점수가 1위)</p><pre class="fn-a"><code>=RANK.EQ(B2,$B$2:$B$6)</code></pre><p class="fn-tip">점수를 내림차순으로 줄 세우면 95(1위), 88(2위), 88(2위), 80(4위), 72(5위)예요. 동점은 같은 순위를 주고 다음 순위를 건너뛰어요.</p><p class="fn-tip"><b>💡 암기 팁</b> RANK.EQ = 순서 생략·0이면 큰 놈이 1등! 동점자는 공동 순위, 다음 순위는 건너뛰기!</p></article>
+<article class="fn-card" id="f15"><div class="fn-head"><span class="fn-name">15. RANK.EQ 오름차순</span><span class="chip y">함정</span><span class="chip a">결과 4</span></div><p class="fn-q">기록이 가장 짧은(작은) 사람이 1위일 때, B2(12.5초)의 순위를 구하시오.</p><pre class="fn-a"><code>=RANK.EQ(B2,$B$2:$B$6,1)</code></pre><p class="fn-tip">작은 값부터 줄 세우면 10.9(1위), 11.2(2위), 12.0(3위), 12.5(4위), 13.8(5위)예요. 순서 인수에 1을 주면 오름차순이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> RANK.EQ 순서 1 = 작은 놈이 1등! 달리기 기록은 짧을수록 1등이니까요!</p></article>
+<article class="fn-card" id="f16"><div class="fn-head"><span class="fn-name">16. INDEX + MATCH</span><span class="chip a">실전</span><span class="chip a">결과 A103</span></div><p class="fn-q">이름이 &quot;박엑&quot;인 사람의 사번을 INDEX와 MATCH로 구하시오.</p><pre class="fn-a"><code>=INDEX(A2:A5,MATCH(&quot;박엑&quot;,B2:B5,0))</code></pre><p class="fn-tip">MATCH가 B2:B5에서 &quot;박엑&quot;이 3번째임을 찾고, INDEX가 A2:A5의 3번째 값 &quot;A103&quot;을 가져와요.</p><p class="fn-tip"><b>💡 암기 팁</b> INDEX+MATCH = MATCH가 위치(3)를 찾고, INDEX가 그 자리 값(A103)을 집어 와요! 왼쪽 조회도 가능!</p></article>
+<article class="fn-card" id="f17"><div class="fn-head"><span class="fn-name">17. LARGE</span><span class="chip g">기초</span><span class="chip a">결과 85</span></div><p class="fn-q">B2:B7에서 세 번째로 큰 값을 구하시오.</p><pre class="fn-a"><code>=LARGE(B2:B7,3)</code></pre><p class="fn-tip">점수를 큰 순서로 나열하면 95, 90, 85, 78, 70, 60이므로 세 번째로 큰 값은 85예요.</p><p class="fn-tip"><b>💡 암기 팁</b> LARGE = 큰 것부터 줄 세워 n번째 값! SMALL = 작은 것부터 줄 세워 n번째 값!</p></article>
+<article class="fn-card" id="f18"><div class="fn-head"><span class="fn-name">18. CHOOSE + WEEKDAY</span><span class="chip a">실전</span><span class="chip a">결과 토</span></div><p class="fn-q">A2(2027-01-02, 토요일)의 요일을 &quot;일&quot;,&quot;월&quot;,&quot;화&quot;,&quot;수&quot;,&quot;목&quot;,&quot;금&quot;,&quot;토&quot; 중에서 표시하시오. (WEEKDAY 일요일=1 기준)</p><pre class="fn-a"><code>=CHOOSE(WEEKDAY(A2),&quot;일&quot;,&quot;월&quot;,&quot;화&quot;,&quot;수&quot;,&quot;목&quot;,&quot;금&quot;,&quot;토&quot;)</code></pre><p class="fn-tip">WEEKDAY(A2)는 일요일=1 기준이므로 토요일인 2027-01-02는 7이에요. CHOOSE가 7번째 값 &quot;토&quot;를 골라요.</p><p class="fn-tip"><b>💡 암기 팁</b> CHOOSE = 메뉴판 번호 골라 주문! WEEKDAY 기본은 일요일이 1번이에요.</p></article>
+
+    <h2 id="g3">문자·날짜·자릿수</h2>
+<p>LEFT·MID·RIGHT·FIND·REPT·&amp; 같은 문자 함수와 ROUNDUP·INT·TRUNC·MOD 같은 수학 함수, YEAR·WEEKDAY 같은 날짜 함수가 모여 있습니다.</p>
+<article class="fn-card" id="f19"><div class="fn-head"><span class="fn-name">19. LEFT + RIGHT + &amp;</span><span class="chip g">기초</span><span class="chip a">결과 K0451</span></div><p class="fn-q">A2 코드 &quot;K2027-0451&quot;에서 왼쪽 첫 글자와 오른쪽 4글자를 합쳐 &quot;K0451&quot;처럼 표시하시오.</p><pre class="fn-a"><code>=LEFT(A2,1)&amp;RIGHT(A2,4)</code></pre><p class="fn-tip">LEFT(A2,1)=&quot;K&quot;, RIGHT(A2,4)=&quot;0451&quot;이고 &amp;로 이어 붙이면 &quot;K0451&quot;이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> LEFT = 왼쪽부터, RIGHT = 오른쪽부터, &amp; = 글자 이어 붙이는 순간접착제!</p></article>
+<article class="fn-card" id="f20"><div class="fn-head"><span class="fn-name">20. MID</span><span class="chip g">기초</span><span class="chip a">결과 2027</span></div><p class="fn-q">A2 코드 &quot;KOR20270102&quot;에서 가운데 4글자(연도 2027)만 추출하시오.</p><pre class="fn-a"><code>=MID(A2,4,4)</code></pre><p class="fn-tip">KOR이 3글자이므로 4번째 글자부터 4글자를 뽑는 =MID(A2,4,4)가 &quot;2027&quot;을 반환해요.</p><p class="fn-tip"><b>💡 암기 팁</b> MID(문자열, 시작 위치, 글자 수)! 시작 위치는 1부터 세요.</p></article>
+<article class="fn-card" id="f21"><div class="fn-head"><span class="fn-name">21. ROUNDUP + AVERAGE</span><span class="chip a">실전</span><span class="chip a">결과 1667</span></div><p class="fn-q">B2:B5의 평균을 구해 소수점 아래를 무조건 올림하여 정수로 표시하시오.</p><pre class="fn-a"><code>=ROUNDUP(AVERAGE(B2:B5),0)</code></pre><p class="fn-tip">평균은 6665 ÷ 4 = 1666.25예요. ROUNDUP(…,0)은 무조건 올리므로 1667이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> ROUND = 반올림, ROUNDUP = 무조건 올림(천장), ROUNDDOWN = 무조건 버림(바닥)!</p></article>
+<article class="fn-card" id="f22"><div class="fn-head"><span class="fn-name">22. INT vs TRUNC</span><span class="chip y">함정</span><span class="chip a">결과 TRUNC=-2, INT=-3</span></div><p class="fn-q">A2(-2.75)에서 소수점 이하를 버려 정수만 남기는 =TRUNC(A2)와 =INT(A2)의 결과를 바르게 짝지은 것은?</p><pre class="fn-a"><code>TRUNC=-2, INT=-3</code></pre><p class="fn-tip">TRUNC는 소수점 이하를 그냥 잘라 -2, INT는 작거나 같은 정수(수직선 왼쪽)로 내려 -3이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> INT는 수직선에서 왼쪽(작은 쪽) 정수로 내려가기 → INT(-2.5)=-3! TRUNC는 소수점 자르기 → -2.</p></article>
+<article class="fn-card" id="f23"><div class="fn-head"><span class="fn-name">23. MOD</span><span class="chip g">기초</span><span class="chip a">결과 2</span></div><p class="fn-q">A2를 B2로 나눈 나머지를 C2에 구하시오.</p><pre class="fn-a"><code>=MOD(A2,B2)</code></pre><p class="fn-tip">17 ÷ 5 = 3 나머지 2이므로 =MOD(17,5)는 2예요. 몫은 INT(17/5)=3이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> MOD = 나눗셈 도막 상자에서 남은 짜투리! MOD(홀수,2)=1, MOD(짝수,2)=0!</p></article>
+<article class="fn-card" id="f24"><div class="fn-head"><span class="fn-name">24. YEAR</span><span class="chip g">기초</span><span class="chip a">결과 2</span></div><p class="fn-q">입사일과 퇴사일의 연도 차이(근속 연수)를 C2에 구하시오.</p><pre class="fn-a"><code>=YEAR(B2)-YEAR(A2)</code></pre><p class="fn-tip">YEAR(B2)=2027, YEAR(A2)=2025이므로 2027 − 2025 = 2년이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> YEAR = 연도만 뽑기(2027), MONTH = 월, DAY = 일! 날짜에서 필요한 것만 뽑아 계산해요.</p></article>
+<article class="fn-card" id="f25"><div class="fn-head"><span class="fn-name">25. WEEKDAY</span><span class="chip y">함정</span><span class="chip a">결과 7</span></div><p class="fn-q">A2(2027-01-02, 토요일)에 =WEEKDAY(A2)를 입력했을 때 결과는? (유형 생략, 일요일=1 기준)</p><pre class="fn-a"><code>7</code></pre><p class="fn-tip">WEEKDAY의 기본 유형은 일요일=1, 월요일=2, …, 토요일=7이에요. 2027-01-02는 토요일이므로 7이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> WEEKDAY 기본 = 일요일이 1(일·월·화·수·목·금·토 순서!) → 토요일은 7! 유형 2를 쓰면 월요일이 1이에요.</p></article>
+<article class="fn-card" id="f26"><div class="fn-head"><span class="fn-name">26. FIND</span><span class="chip a">실전</span><span class="chip a">결과 13</span></div><p class="fn-q">A2 이메일에서 &quot;@&quot;가 몇 번째 글자인지 FIND 함수로 구하시오.</p><pre class="fn-a"><code>=FIND(&quot;@&quot;,A2)</code></pre><p class="fn-tip">&quot;excel_master&quot;가 12글자이므로 &quot;@&quot;는 13번째 글자예요. FIND(찾을 텍스트, 문자열) 순서로 써야 해요.</p><p class="fn-tip"><b>💡 암기 팁</b> FIND = 엄격한 찾기(대소문자 구분)! @의 위치를 1번부터 세면 13!</p></article>
+<article class="fn-card" id="f27"><div class="fn-head"><span class="fn-name">27. &amp; 단위 붙이기</span><span class="chip g">기초</span><span class="chip a">결과 88점</span></div><p class="fn-q">B2 점수에 &quot;점&quot;을 붙여 &quot;88점&quot;처럼 표시하시오.</p><pre class="fn-a"><code>=B2&amp;&quot;점&quot;</code></pre><p class="fn-tip">=B2&amp;&quot;점&quot;은 숫자 88과 글자 &quot;점&quot;을 이어 붙여 &quot;88점&quot;이라는 텍스트를 만들어요.</p><p class="fn-tip"><b>💡 암기 팁</b> &amp; = 숫자와 단위를 붙이는 순간접착제! 계산작업에서 단위 빼먹으면 0점이에요!</p></article>
+<article class="fn-card" id="f28"><div class="fn-head"><span class="fn-name">28. REPT</span><span class="chip g">기초</span><span class="chip a">결과 ★★★</span></div><p class="fn-q">A2의 숫자만큼 &quot;★&quot;를 반복해 B2에 표시하시오.</p><pre class="fn-a"><code>=REPT(&quot;★&quot;,A2)</code></pre><p class="fn-tip">=REPT(&quot;★&quot;,3)은 &quot;★&quot;를 3번 반복해 &quot;★★★&quot;를 반환해요. REPT(반복할 글자, 횟수) 순서예요.</p><p class="fn-tip"><b>💡 암기 팁</b> REPT = Repeat(반복)! 글자를 횟수만큼 복사해 붙여요. 별점 만들기 딱!</p></article>
+
+    <h2 id="g4">함수 실전 조합</h2>
+<p>여러 함수를 겹쳐 쓰는 실전 유형입니다. 안쪽 함수부터 바깥쪽으로 차례대로 계산해 보면 어렵지 않습니다.</p>
+<article class="fn-card" id="f29"><div class="fn-head"><span class="fn-name">29. IFERROR + CHOOSE + RANK.EQ</span><span class="chip y">함정</span><span class="chip a">결과 우승</span></div><p class="fn-q">승점 순위가 1위면 &quot;우승&quot;, 2위면 &quot;준우승&quot;, 그 외는 공백으로 C2에 표시하시오.</p><pre class="fn-a"><code>=IFERROR(CHOOSE(RANK.EQ(B2,$B$2:$B$6),&quot;우승&quot;,&quot;준우승&quot;),&quot;&quot;)</code></pre><p class="fn-tip">B2=15는 승점 1위라서 RANK.EQ=1, CHOOSE가 &quot;우승&quot;을 골라요. 3위 이상이면 CHOOSE가 오류를 내고 IFERROR가 &quot;&quot;(공백)을 표시해요.</p><p class="fn-tip"><b>💡 암기 팁</b> IFERROR + CHOOSE + RANK.EQ = 1등 우승, 2등 준우승, 나머지는 조용히 공백! 시험 단골 3종 세트!</p></article>
+<article class="fn-card" id="f30"><div class="fn-head"><span class="fn-name">30. IF + AND + WEEKDAY</span><span class="chip a">실전</span><span class="chip a">결과 적합</span></div><p class="fn-q">A2 날짜가 일요일이면서 B2 강수량이 0이면 &quot;적합&quot;, 아니면 공백을 C2에 표시하시오. (일요일=1 기준)</p><pre class="fn-a"><code>=IF(AND(WEEKDAY(A2)=1,B2=0),&quot;적합&quot;,&quot;&quot;)</code></pre><p class="fn-tip">2027-01-03은 일요일(WEEKDAY=1)이고 강수량이 0이므로 두 조건 모두 참 → &quot;적합&quot;이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> AND = 둘 다 만족해야 통과! WEEKDAY 일요일=1 기준을 꼭 확인하세요.</p></article>
+<article class="fn-card" id="f31"><div class="fn-head"><span class="fn-name">31. VLOOKUP + UPPER + LEFT</span><span class="chip a">실전</span><span class="chip a">결과 PLANNING</span></div><p class="fn-q">B2 임시코드 &quot;p12345&quot;의 첫 글자를 대문자로 바꿔 부서코드표(D2:E5)에서 부서명을 찾으시오.</p><pre class="fn-a"><code>=VLOOKUP(UPPER(LEFT(B2,1)),$D$2:$E$5,2,FALSE)</code></pre><p class="fn-tip">LEFT(B2,1)=&quot;p&quot;를 UPPER로 &quot;P&quot;로 바꾸고, 코드표에서 정확히 일치(FALSE)하는 부서명 &quot;PLANNING&quot;을 찾아요.</p><p class="fn-tip"><b>💡 암기 팁</b> LEFT로 첫 글자 뽑고 → UPPER로 대문자 → VLOOKUP으로 찾기! 함수 3단 콤보!</p></article>
+<article class="fn-card" id="f32"><div class="fn-head"><span class="fn-name">32. ABS + AVERAGEIF</span><span class="chip y">함정</span><span class="chip a">결과 10</span></div><p class="fn-q">부서가 &quot;영업1팀&quot;인 사원들의 4월 평균과 5월 평균의 차이를 절댓값으로 구하시오.</p><pre class="fn-a"><code>=ABS(AVERAGEIF(A2:A6,&quot;영업1팀&quot;,B2:B6)-AVERAGEIF(A2:A6,&quot;영업1팀&quot;,C2:C6))</code></pre><p class="fn-tip">영업1팀 4월 평균=(80+85+90)/3=85, 5월 평균=(90+95+100)/3=95예요. 85−95=−10이지만 ABS가 절댓값 10으로 바꿔요.</p><p class="fn-tip"><b>💡 암기 팁</b> ABS = 절댓값(부호를 떼고 크기만!) — 차이가 마이너스로 나와도 걱정 없어요!</p></article>
+<article class="fn-card" id="f33"><div class="fn-head"><span class="fn-name">33. COUNTIF + &amp;</span><span class="chip g">기초</span><span class="chip a">결과 3명</span></div><p class="fn-q">부서가 &quot;영업1팀&quot;인 사원 수를 &quot;3명&quot;처럼 표시하시오.</p><pre class="fn-a"><code>=COUNTIF(A2:A6,&quot;영업1팀&quot;)&amp;&quot;명&quot;</code></pre><p class="fn-tip">영업1팀은 3명이고, COUNTIF 결과 3에 &amp;&quot;명&quot;으로 단위를 붙이면 &quot;3명&quot;이 돼요.</p><p class="fn-tip"><b>💡 암기 팁</b> COUNTIF + &amp;&quot;명&quot; = 조건에 맞는 사람 수 세서 이름표(단위)까지 붙이기!</p></article>
+<article class="fn-card" id="f34"><div class="fn-head"><span class="fn-name">34. SUMIFS</span><span class="chip a">실전</span><span class="chip a">결과 165000</span></div><p class="fn-q">지점이 &quot;강남&quot;이고 품목이 &quot;A&quot;인 매출의 합계를 구하시오.</p><pre class="fn-a"><code>=SUMIFS(C2:C6,A2:A6,&quot;강남&quot;,B2:B6,&quot;A&quot;)</code></pre><p class="fn-tip">강남이면서 A인 행은 2행(120000)과 5행(45000)이라 합계는 165000이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> SUMIFS = 합계 범위(C2:C6)가 맨 앞! 조건은 범위·조건 짝꿍으로!</p></article>
+<article class="fn-card" id="f35"><div class="fn-head"><span class="fn-name">35. HLOOKUP + &amp;</span><span class="chip a">실전</span><span class="chip a">결과 900원</span></div><p class="fn-q">B5의 주문코드 &quot;P03&quot;의 단가를 가로 표(B1:D3)에서 찾아 &quot;900원&quot;처럼 표시하시오.</p><pre class="fn-a"><code>=HLOOKUP(B5,$B$1:$D$3,3,FALSE)&amp;&quot;원&quot;</code></pre><p class="fn-tip">HLOOKUP으로 &quot;P03&quot; 열의 3번째 행(단가) 900을 찾고, &amp;&quot;원&quot;으로 단위를 붙여 &quot;900원&quot;으로 표시해요.</p><p class="fn-tip"><b>💡 암기 팁</b> HLOOKUP은 가로 표에서 첫 행 기준! 단위는 &amp;&quot;원&quot;으로 붙여요.</p></article>
+
+    <h2 id="g5">셀 참조 함정</h2>
+<p>상대 참조·절대 참조·혼합 참조는 복사했을 때 $가 붙은 쪽만 고정된다는 규칙 하나로 정리됩니다.</p>
+<article class="fn-card" id="f36"><div class="fn-head"><span class="fn-name">36. 혼합 참조</span><span class="chip y">함정</span><span class="chip a">결과 50</span></div><p class="fn-q">C1에 =$A1+B$1을 입력한 뒤 C2로 복사했을 때 C2의 결과는?</p><pre class="fn-a"><code>50</code></pre><p class="fn-tip">$A1은 열 고정·행 상대라 C2에서는 $A2(30), B$1은 행 고정이라 C2에서도 B$1(20)이에요. 30 + 20 = 50이에요.</p><p class="fn-tip"><b>💡 암기 팁</b> $ = 자물쇠! $A1은 A열에 자물쇠(행은 이동), B$1은 1행에 자물쇠(열은 이동)!</p></article>
+
+    <div class="cta">
+      <h2>🧮 함수 스피드런으로 직접 풀어보세요</h2>
+      <p>이 36문항을 미니 엑셀 표와 함께 게임처럼 풀 수 있습니다. 정답·오답 효과음과 해설, 암기 팁까지 무료입니다.</p>
+      <div class="btns">
+        <a class="btn green" href="./">🎮 무료로 시작하기</a>
+        <a class="btn" href="guide.html">📋 시험 정보 보기</a>
+        <a class="btn ghost" href="trend-2027.html">📈 출제 트렌드 보기</a>
+      </div>
+    </div>
+  </main>
+
+  <footer class="site">
+    <div class="foot-in">
+      <div class="foot-links">
+        <a href="./">🎮 게임 홈</a>
+        <a href="guide.html">시험 정보</a>
+        <a href="functions.html">함수 정리</a>
+        <a href="trend-2027.html">출제 트렌드</a>
+        <a href="about.html">소개·문의·개인정보처리방침</a>
+      </div>
+      <p class="foot-note">컴활 2급 정복은 개인이 만든 <strong>무료 학습 게임</strong>이며 대한상공회의소 및 관련 기관과 무관합니다. 예제와 해설은 출제 경향을 참고해 직접 작성한 독자 콘텐츠입니다.</p>
+    </div>
+  </footer>
+</body>
+</html>

@@ -921,6 +921,8 @@ def robots_txt():
         "User-agent: *\n"
         "Allow: /\n"
         "Disallow: /api/\n"
+        "Disallow: /comhwal/api/\n"
+        "Disallow: /frosthunt/api/\n"
         f"Sitemap: {SITE_ORIGIN}/sitemap.xml\n"
     )
     resp = Response(body, mimetype="text/plain")
@@ -947,8 +949,29 @@ def sitemap_xml():
         "    <changefreq>weekly</changefreq>\n"
         "    <priority>0.8</priority>\n"
         "  </url>\n"
-        "</urlset>\n"
     )
+    # 컴활 2급 정복 (/comhwal/) — 실제로 배포된 페이지 파일만 등재
+    cw_dir = os.path.join(BASE_DIR, "comhwal")
+    cw_pages = (
+        ("index.html", "", "weekly", "0.9"),
+        ("guide.html", "guide.html", "monthly", "0.8"),
+        ("functions.html", "functions.html", "monthly", "0.7"),
+        ("trend-2027.html", "trend-2027.html", "monthly", "0.7"),
+        ("about.html", "about.html", "yearly", "0.3"),
+    )
+    for fname, suffix, cf, pr in cw_pages:
+        fpath = os.path.join(cw_dir, fname)
+        if not os.path.isfile(fpath):
+            continue
+        body += (
+            "  <url>\n"
+            f"    <loc>{SITE_ORIGIN}/comhwal/{suffix}</loc>\n"
+            f"    <lastmod>{_file_mtime_day(fpath, root_mod)}</lastmod>\n"
+            f"    <changefreq>{cf}</changefreq>\n"
+            f"    <priority>{pr}</priority>\n"
+            "  </url>\n"
+        )
+    body += "</urlset>\n"
     resp = Response(body, mimetype="application/xml")
     resp.headers["Cache-Control"] = "public, max-age=3600"
     return resp
