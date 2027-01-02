@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""설원 사냥 타이쿤 v3.0.1 — 온라인 원격 관전·조정 Blueprint (/frosthunt/)
+"""설원 사냥 타이쿤 v3.0.2 — 온라인 원격 관전·조정 Blueprint (/frosthunt/)
 
 기존 리센느 팟 아카이브(app.py), 1초겜 아케이드(/arcade/)와 완전히 격리된
 Flask Blueprint. 자체 SQLite DB(frosthunt.db)와 자체 테이블(fh_players)만 사용한다.
@@ -25,15 +25,15 @@ import time
 
 from flask import Blueprint, Response, jsonify, request
 
-FROSTHUNT_VERSION = "3.0.1"
-LATEST_APP_VERSION = "3.0.1"
-APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v3.0.1/FrostHunt-v3.0.1.apk"
+FROSTHUNT_VERSION = "3.0.2"
+LATEST_APP_VERSION = "3.0.2"
+APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v3.0.2/FrostHunt-v3.0.2.apk"
 RELEASE_NOTES = (
-    "⚡ 실기기 60fps 최적화 패치(v3.0.1) — 게임플레이·비주얼·4개 지구·관리자·세이브는 그대로!\n"
-    "🖥 화면 밖 지구는 통째로 숨기고, 소나무 90그루를 청크로 나눠 그리는 만큼만 렌더링 (삼각형 63~80% 감소)\n"
-    "😴 화면 밖 지구 시뮬레이션은 5.5Hz로 스로틀 — 경제·타이머는 그대로 진행\n"
-    "🎨 그림자 맵 중 512 / 고 1024 / 울트라 2048 · DPR 상한 1.25 / 1.75 / 2.0\n"
-    "🛡 버벅이면 DPR→그림자→파티클 순으로 자동 하향하는 적응형 FPS 가드 + HUD 우상단 품질 배지"
+    "⏳ 부팅 로딩 화면 + 빠른 시작(v3.0.2) — 첫 프레임 전 0ms 로딩 카드·진행률·단계 안내·부드러운 페이드\n"
+    "⚡ 시작 작업을 단계별로 나눠(텍스처→지형→지구→첫 프레임) 멈춤 없이 진행률이 차오릅니다\n"
+    "🎨 화질 강화 — 고: 이방성 8·간판 텍스처 확대·DPR 1.75, 울트라: DPR 2.0·그림자 2048·이방성 16\n"
+    "🔒 우상단 품질 배지 탭 → 중/고/울트라 전환 + '품질 고정'(자동 최적화 끄기), 자동 하향은 DPR 1.35 하한\n"
+    "🛡 흰 화면 깜빡임 수정(하늘색 배경·즉시 재렌더·컨텍스트 복구) + 닉네임 중복 방지\n"
 )
 GRANT_UPGRADE_KEYS = (
     "weapon", "carry", "grill", "sell", "speed", "hunter", "store", "grill2", "counter2",
@@ -71,6 +71,7 @@ _schema_lock = threading.Lock()
 _mem_lock = threading.Lock()
 _last_sync = {}       # player_id -> ts
 _rate = {}            # ip -> {"start": ts, "count": n}
+_rate_nick = {}       # ip -> {"start": ts, "count": n} (닉네임 확인 전용 버킷)
 _admin_fails = {}     # ip -> {"start": ts, "count": n}
 
 
@@ -150,6 +151,11 @@ def _clean_text(v, maxlen):
     s = _CTRL_RE.sub("", v).strip()
     s = _WS_RE.sub(" ", s)
     return s[:maxlen]
+
+
+def _norm_nick(v):
+    """v3.0.2 — 닉네임 중복 비교용 정규화: 공백 정리 + 앞뒤 공백 제거 + 대소문자 무시."""
+    return _clean_text(v, 16).strip().lower()
 
 
 def _num(v, lo, hi, default=0.0):
@@ -289,6 +295,57 @@ def fh_health():
     return resp
 
 
+@frosthunt_bp.get("/api/nickname-check")
+def fh_nickname_check():
+    """v3.0.2 — 닉네임 사용 가능 여부 확인. {available, message}. 자기 client_id 의 기존 닉네임은 허용."""
+    ip = _client_ip()
+    if not _rate_allow(_rate_nick, ip, RATE_MAX, RATE_WINDOW):
+        return _json_error(429, "too many requests")
+    raw = request.args.get("nickname", "")
+    nick = _clean_text(raw, 16)
+    norm = _norm_nick(raw)
+    cid = str(request.args.get("client_id") or "").strip()[:64]
+    if not norm:
+        resp = jsonify(ok=True, available=False, nickname=nick, message="닉네임을 입력해 주세요.")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    try:
+        conn = _get_conn()
+    except Exception:
+        return _json_error(503, "db unavailable")
+    rows = []
+    try:
+        _ensure_schema(conn)
+        rows = conn.execute(
+            "SELECT player_id, nickname FROM fh_players WHERE lower(trim(nickname)) = ? LIMIT 4", (norm,)
+        ).fetchall()
+    except Exception:
+        return _json_error(503, "db error")
+    finally:
+        try:
+            conn.close()
+        except Exception:
+            pass
+    others = [r for r in rows if r["player_id"] != cid]
+    mine = any(r["player_id"] == cid for r in rows)
+    if others:
+        available = False
+        message = "이미 사용 중인 닉네임이에요!"
+    else:
+        available = True
+        message = "내 닉네임 그대로 사용할 수 있어요!" if mine else "사용할 수 있는 닉네임이에요!"
+    resp = jsonify(
+        ok=True,
+        available=available,
+        message=message,
+        nickname=nick,
+        normalized=norm,
+        checked_at=int(_now()),
+    )
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 @frosthunt_bp.post("/api/sync")
 def fh_sync():
     ip = _client_ip()
@@ -316,7 +373,9 @@ def fh_sync():
         resp.headers["Cache-Control"] = "no-store"
         return resp
 
-    nickname = _clean_text(body.get("nickname"), 16) or "플레이어"
+    raw_nick = body.get("nickname")
+    nickname = _clean_text(raw_nick, 16) or "플레이어"
+    nick_norm = _norm_nick(raw_nick)
     part = body.get("part") if body.get("part") in ("world", "frost", "banana", "forest", "gold") else "world"
     zone = _clean_text(body.get("zone"), 24)
     money = _int(body.get("money"), -9999999, 999999999, 0)
@@ -337,8 +396,22 @@ def fh_sync():
         _ensure_schema(conn)
         conn.execute("BEGIN IMMEDIATE")
         row = conn.execute(
-            "SELECT pending_cmds_json FROM fh_players WHERE player_id = ?", (pid,)
+            "SELECT nickname, pending_cmds_json FROM fh_players WHERE player_id = ?", (pid,)
         ).fetchone()
+        # v3.0.2 — 닉네임 중복 금지(대소문자·앞뒤 공백 무시). 같은 client_id 가 이미 쓰던 닉네임은 그대로 허용.
+        if nick_norm:
+            cur_norm = _norm_nick(row["nickname"]) if row else ""
+            if nick_norm != cur_norm:
+                taken = conn.execute(
+                    "SELECT player_id FROM fh_players WHERE lower(trim(nickname)) = ? AND player_id != ? LIMIT 1",
+                    (nick_norm, pid),
+                ).fetchone()
+                if taken:
+                    conn.execute("ROLLBACK")
+                    resp = jsonify(ok=False, error="nickname_taken", message="이미 사용 중인 닉네임이에요!")
+                    resp.status_code = 409
+                    resp.headers["Cache-Control"] = "no-store"
+                    return resp
         cmds = []
         if row:
             try:
