@@ -25,14 +25,19 @@ import time
 
 from flask import Blueprint, Response, jsonify, request
 
-FROSTHUNT_VERSION = "2.4.0"
-LATEST_APP_VERSION = "2.4.0"
-APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v2.4.0/FrostHunt-v2.4.0.apk"
+FROSTHUNT_VERSION = "2.4.1"
+LATEST_APP_VERSION = "2.4.1"
+APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v2.4.1/FrostHunt-v2.4.1.apk"
 RELEASE_NOTES = (
-    "🪓 Part 3 통나무 숲 추가 — 소나무·참나무·황금 거목 벌목, 회전 톱날 제재소(통나무→판자), "
-    "나무 의자 작업대, 통나무·판자·의자 판매대와 숲속 곰돌이 손님, 순차 해금 8단계, 나무꾼 고용!\n"
-    "🚀 앱 실행 시 새 업데이트 알림 창(지금 다운로드 / 나중에) + 메뉴의 업데이트 확인 버튼\n"
-    "🔄 360° 시점 좌우 회전(두 손가락 비틀기 · 위쪽 가로 드래그 · ↺/⌖/↻ 알약) · 화면 회전(가로·세로) 지원"
+    "🍖 팔기 판매대 대박 업그레이드 — 구운 고기를 드르륵! 한 번에 쏟아붓기(무제한!) · 옆에 $ 현금 더미가 차곡차곡 · 걸어가면 자석처럼 쓸어담기\n"
+    "🏪 유료 확장 패드 추가 — 매장 확장(서쪽 별관) · 그릴 추가(2번째 화로) · 매대 확장(2번째 판매대) · 사냥꾼 고용(알아서 사냥→그릴 배달)\n"
+    "🔥 기본 그릴 4칸 → 그릴 확장 4→6→8→10칸 · 이동 속도 +25% · 등에 진 개수 N/최대 배지 · 생고기/구운 고기 한눈에 구분\n"
+    "🐛 수정 — 튜토리얼 글씨 잘림/작음 · 팔기 간판 겹침 · 북쪽 게이트(설인 설산·드래곤) 투명벽 · 가방 꽉 찰 때 고기 드롭 누락\n"
+    "🏹 관리자 원격 — 전체 MAX · 업그레이드 선물(+1) · 진행 초기화(2번 눌러 확인)"
+)
+GRANT_UPGRADE_KEYS = (
+    "weapon", "carry", "grill", "sell", "speed", "hunter", "store", "grill2", "counter2",
+    "chef", "worker", "f_axe", "f_carry", "f_speed", "m_speed", "m_carry",
 )
 
 # ── 관리자 비밀번호: 기존 v2.2.0 과 동일한 소금값 SHA-256 상수만 사용 (평문 없음) ──
@@ -223,8 +228,13 @@ def _build_command(body):
         cmd["amount"] = _int(body.get("amount"), -100000, 100000, 0)
     elif ctype == "set_invincible":
         cmd["on"] = _bool(body.get("on"))
-    elif ctype in ("skip_next", "oven_break", "oven_repair", "kick_offline"):
+    elif ctype in ("skip_next", "oven_break", "oven_repair", "kick_offline", "max_all", "reset_player"):
         pass
+    elif ctype == "grant_upgrade":
+        key = str(body.get("key") or "").strip()
+        if key not in GRANT_UPGRADE_KEYS:
+            return None
+        cmd["key"] = key
     elif ctype == "set_part":
         part = str(body.get("part") or "")
         if part not in ("frost", "banana", "forest"):

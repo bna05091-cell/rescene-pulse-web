@@ -164,6 +164,21 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
             <button class="cmd" data-cmd="set_part" data-val="forest">🪓 벌목으로</button>
             <button class="cmd red" data-cmd="oven_break">🔧 오븐 고장</button>
             <button class="cmd green" data-cmd="oven_repair">🛠 오븐 수리</button>
+            <button class="cmd gold" data-cmd="max_all">⭐ 전체 MAX</button>
+          </div>
+          <div class="sec">🎁 업그레이드 선물 (+1)</div>
+          <div class="btns">
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="weapon">🪓 무기+1</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="carry">🎒 운반+1</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="grill">🔥 그릴+1</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="sell">⚡ 판매속도+1</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="speed">👟 속도+1</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="hunter">🏹 사냥꾼</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="store">🏪 매장 확장</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="grill2">🔥 그릴 추가</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="counter2">🏪 매대 확장</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="chef">🍳 요리사</button>
+            <button class="cmd green" data-cmd="grant_upgrade" data-val="worker">🧑‍🌾 운반 일꾼</button>
           </div>
           <div class="sec">📢 메시지 보내기 (최대 80자)</div>
           <div class="msgrow">
@@ -173,6 +188,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
           <div class="sec" style="color:#ffada4">위험</div>
           <div class="btns">
             <button class="cmd red" data-cmd="kick_offline">📴 오프라인 전환</button>
+            <button class="cmd red" data-cmd="reset_player" id="resetPlayerBtn">🗑️ 진행 초기화</button>
           </div>
         </div>
       </section>
@@ -319,6 +335,7 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
     }).catch(function(){ flash('⚠️ 서버에 연결할 수 없어요', true); });
   }
 
+  var resetArmUntil = 0;
   document.addEventListener('click', function(e){
     var pick = e.target.closest('[data-pid]');
     if (pick){ selectedId = pick.getAttribute('data-pid'); renderList(); renderDetail(); return; }
@@ -334,6 +351,20 @@ footer{margin-top:16px;text-align:center;font-size:11px;color:#8aa4c4;font-weigh
       else if (cmd === 'oven_break') send({ type: 'oven_break' }, '오븐 고장');
       else if (cmd === 'oven_repair') send({ type: 'oven_repair' }, '오븐 수리');
       else if (cmd === 'kick_offline') send({ type: 'kick_offline' }, '오프라인 전환');
+      else if (cmd === 'max_all') send({ type: 'max_all' }, '전체 MAX');
+      else if (cmd === 'grant_upgrade') send({ type: 'grant_upgrade', key: val }, '업그레이드 선물 (' + val + ')');
+      else if (cmd === 'reset_player'){
+        if (!resetArmUntil || Date.now() > resetArmUntil){
+          resetArmUntil = Date.now() + 4000;
+          btn.textContent = '🗑️ 정말 초기화? 한 번 더 누르세요!';
+          flash('⚠️ 한 번 더 누르면 진행이 초기화돼요!', true);
+          setTimeout(function(){ var b2 = document.getElementById('resetPlayerBtn'); if (b2 && Date.now() >= resetArmUntil) b2.textContent = '🗑️ 진행 초기화'; }, 4100);
+          return;
+        }
+        resetArmUntil = 0;
+        btn.textContent = '🗑️ 진행 초기화';
+        send({ type: 'reset_player' }, '진행 초기화');
+      }
     }
   });
   $('enter').addEventListener('click', enter);
