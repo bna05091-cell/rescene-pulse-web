@@ -7,6 +7,7 @@
 - 관리자 통계: GET /comhwal/api/admin/stats  (헤더 X-Admin-Password == 솔티드 SHA-256 해시, 실패 시 401)
 - v1.0.2: POST /comhwal/api/sync (온라인 상태 + 원격 명령/응원 수신), 관리자 명령 큐(POST /comhwal/api/admin/command),
   친구(/comhwal/api/friends*), 버그신고(/comhwal/api/bugreport, 관리자 /comhwal/api/admin/bugs*), 업데이트 health
+- v1.0.3: 닉네임 중복 방지 — GET /comhwal/api/nickname-check, POST /comhwal/api/sync 409 nickname_taken
 """
 import hmac
 import json
@@ -16,6 +17,7 @@ import secrets
 import sqlite3
 import threading
 import time
+import unicodedata
 from datetime import datetime, timedelta, timezone
 
 from flask import Blueprint, jsonify, request, send_from_directory
@@ -38,18 +40,16 @@ ALLOWED_EVENTS = ("visit", "lesson_complete", "question_answer", "boss_clear", "
 MAX_BODY = 4096
 
 # ── 인앱 업데이트 알림용 버전 정보 (GET /comhwal/api/health) ──
-LATEST_APP_VERSION = "1.0.2"
-APK_URL = "https://github.com/bna05091-cell/comhwal2-game/releases/download/v1.0.2/Comhwal2Game-v1.0.2.apk"
-FALLBACK_APK_URL = "https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.2.apk"
+LATEST_APP_VERSION = "1.0.3"
+APK_URL = "https://github.com/bna05091-cell/comhwal2-game/releases/download/v1.0.3/Comhwal2Game-v1.0.3.apk"
+FALLBACK_APK_URL = "https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.3.apk"
 RELEASE_NOTES = (
-    "🔄 인앱 업데이트 알림 — 새 버전이 나오면 앱을 열 때 알리고 [📥 업데이트 받기]로 바로 다운로드\n"
-    "🆓 경로 자유 도전 — 이전 유닛을 깨지 않아도 원하는 유닛·노드·보스를 바로 골라 풀 수 있어요\n"
-    "👤 필수 닉네임 + 🎯 첫 수준 체크 — 5문항으로 내 수준(입문·중급·합격 직전)을 찾고 시작점 추천\n"
-    "👥 친구 탭 — 친구 코드·닉네임으로 친구 추가, 연속일·XP·정답률 구경하고 👋 응원하기\n"
-    "🤖 AI가 확인한 2년 연속 최빈출 배지 — 2025~2026 실제 기출 빈도로 검증된 문제에만 표시\n"
-    "🌐 실시간 온라인 학습자 + 🎁 관리자 원격 선물(코인·XP·연속일·메시지·초기화)\n"
-    "👁️ 눈 편안 테마 + 🎨 내 맨 위 배경색 고르기, 🔊 정답·오답 효과음 구분\n"
-    "⏰ 매일 23시 연속 학습 알림 · 🐛 버그신고함 · 🛡️ 관리자 활동은 통계에서 제외"
+    "🛡️ 닉네임 중복 방지 — 다른 사람이 쓰는 닉네임은 시작·변경할 때 바로 막아 줘요\n"
+    "✅ 입력하는 동안 사용할 수 있는 닉네임인지 실시간으로 알려 줘요\n"
+    "📡 오프라인에서도 그대로 시작 — 온라인에 연결되면 중복 여부를 다시 확인해요\n"
+    "⏱️ 퀴즈 걸린 시간 스톱워치 — 레슨·보스·스피드런·O/X·4지선다·모의고사·수준 체크 헤더에 실시간 표시\n"
+    "🏁 완료 화면에 ⏱️ 걸린 시간 · 문항당 평균 시간 + 목표 페이스(1문항 60초) 비교\n"
+    "💾 업데이트해도 레벨·코인·오답노트·연속 학습일은 그대로 유지 (같은 서명 키)"
 )
 
 # ── v1.0.2 실시간 동기화 · 친구 · 원격 명령 · 버그신고 ──
@@ -207,6 +207,19 @@ def _ensure_db():
                 )
                 """
             )
+            # v1.0.3: 닉네임 중복 방지 — 정규화 닉네임 컬럼 + 인덱스 (기존 DB 자동 마이그레이션·백필)
+            _pres_cols = [r[1] for r in con.execute("PRAGMA table_info(comhwal_presence)").fetchall()]
+            if "nickname_norm" not in _pres_cols:
+                con.execute("ALTER TABLE comhwal_presence ADD COLUMN nickname_norm TEXT")
+            con.execute("CREATE INDEX IF NOT EXISTS idx_presence_nicknorm ON comhwal_presence(nickname_norm)")
+            for _r in con.execute(
+                "SELECT client_id, nickname FROM comhwal_presence "
+                "WHERE nickname IS NOT NULL AND nickname<>'' AND (nickname_norm IS NULL OR nickname_norm='')"
+            ).fetchall():
+                con.execute(
+                    "UPDATE comhwal_presence SET nickname_norm=? WHERE client_id=?",
+                    (_norm_nick(_r["nickname"]), _r["client_id"]),
+                )
             con.commit()
             _db_ready = True
         finally:
@@ -221,6 +234,26 @@ def _clean_str(raw, maxlen):
     s = str(raw if raw is not None else "")
     s = "".join(ch for ch in s if ch >= " " and ch != "\x7f").strip()
     return s[:maxlen]
+
+
+def _norm_nick(raw):
+    """닉네임 비교용 정규화: NFC + < > 제거 + 공백 정리 + 소문자 (예: ' Min  Su ' == 'min su')."""
+    s = unicodedata.normalize("NFC", str(raw if raw is not None else ""))
+    s = "".join(ch for ch in s if ch >= " " and ch != "\x7f").replace("<", "").replace(">", "")
+    s = re.sub(r"\s+", " ", s).strip().lower()
+    return s[:16]
+
+
+def _nick_taken(con, norm, cid):
+    """다른 client_id 가 이미 쓰고 있는(관리자 제외) 정규화 닉네임인지 확인."""
+    if not norm:
+        return False
+    row = con.execute(
+        "SELECT client_id FROM comhwal_presence WHERE nickname_norm=? AND client_id<>? "
+        "AND COALESCE(admin_exempt,0)=0 LIMIT 1",
+        (norm, cid or ""),
+    ).fetchone()
+    return row is not None
 
 
 def _to_int(raw, lo, hi):
@@ -546,6 +579,41 @@ def comhwal_health():
 
 
 
+# ─────────────────────────── v1.0.3: 닉네임 중복 방지 ───────────────────────────
+NICK_TAKEN_MSG = "이미 사용 중인 닉네임이에요!"
+NICK_OK_MSG = "사용할 수 있는 닉네임이에요!"
+
+
+@comhwal_bp.get("/api/nickname-check")
+def comhwal_nickname_check():
+    """닉네임 중복 확인 → {ok, available, normalized, message}. 호출자(client_id) 본인 닉네임은 제외."""
+    _ensure_db()
+    norm = _norm_nick(request.args.get("nickname", ""))
+    cid = _valid_client_id(request.args.get("client_id")) or ""
+    admin_self = str(request.args.get("admin_exempt", "")).lower() in ("1", "true", "yes", "on")
+    if not norm or len(norm) > 12:
+        resp = jsonify(ok=True, available=False, valid=False, normalized=norm,
+                       message="닉네임은 공백 제외 1~12자로 입력해 주세요.")
+        resp.headers["Cache-Control"] = "no-store"
+        return resp
+    if not admin_self:
+        try:
+            con = _connect()
+            try:
+                taken = _nick_taken(con, norm, cid)
+            finally:
+                con.close()
+        except Exception:
+            return jsonify(ok=False, error="db error"), 500
+        if taken:
+            resp = jsonify(ok=True, available=False, valid=True, normalized=norm, message=NICK_TAKEN_MSG)
+            resp.headers["Cache-Control"] = "no-store"
+            return resp
+    resp = jsonify(ok=True, available=True, valid=True, normalized=norm, message=NICK_OK_MSG)
+    resp.headers["Cache-Control"] = "no-store"
+    return resp
+
+
 # ─────────────────────────── v1.0.2: 실시간 동기화 · 원격 명령 · 친구 · 버그신고 ───────────────────────────
 def _valid_client_id(raw):
     c = "".join(ch for ch in _clean_str(raw, 32).lower() if ch in "0123456789abcdef")
@@ -623,6 +691,7 @@ def comhwal_sync():
     if level not in ("beginner", "mid", "pro"):
         level = None
     admin_exempt = 1 if data.get("admin_exempt") is True else 0
+    nick_norm = _norm_nick(nickname)
     last_solved_day = _clean_str(data.get("last_solved_day"), 10) or None
     today_solved = _to_int(data.get("today_solved"), 0, 100000) or 0
     applied = data.get("applied")
@@ -637,11 +706,17 @@ def comhwal_sync():
         con = _connect()
         try:
             row = _ensure_player(con, cid)
+            # v1.0.3: 닉네임 중복 방지 — 다른 사용자가 쓰는 닉네임으로 바꾸려 하면 409.
+            # (본인 닉네임 유지·재저장은 허용, 관리자 제외, 예전에 이미 겹쳐 저장된 닉네임은 유지 허용)
+            if (nickname and not admin_exempt and nick_norm
+                    and nick_norm != _norm_nick(row["nickname"] or "")
+                    and _nick_taken(con, nick_norm, cid)):
+                return jsonify(ok=False, error="nickname_taken", message=NICK_TAKEN_MSG), 409
             con.execute(
-                """UPDATE comhwal_presence SET nickname=?, mode=?, subject=?, detail=?, accuracy=?, streak=?, xp=?, coins=?,
+                """UPDATE comhwal_presence SET nickname=?, nickname_norm=?, mode=?, subject=?, detail=?, accuracy=?, streak=?, xp=?, coins=?,
                    solved=?, level=?, admin_exempt=?, last_seen=?, last_solved_day=?, today_solved=?, updated_day=?, updated_time=?
                    WHERE client_id=?""",
-                (nickname, mode, subject, detail, accuracy, streak, xp, coins, solved, level, admin_exempt,
+                (nickname, nick_norm, mode, subject, detail, accuracy, streak, xp, coins, solved, level, admin_exempt,
                  now, last_solved_day, today_solved, day, hhmm, cid),
             )
             if applied_ids:
@@ -793,6 +868,11 @@ def comhwal_friends_add():
         try:
             _ensure_player(con, cid)
             target = con.execute("SELECT * FROM comhwal_presence WHERE UPPER(friend_code)=?", (query.upper(),)).fetchone()
+            if not target:
+                target = con.execute(
+                    "SELECT * FROM comhwal_presence WHERE nickname_norm=? ORDER BY last_seen DESC LIMIT 1",
+                    (_norm_nick(query),),
+                ).fetchone()
             if not target:
                 target = con.execute(
                     "SELECT * FROM comhwal_presence WHERE nickname=? ORDER BY last_seen DESC LIMIT 1", (query,)

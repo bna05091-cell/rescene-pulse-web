@@ -186,9 +186,9 @@
      - 앱 시작 시 새 버전이 있는지 조용히 확인 (실패·오프라인은 무시)
      - 최신 버전 > 현재 버전이면 글래스 모달 + [📥 업데이트 받기] / [나중에]
      ============================================================ */
-  var APP_VERSION = '1.0.2';
+  var APP_VERSION = '1.0.3';
   var UPDATE_HEALTH_URL = 'https://ji1313.pythonanywhere.com/comhwal/api/health';
-  var UPDATE_FALLBACK_APK = 'https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.2.apk';
+  var UPDATE_FALLBACK_APK = 'https://ji1313.pythonanywhere.com/comhwal/Comhwal2Game-v1.0.3.apk';
   var UPDATE_TIMEOUT_MS = 4000;
   var UPDATE_DISMISS_KEY = 'cw_update_dismissed';
   var updateState = { inFlight: null, last: null, openedUrl: null, overrideUrl: null, autoChecked: false };
@@ -371,6 +371,81 @@
   };
 
   /* ============================================================
+     ⏱️ 걸린 시간 스톱워치 (v1.0.3) — 모든 퀴즈 모드 공용
+     - 퀴즈 헤더의 .sw-badge (⏱️ 00:00) 를 0.25초마다 갱신
+     - 화면을 나가거나 앱이 백그라운드로 가면 일시정지, 끝나면 정지
+     ============================================================ */
+  var swState = { active: false, running: false, accum: 0, since: 0, id: 0, autoPaused: false };
+  function swClockText(ms) {
+    var total = Math.max(0, Math.floor(ms / 1000));
+    var m = Math.floor(total / 60), s = total % 60;
+    return (m < 10 ? '0' : '') + m + ':' + (s < 10 ? '0' : '') + s;
+  }
+  function swElapsedMs() { return swState.accum + (swState.running ? (Date.now() - swState.since) : 0); }
+  function swPaint() {
+    var els = $$('.sw-badge');
+    if (!els.length) return;
+    var txt = '⏱️ ' + swClockText(swElapsedMs());
+    els.forEach(function (el) { if (el.textContent !== txt) el.textContent = txt; });
+  }
+  function swStart() {
+    swState.active = true;
+    if (swState.running) return;
+    swState.running = true; swState.since = Date.now();
+    if (swState.id) clearInterval(swState.id);
+    swState.id = setInterval(swPaint, 250);
+    swPaint();
+  }
+  function swPause() {
+    if (!swState.running) return;
+    swState.accum += Date.now() - swState.since;
+    swState.running = false;
+    if (swState.id) { clearInterval(swState.id); swState.id = 0; }
+    swPaint();
+  }
+  function swReset() {
+    if (swState.id) { clearInterval(swState.id); swState.id = 0; }
+    swState.running = false; swState.accum = 0; swState.since = 0; swState.active = false; swState.autoPaused = false;
+  }
+  /** 퀴즈 시작: 0부터 다시 시작 */
+  function swBegin() { swReset(); swStart(); }
+  /** 퀴즈 종료/이탈: 정지하고 걸린 시간(ms) 반환 */
+  function swStop() { swPause(); swState.active = false; swState.autoPaused = false; return swState.accum; }
+  function swBadgeHTML() {
+    return '<span class="sw-badge" title="걸린 시간" aria-label="걸린 시간">⏱️ ' + swClockText(swElapsedMs()) + '</span>';
+  }
+  /** 완료 화면용: ⏱️ 걸린 시간: M분 S초 · 문항당 평균 S초 (+ 목표 페이스 1문항 60초 비교) */
+  function swSummaryHTML(ms, count, opts) {
+    opts = opts || {};
+    ms = Math.max(0, ms || 0);
+    var totalSec = ms / 1000;
+    var whole = Math.max(0, Math.round(totalSec));
+    var m = Math.floor(whole / 60), s = whole % 60;
+    var n = Math.max(0, count || 0);
+    var avg = n ? (totalSec / n) : 0;
+    var avgTxt = avg >= 100 ? String(Math.round(avg)) : avg.toFixed(1);
+    var line = '⏱️ 걸린 시간: <b>' + m + '분 ' + s + '초</b>' + (n ? ' <span class="sw-sep">·</span> 문항당 평균 <b>' + avgTxt + '초</b>' : '');
+    var pace = '';
+    if (opts.pace && n) {
+      if (avg <= 60) pace = '<div class="sw-pace good">🎯 목표 페이스(1문항 60초)보다 빨라요! 실전에서도 여유 있어요</div>';
+      else if (avg <= 75) pace = '<div class="sw-pace warn">🐢 목표 페이스(1문항 60초)보다 조금 느려요 — 40문항이면 40분! 조금만 더 빠르게!</div>';
+      else pace = '<div class="sw-pace warn">🐢 목표 페이스(1문항 60초)보다 느려요 — 실전 40문항은 40분이에요. 시간 재며 연습해 봐요!</div>';
+    }
+    return '<div class="sw-summary" data-sw-ms="' + Math.round(ms) + '" data-sw-avg="' + avgTxt + '">' +
+      '<div class="sw-summary-main">' + line + '</div>' + pace + '</div>';
+  }
+  document.addEventListener('visibilitychange', function () {
+    try {
+      if (document.visibilityState === 'hidden') {
+        if (swState.running) { swState.autoPaused = true; swPause(); }
+      } else if (swState.autoPaused) {
+        swState.autoPaused = false;
+        if (swState.active) swStart();
+      }
+    } catch (e) {}
+  });
+
+  /* ============================================================
      Topbar / Tabs / Status
      ============================================================ */
   var TABS = [
@@ -470,6 +545,7 @@
 
   function onRoute() {
     clearTimers();
+    swPause();               // v1.0.3: 화면을 나가면 걸린 시간 스톱워치 일시정지
     cleanupOverlays();
     session = null;
     route = parseHash();
@@ -535,7 +611,7 @@
   }
   function aiHotBanner(item) {
     if (!item || !item.aiHot) return '';
-    return '<div class="ai-hot-banner" data-trend="' + h(item.tr || '') + '"><span class="ai-hot-ic">🤖</span><span class="ai-hot-txt">AI가 확인한 2년 연속 최빈출!</span></div>';
+    return '<div class="ai-hot-banner" data-trend="' + h(item.tr || '') + '"><span class="ai-hot-ic">🤖</span><span class="ai-hot-txt">AI가 확인한 3~4년 연속 최빈출!</span></div>';
   }
   function questionCardHTML(q, extra) {
     var item = q.item, t = q.t;
@@ -661,6 +737,7 @@
       done: false
     };
     session = q;
+    swBegin();                       // v1.0.3: ⏱️ 걸린 시간 스톱워치 시작
     renderQuizQuestion(main);
 
     function cur() { return q.queue[q.idx]; }
@@ -691,12 +768,13 @@
             '<div class="quiz-progress"><i style="width:' + pct + '%"></i></div>' +
             '<span class="quiz-count">' + masteredCount + '/' + q.totalUnique + '</span>' +
             comboHTML +
+            swBadgeHTML() +
           '</div>' +
           (c.retry ? '<div class="retry-banner">🔁 아까 틀린 문제! 다시 도전!</div>' : '') +
           '<div class="q-card card" id="q-card">' + questionCardHTML(c) + '</div>' +
         '</div>';
       bindQuestionEvents(main, c, function (pickedIdx, isCorrect) { onAnswered(main, c, pickedIdx, isCorrect); });
-      $('#quiz-close').addEventListener('click', function () { SFX.play('click'); if (opts.onExit) opts.onExit(); else go('#/home'); });
+      $('#quiz-close').addEventListener('click', function () { SFX.play('click'); swStop(); if (opts.onExit) opts.onExit(); else go('#/home'); });
     }
 
     function onAnswered(main, c, pickedIdx, isCorrect) {
@@ -777,6 +855,7 @@
     function finishQuiz(main) {
       if (q.done) return;
       q.done = true;
+      q.elapsedMs = swStop();          // v1.0.3: ⏱️ 걸린 시간 정지
       var firstTotal = Math.max(1, q.firstTotal);
       var accuracy = Math.round(q.firstCorrect / firstTotal * 100);
       var stars = q.wrongFirst === 0 ? 3 : (q.wrongFirst === 1 ? 2 : 1);
@@ -801,6 +880,7 @@
               '<div class="win-sub">' + h(mc4Subj) + ' · ' + q.firstTotal + '문항 · 첫 시도 정답률 ' + accuracy + '%</div>' +
               '<div style="font-size:30px;letter-spacing:2px;margin:4px 0 6px">' + starsHTML(stars) + '</div>' +
               '<div class="small muted" style="font-weight:800;margin-bottom:4px">정답 ' + q.firstCorrect + ' / ' + q.firstTotal + ' · 다시 도전 ' + q.retries + '회</div>' +
+              swSummaryHTML(q.elapsedMs, q.firstTotal, { pace: true }) +
               '<div class="reward-row">' +
                 '<span class="reward">⚡ +' + q.xpEarned + ' XP</span>' +
                 '<span class="reward gold">🪙 +' + q.coinsEarned + '</span>' +
@@ -838,6 +918,7 @@
             '<div class="win-sub">' + (q.mode === 'lesson' ? ('Unit ' + q.u + ' · ' + unitOf(q.u).lessons[q.l - 1]) : '틀렸던 문제를 다시 정복했어요') + '</div>' +
             '<div style="font-size:30px;letter-spacing:2px;margin:4px 0 6px">' + starsHTML(stars) + '</div>' +
             '<div class="small muted" style="font-weight:800;margin-bottom:4px">첫 시도 정답률 ' + accuracy + '% · 다시 도전 ' + q.retries + '회</div>' +
+            swSummaryHTML(q.elapsedMs, q.firstTotal, {}) +
             '<div class="reward-row">' +
               '<span class="reward">⚡ +' + q.xpEarned + ' XP</span>' +
               '<span class="reward gold">🪙 +' + q.coinsEarned + '</span>' +
@@ -1007,7 +1088,7 @@
       else go('#/exam');
     });
     var brn = $('#btn-rename');
-    if (brn) brn.addEventListener('click', function (ev) { ev.stopPropagation(); SFX.play('open'); openNicknameModal(false); });
+    if (brn) brn.addEventListener('click', function (ev) { ev.stopPropagation(); SFX.play('open'); openNicknameModal(true); });
     $$('.node', main).forEach(function (b) {
       b.addEventListener('click', function () {
         var u = parseInt(b.getAttribute('data-u'), 10);
@@ -1223,6 +1304,7 @@
       xpEarned: 0, over: false, taunt: boss.taunts[0], hurtCount: 0, shieldUsed: 0
     };
     session = B;
+    swBegin();                       // v1.0.3: ⏱️ 걸린 시간 스톱워치 시작
     renderBossQuestion();
 
     function cur() { return B.queue[B.idx]; }
@@ -1239,6 +1321,7 @@
         '<div class="boss-shell">' +
           '<div class="boss-top">' +
             '<button class="quiz-close" id="boss-close">✕</button>' +
+            swBadgeHTML() +
             '<span class="chip">' + h(title) + '</span>' +
             '<span class="combo-meter' + comboHot + '" id="combo-meter">🔥 콤보 <span class="cm-x">x' + B.combo + '</span></span>' +
             '<span style="flex:1"></span>' +
@@ -1389,6 +1472,7 @@
       if (B.over) return;
       B.over = true;
       hideSheet();
+      var elapsedMs = swStop();
       var accuracy = B.firstTotal ? Math.round(B.firstCorrect / B.firstTotal * 100) : 0;
       var bonusXp = 45; STORE.addXp(bonusXp); B.xpEarned += bonusXp;
       var coins = 40 + Math.min(30, B.maxCombo * 3); STORE.addCoins(coins);
@@ -1410,6 +1494,7 @@
           '<span class="reward">🔥 최고 콤보 x' + B.maxCombo + '</span>' +
         '</div>' +
         '<div class="small" style="font-weight:800;margin-bottom:8px">정답률 ' + accuracy + '% · ' + B.hurtCount + '번 명중 · 무한 재도전 OK!</div>' +
+        swSummaryHTML(elapsedMs, B.firstTotal, {}) +
         '<div class="vs-yesterday" style="text-align:left"><h4>📈 어제 vs 오늘</h4><div class="vs-main ' + c.cls + '" style="font-size:16px">' + h(c.headline) + '</div>' +
           '<div class="small muted" style="font-weight:800">오늘 ' + c.solvedToday + '문항 (어제 ' + c.solvedYest + '문항) · 정답률 ' + c.accToday + '% · 오늘 XP ' + c.xpToday + '/' + c.goal + '</div></div>' +
         '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
@@ -1425,6 +1510,7 @@
       if (B.over && B.playerHp > 0) return;
       B.over = true;
       hideSheet();
+      var elapsedMs = swStop();
       SFX.play('defeat');
       var ov = document.createElement('div'); ov.className = 'boss-overlay';
       ov.innerHTML = '<div class="win-card lose">' +
@@ -1432,6 +1518,7 @@
         '<div class="win-title">앗, ' + h(B.boss.name) + '에게 밀렸다!</div>' +
         '<div class="win-sub">“' + h(pick(B.boss.taunts)) + '”<br>하트 같은 건 없어요 — 무한 재도전! 💪</div>' +
         '<div class="small" style="font-weight:800;margin-bottom:12px">' + h(B.boss.quote) + '</div>' +
+        swSummaryHTML(elapsedMs, B.firstTotal, {}) +
         '<div style="display:flex;gap:8px;flex-wrap:wrap">' +
           '<button class="btn primary" id="ov-retry" style="flex:1">다시 도전! 🔁</button>' +
           '<button class="btn ghost" id="ov-home2" style="flex:1">보스 목록</button>' +
@@ -1464,6 +1551,7 @@
         timeLeft: 60, answered: false, ended: false, xpEarned: 0, paused: false, usedFreeze: false, timerId: null, lastTick: 0
       };
       session = S;
+      swBegin();                     // v1.0.3: ⏱️ 걸린 시간 스톱워치 시작
       renderSpeedQuestion();
       S.timerId = interval(tick, 100);
       function tick() {
@@ -1492,6 +1580,7 @@
             '<div class="mode-head">' +
               '<button class="quiz-close" id="sr-close">✕</button>' +
               '<span class="timer-pill" id="sr-time">⏱️ ' + S.timeLeft.toFixed(1) + 's</span>' +
+              swBadgeHTML() +
               '<span class="score-pill" id="sr-score">🎯 ' + S.score + '점</span>' +
               comboHTML + '<span style="flex:1"></span>' +
               '<button class="use-item-btn" id="sr-freeze"' + ((inv.i_freeze > 0 && !S.usedFreeze) ? '' : ' disabled') + '>⏱️ 시간 정지 +15초 (×' + (inv.i_freeze || 0) + ')</button>' +
@@ -1501,7 +1590,7 @@
             '<div class="q-card card" id="q-card">' + questionCardHTML(c) + '</div>' +
           '</div>';
         bindQuestionEvents(main, c, function (picked, isCorrect) { onAnswer(c, picked, isCorrect); });
-        $('#sr-close').addEventListener('click', function () { SFX.play('click'); S.ended = true; go('#/speedrun'); });
+        $('#sr-close').addEventListener('click', function () { SFX.play('click'); S.ended = true; swStop(); go('#/speedrun'); });
         var fz = $('#sr-freeze');
         if (fz) fz.addEventListener('click', function () {
           if (S.usedFreeze || S.ended) return;
@@ -1567,6 +1656,7 @@
         S.ended = true;
         clearTimers();
         hideSheet();
+        var elapsedMs = swStop();
         SFX.play('victory');
         var st = STORE.state();
         var newBest = S.score > (st.best.speedrun || 0);
@@ -1589,6 +1679,7 @@
               '<span class="reward">⚡ +' + S.xpEarned + ' XP</span>' +
               '<span class="reward gold">🪙 +' + coins + '</span>' +
             '</div>' +
+            swSummaryHTML(elapsedMs, S.correct + S.wrong, {}) +
             compareCardHTML() +
             '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
               '<button class="btn primary" id="sr-again" style="flex:1">한 번 더! 🚀</button>' +
@@ -1618,6 +1709,7 @@
       var queue = shuffle(OX).map(function (x) { return { t: 'ox', item: x, retry: false, attempt: 0 }; });
       var O = { queue: queue, idx: 0, score: 0, combo: 0, maxCombo: 0, correct: 0, wrong: 0, timeLeft: 45, answered: false, ended: false, paused: false, xpEarned: 0, timerId: null };
       session = O;
+      swBegin();                     // v1.0.3: ⏱️ 걸린 시간 스톱워치 시작
       renderOxQuestion();
       O.timerId = interval(tick, 100);
       function tick() {
@@ -1644,6 +1736,7 @@
             '<div class="mode-head">' +
               '<button class="quiz-close" id="ox-close">✕</button>' +
               '<span class="timer-pill" id="ox-time">⏱️ ' + O.timeLeft.toFixed(1) + 's</span>' +
+              swBadgeHTML() +
               '<span class="score-pill" id="ox-score">🎯 ' + O.score + '점</span>' + comboHTML +
             '</div>' +
             '<div class="timer-bar' + (O.timeLeft <= 8 ? ' warn' : '') + '"><i id="ox-bar" style="width:' + Math.max(0, O.timeLeft / 45 * 100) + '%"></i></div>' +
@@ -1652,7 +1745,7 @@
             '<div class="small muted" style="text-align:center;margin-top:8px;font-weight:700">이 문장이 맞으면 O, 틀리면 X! (PC: ← / → 또는 O / X 키)</div>' +
           '</div>';
         bindQuestionEvents(main, c, function (picked, isCorrect) { onAnswer(c, picked, isCorrect); });
-        $('#ox-close').addEventListener('click', function () { SFX.play('click'); O.ended = true; go('#/ox'); });
+        $('#ox-close').addEventListener('click', function () { SFX.play('click'); O.ended = true; swStop(); go('#/ox'); });
       }
       function onAnswer(c, picked, isCorrect) {
         if (O.answered || O.ended) return;
@@ -1706,6 +1799,7 @@
       function endOx() {
         if (O.ended) return;
         O.ended = true; clearTimers(); hideSheet();
+        var elapsedMs = swStop();
         SFX.play('victory');
         var st = STORE.state();
         var newBest = O.score > (st.best.ox || 0);
@@ -1726,6 +1820,7 @@
               '<span class="reward">✅ ' + O.correct + '개 정답</span><span class="reward">❌ ' + O.wrong + '개 오답</span>' +
               '<span class="reward">🔥 콤보 x' + O.maxCombo + '</span><span class="reward gold">🪙 +' + coins + '</span>' +
             '</div>' +
+            swSummaryHTML(elapsedMs, O.correct + O.wrong, {}) +
             compareCardHTML() +
             '<div style="display:flex;gap:8px;margin-top:14px;flex-wrap:wrap">' +
               '<button class="btn primary" id="ox-again" style="flex:1">한 번 더! 🚀</button>' +
@@ -1879,6 +1974,7 @@
     function startExam(qs) {
       var E = { qs: qs, idx: 0, answers: qs.map(function () { return null; }), timeLeft: 40 * 60, ended: false, usedFreeze: false, startedAt: Date.now(), navCollapsed: false };
       session = E;
+      swBegin();                     // v1.0.3: ⏱️ 걸린 시간 스톱워치 시작
       renderExam();
       E.timerId = interval(function () {
         if (E.ended) return;
@@ -1912,6 +2008,7 @@
             '<div class="mode-head">' +
               '<button class="quiz-close" id="ex-close">✕</button>' +
               '<span class="timer-pill' + (E.timeLeft <= 300 ? ' warn' : '') + '" id="ex-time">⏱️ ' + m + ':' + String(s).padStart(2, '0') + '</span>' +
+              swBadgeHTML() +
               '<span class="chip ' + (subj1 ? 'blue' : 'violet') + '">' + (subj1 ? '1과목 · 컴퓨터 일반' : '2과목 · 스프레드시트 일반') + '</span>' +
               '<span class="chip">' + (E.idx + 1) + ' / 40</span>' +
               '<span style="flex:1"></span>' +
@@ -1980,7 +2077,7 @@
         });
         $('#ex-close').addEventListener('click', function () {
           SFX.play('click');
-          openConfirm('모의고사 나가기', '지금 나가면 응시 기록이 저장되지 않아요.', '나가기', function () { E.ended = true; clearTimers(); go('#/exam'); });
+          openConfirm('모의고사 나가기', '지금 나가면 응시 기록이 저장되지 않아요.', '나가기', function () { E.ended = true; clearTimers(); swStop(); go('#/exam'); });
         });
       }
       function submitExam(auto) {
@@ -1988,6 +2085,7 @@
         E.ended = true;
         clearTimers();
         hideSheet();
+        E.elapsedMs = swStop();          // v1.0.3: ⏱️ 걸린 시간 정지
         var c1 = 0, c2 = 0;
         E.qs.forEach(function (q, i) {
           var ok = E.answers[i] === q.item.a;
@@ -2025,6 +2123,7 @@
               '<div class="small muted" style="font-weight:800">' + (r.auto ? '⏰ 시간 종료 — 자동 제출됨' : '컴활 2급 필기 실전 모의고사') + '</div>' +
               '<div class="score-big" style="margin-top:6px">' + r.avg + '<small>점 / 100</small></div>' +
               '<div class="small" style="font-weight:800;margin-top:2px">' + (r.pass ? '매 과목 40점 이상 + 평균 60점 이상 충족!' : '합격 조건: 매 과목 40점 이상 & 평균 60점 이상') + '</div>' +
+              swSummaryHTML(E.elapsedMs || 0, 40, { pace: true }) +
               '<div class="subj-grid">' +
                 '<div class="subj-card"><h4><span>🖥️ 컴퓨터 일반</span><span>' + (r.s1 >= 40 ? '✅ 과락 없음' : '⚠️ 과락') + '</span></h4><div class="sc">' + r.s1 + '<small style="font-size:13px;color:var(--muted)"> / 100</small></div><div class="bar ' + (r.s1 >= 40 ? 'green' : '') + '"><i style="width:' + r.s1 + '%"></i></div><div class="cut">20문항 중 ' + r.c1 + '개 정답 · 과락 기준 40점</div></div>' +
                 '<div class="subj-card"><h4><span>📊 스프레드시트 일반</span><span>' + (r.s2 >= 40 ? '✅ 과락 없음' : '⚠️ 과락') + '</span></h4><div class="sc">' + r.s2 + '<small style="font-size:13px;color:var(--muted)"> / 100</small></div><div class="bar ' + (r.s2 >= 40 ? 'green' : '') + '"><i style="width:' + r.s2 + '%"></i></div><div class="cut">20문항 중 ' + r.c2 + '개 정답 · 과락 기준 40점</div></div>' +
@@ -2332,7 +2431,7 @@
     var stUpdate = $('#st-update');
     if (stUpdate) stUpdate.addEventListener('click', function () { SFX.play('click'); runUpdateCheckManual(stUpdate); });
     var stRename = $('#st-rename');
-    if (stRename) stRename.addEventListener('click', function () { SFX.play('open'); openNicknameModal(false); });
+    if (stRename) stRename.addEventListener('click', function () { SFX.play('open'); openNicknameModal(true); });
     var stLevel = $('#st-level');
     if (stLevel) stLevel.addEventListener('click', function () { SFX.play('open'); openLevelCheckModal(true); });
     var stBg = $('#st-bg');
@@ -2775,9 +2874,11 @@
   }
 
   var levelCheckRun = null;
-  function openNicknameModal(isRename) {
+  function openNicknameModal(isRename, opts) {
+    opts = opts || {};
     var prev = $('#nick-backdrop'); if (prev) prev.remove();
     var cur = STORE.state().nickname || '';
+    var conflict = !!opts.conflict;
     var bd = document.createElement('div');
     bd.className = 'modal-backdrop nick-backdrop';
     bd.id = 'nick-backdrop';
@@ -2787,36 +2888,86 @@
       '<div class="modal nick-modal" id="nick-modal" role="dialog" aria-modal="true" aria-labelledby="nick-title">' +
         '<div class="nick-hero">' +
           '<div class="nick-logo">🎓</div>' +
-          '<div class="nick-kicker">' + (isRename ? '닉네임 변경' : '컴활 2급 정복에 오신 걸 환영해요!') + '</div>' +
-          '<h3 id="nick-title">' + (isRename ? '✏️ 새 닉네임을 입력해 주세요' : '👤 닉네임을 정해 주세요') + '</h3>' +
-          '<p class="nick-sub">' + (isRename ? '실시간 온라인 목록과 통계에 이 이름으로 보여요.'
+          '<div class="nick-kicker">' + (isRename ? (conflict ? '닉네임이 겹쳤어요!' : '닉네임 변경') : '컴활 2급 정복에 오신 걸 환영해요!') + '</div>' +
+          '<h3 id="nick-title">' + (isRename ? (conflict ? '🛡️ 새 닉네임을 정해 주세요' : '✏️ 새 닉네임을 입력해 주세요') : '👤 닉네임을 정해 주세요') + '</h3>' +
+          '<p class="nick-sub">' + (isRename
+            ? (conflict ? '다른 친구가 이미 쓰고 있는 닉네임이에요.<br>겹치지 않는 새 이름으로 바꿔 주세요! (1~12자)'
+                        : '실시간 온라인 목록과 통계에 이 이름으로 보여요.<br>다른 친구가 쓰는 닉네임은 사용할 수 없어요.')
             : '시작하기 전에 닉네임을 꼭 정해 주세요! (1~12자)<br>실시간 온라인 학습자 목록에 이 이름이 보여요.') + '</p>' +
         '</div>' +
         '<div class="nick-field"><input type="text" id="nick-input" maxlength="12" placeholder="예: 컴활합격가즈아" autocomplete="off" autocapitalize="off" spellcheck="false" value="' + h(isRename ? cur : '') + '">' +
           '<span class="nick-count" id="nick-count">0/12</span></div>' +
         '<div class="nick-err" id="nick-err"></div>' +
+        '<div class="nick-hint" id="nick-hint" aria-live="polite"></div>' +
         '<button class="btn primary wide nick-go" id="nick-go" disabled>' + (isRename ? '저장하기 ✅' : '시작하기 🚀') + '</button>' +
         (isRename ? '<button class="btn ghost wide" id="nick-cancel" style="margin-top:8px">취소</button>' : '') +
       '</div>';
     document.body.appendChild(bd);
-    var input = $('#nick-input', bd), goBtn = $('#nick-go', bd), cnt = $('#nick-count', bd), err = $('#nick-err', bd);
+    var input = $('#nick-input', bd), goBtn = $('#nick-go', bd), cnt = $('#nick-count', bd), err = $('#nick-err', bd), hintEl = $('#nick-hint', bd);
+    var goLabel = isRename ? '저장하기 ✅' : '시작하기 🚀';
+    var checkSeq = 0, hintTimer = 0, submitting = false;
+    var TAKEN_TEXT = '❌ 이미 사용 중인 닉네임이에요! 다른 이름을 써 주세요.';
+    var OFFLINE_NOTE = '📡 오프라인 상태예요. 온라인에 연결되면 닉네임 중복을 다시 확인할게요.';
+
+    function setHint(kind, text) {
+      hintEl.className = 'nick-hint' + (kind ? (' ' + kind) : '');
+      hintEl.textContent = text || '';
+    }
+    function shakeInput() {
+      try { input.classList.remove('shake'); void input.offsetWidth; input.classList.add('shake'); } catch (e) {}
+      try { input.setAttribute('aria-invalid', 'true'); } catch (e) {}
+      setTimeout(function () { try { input.classList.remove('shake'); } catch (e) {} }, 460);
+    }
+    function rejectTaken() {
+      clearTimeout(hintTimer); checkSeq++;
+      submitting = false;
+      SFX.play('wrong');
+      err.textContent = TAKEN_TEXT;
+      setHint('', '');
+      shakeInput();
+      vibrate(40);
+      goBtn.disabled = false; goBtn.textContent = goLabel;
+      try { input.focus(); if (input.select) input.select(); } catch (e) {}
+    }
+    function scheduleHint() {
+      clearTimeout(hintTimer);
+      var v = STORE.nicknameValid(input.value);
+      if (!v) { setHint('', ''); return; }
+      if (!STORE.API_BASE) { setHint('info', OFFLINE_NOTE); return; }
+      hintTimer = setTimeout(function () {
+        var seq = ++checkSeq;
+        setHint('checking', '⏳ 사용할 수 있는 닉네임인지 확인 중…');
+        STORE.checkNickname(v, { timeoutMs: 4000 }).then(function (j) {
+          if (seq !== checkSeq) return;
+          if (j && j.ok && j.available === false) {
+            setHint('bad', j.valid === false ? ('❌ ' + (j.message || '닉네임은 공백 제외 1~12자로 입력해 주세요.')) : TAKEN_TEXT);
+          } else if (j && j.ok && j.available) {
+            setHint('ok', '✅ 사용할 수 있는 닉네임이에요!');
+          } else {
+            setHint('', '');
+          }
+        }).catch(function () {
+          if (seq !== checkSeq) return;
+          setHint('info', OFFLINE_NOTE);
+        });
+      }, 420);
+    }
     function refresh() {
       var raw = input.value;
       var v = STORE.cleanNick(raw) || '';
       var len = (Array.from ? Array.from(v) : v.split('')).length;
       cnt.textContent = len + '/12';
       var valid = !!STORE.nicknameValid(raw);
-      goBtn.disabled = !valid;
+      if (!submitting) goBtn.disabled = !valid;
       cnt.classList.toggle('ok', valid);
       err.textContent = (raw.trim().length && !valid) ? '닉네임은 공백 제외 1~12자로 입력해 주세요.' : '';
+      if (valid) { try { input.removeAttribute('aria-invalid'); } catch (e) {} }
+      scheduleHint();
     }
-    input.addEventListener('input', refresh);
-    input.addEventListener('keydown', function (ev) {
-      if (ev.key === 'Enter' && !goBtn.disabled) { ev.preventDefault(); goBtn.click(); }
-    });
-    goBtn.addEventListener('click', function () {
-      var v = STORE.nicknameValid(input.value);
-      if (!v) { refresh(); return; }
+    function accept(v, offline) {
+      clearTimeout(hintTimer); checkSeq++;
+      submitting = false;
+      nickConflictDismissed = false;
       SFX.play('correct');
       STORE.setNickname(v);
       bd.remove();
@@ -2830,12 +2981,46 @@
         if (route.name === 'stats') viewStats($('#main'));
         if (route.name === 'home') viewHome($('#main'));
       }
+      if (offline) toast(OFFLINE_NOTE, '', 2800);
       syncNowSoon(120);
+    }
+    input.addEventListener('input', function () { refresh(); });
+    input.addEventListener('keydown', function (ev) {
+      if (ev.key === 'Enter' && !goBtn.disabled && !submitting) { ev.preventDefault(); goBtn.click(); }
+    });
+    goBtn.addEventListener('click', function () {
+      if (submitting) return;
+      var v = STORE.nicknameValid(input.value);
+      if (!v) { refresh(); return; }
+      if (!STORE.API_BASE) { accept(v, true); return; }        // 완전 오프라인: 그대로 시작 (온라인 연결 후 재확인)
+      submitting = true;
+      clearTimeout(hintTimer);
+      var seq = ++checkSeq;
+      goBtn.disabled = true; goBtn.textContent = '⏳ 닉네임 확인 중…';
+      err.textContent = '';
+      setHint('checking', '⏳ 닉네임이 겹치지 않는지 확인하고 있어요…');
+      STORE.checkNickname(v, { timeoutMs: 4500 }).then(function (j) {
+        if (seq !== checkSeq) return;
+        submitting = false; goBtn.textContent = goLabel;
+        if (j && j.ok && j.available) { accept(v, false); return; }
+        if (j && j.ok && j.available === false) { rejectTaken(); return; }
+        goBtn.disabled = false;
+        accept(v, true);        // 서버가 판단하지 못하면 오프라인처럼 진행 후 나중에 재확인
+      }).catch(function () {
+        if (seq !== checkSeq) return;
+        submitting = false; goBtn.textContent = goLabel; goBtn.disabled = false;
+        accept(v, true);        // 네트워크 실패 = 오프라인: 학습을 막지 않고 그대로 진행
+      });
     });
     if (isRename) {
-      $('#nick-cancel', bd).addEventListener('click', function () { SFX.play('click'); bd.remove(); });
+      $('#nick-cancel', bd).addEventListener('click', function () {
+        SFX.play('click');
+        if (conflict) nickConflictDismissed = true;
+        bd.remove();
+      });
     }
     refresh();
+    if (conflict) err.textContent = '❌ 이미 다른 사람이 사용 중인 닉네임이에요! 새 닉네임을 정해 주세요.';
     setTimeout(function () { try { input.focus(); } catch (e) {} }, 80);
     return bd;
   }
@@ -2852,6 +3037,7 @@
     bd.setAttribute('data-persist', '1');
     bd.innerHTML = '<div class="modal level-modal" id="level-modal" role="dialog" aria-modal="true"></div>';
     document.body.appendChild(bd);
+    swBegin();                     // v1.0.3: ⏱️ 걸린 시간 스톱워치 시작
     var modal = $('#level-modal', bd);
     STORE.setPresence({ mode: 'levelcheck', subject: null, detail: '수준 체크' });
     syncNowSoon(200);
@@ -2868,6 +3054,7 @@
       modal.innerHTML =
         '<div class="level-head">' +
           '<div class="level-top"><span class="level-kicker">🎯 수준 체크 <small>' + (L.idx + 1) + ' / ' + L.qs.length + '</small></span>' +
+          swBadgeHTML() +
           '<button class="level-skip" id="lc-skip">건너뛰기 →</button></div>' +
           '<div class="level-dots">' + dots() + '</div>' +
         '</div>' +
@@ -2903,6 +3090,7 @@
       var level = n <= 1 ? 'beginner' : (n <= 3 ? 'mid' : 'pro');
       STORE.setLevelResult(level);
       L.level = level;
+      L.elapsedMs = swStop();
       renderResult();
       SFX.play('victory'); confettiBurst(120);
       syncNowSoon(150);
@@ -2910,6 +3098,7 @@
     function skipCheck() {
       STORE.skipLevelCheck();
       levelCheckRun = null;
+      swStop();
       bd.remove();
       if (route.name === 'home') { try { viewHome($('#main')); } catch (e) {} }
       else if (route.name === 'stats') { try { viewStats($('#main')); } catch (e) {} }
@@ -2929,6 +3118,7 @@
           '<div class="lr-title">' + lm.name + '</div>' +
           '<div class="lr-score">' + total + '문항 중 <b>' + n + '</b>문항 정답</div>' +
           '<div class="lr-bar"><i style="width:' + Math.round(n / total * 100) + '%"></i></div>' +
+          swSummaryHTML(L.elapsedMs || 0, total, {}) +
           '<div class="lr-rec">' + h(lm.rec) + '</div>' +
           '<div class="lr-actions">' +
             '<button class="btn primary wide" id="lc-go">' + lm.cta + '</button>' +
@@ -2956,7 +3146,7 @@
       var x = document.createElement('button');
       x.className = 'modal-close level-x'; x.id = 'lc-close'; x.setAttribute('aria-label', '닫기'); x.textContent = '✕';
       modal.appendChild(x);
-      x.addEventListener('click', function () { SFX.play('click'); levelCheckRun = null; bd.remove(); });
+      x.addEventListener('click', function () { SFX.play('click'); levelCheckRun = null; swStop(); bd.remove(); });
     }
     return bd;
   }
@@ -3034,6 +3224,7 @@
     syncBusy = true;
     return STORE.syncNow().then(function (res) {
       syncBusy = false;
+      if (res && res.error === 'nickname_taken') { handleNicknameConflict(res.message); return res; }   // v1.0.3: 닉네임이 겹치면 새 닉네임 안내
       if (res && Array.isArray(res.commands) && res.commands.length) applyServerCommands(res.commands);
       if (res && Array.isArray(res.cheers) && res.cheers.length) {
         res.cheers.forEach(function (c) {
@@ -3047,6 +3238,18 @@
     }).catch(function () { syncBusy = false; return null; });
   }
   window.CW_SYNC = { now: doSync, soon: syncNowSoon };
+  /* v1.0.3 — /api/sync 가 409 nickname_taken 을 주면 새 닉네임을 부드럽게 안내 */
+  var nickConflictAt = 0, nickConflictDismissed = false;
+  function handleNicknameConflict(msg) {
+    try { if (STORE.isAdminExempt && STORE.isAdminExempt()) return; } catch (e) {}
+    if ($('#nick-modal')) return;
+    if (nickConflictDismissed) return;
+    var now = Date.now();
+    if (now - nickConflictAt < 8000) return;
+    nickConflictAt = now;
+    toast('❌ ' + (msg || '이미 사용 중인 닉네임이에요!') + ' 새 닉네임을 정해 주세요.', 'bad', 2600);
+    openNicknameModal(true, { conflict: true });
+  }
   function startPresenceLoop() {
     if (!STORE.API_BASE || syncTimerId) return;
     syncTimerId = setInterval(function () {

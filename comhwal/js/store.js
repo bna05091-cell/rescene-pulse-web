@@ -469,7 +469,37 @@
     if (applied.length) body.applied = applied.slice(-20);
     return fetch(API_BASE + '/api/sync', {
       method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive: true
-    }).then(function (r) { if (!r.ok) throw new Error('http ' + r.status); return r.json(); });
+    }).then(function (r) {
+      if (r.status === 409) {
+        // v1.0.3: 다른 사람이 쓰는 닉네임 → {ok:false, error:'nickname_taken'} 로 돌려 앱이 새 닉네임을 안내
+        return r.json().catch(function () { return {}; }).then(function (j) {
+          return Object.assign({ ok: false, error: 'nickname_taken', message: '이미 사용 중인 닉네임이에요!' }, j || {}, { _status: 409 });
+        });
+      }
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    });
+  }
+  /** v1.0.3: 닉네임 중복 확인 (GET /api/nickname-check). 네트워크 실패·오프라인은 reject. */
+  function checkNickname(nick, opts) {
+    if (!API_BASE) return Promise.reject(new Error('offline'));
+    var ctrl = null, to = 0;
+    try {
+      if (typeof AbortController !== 'undefined') {
+        ctrl = new AbortController();
+        to = setTimeout(function () { try { ctrl.abort(); } catch (e) {} }, (opts && opts.timeoutMs) || 4000);
+      }
+    } catch (e) { ctrl = null; }
+    var url = API_BASE + '/api/nickname-check?nickname=' + encodeURIComponent(nick) +
+      '&client_id=' + encodeURIComponent(state.clientId || '');
+    if (isAdminExempt()) url += '&admin_exempt=1';
+    var o = { cache: 'no-store', headers: { 'Accept': 'application/json' } };
+    if (ctrl) o.signal = ctrl.signal;
+    return fetch(url, o).then(function (r) {
+      if (to) clearTimeout(to);
+      if (!r.ok) throw new Error('http ' + r.status);
+      return r.json();
+    }, function (e) { if (to) clearTimeout(to); throw e; });
   }
   function adminHeaders() { return { 'X-Admin-Password': META.ADMIN_PWD_HASH, 'Content-Type': 'application/json' }; }
   function sendAdminCommand(clientId, type, args) {
@@ -641,7 +671,7 @@
     setLevelResult: setLevelResult, skipLevelCheck: skipLevelCheck,
     isAdminExempt: isAdminExempt, adminSessionOn: adminSessionOn, setAdminExempt: setAdminExempt, setAdminDevice: setAdminDevice,
     setUnlockedAll: setUnlockedAll, setPresence: setPresence, getPresence: getPresence,
-    syncNow: syncNow, sendAdminCommand: sendAdminCommand, markCommandApplied: markCommandApplied, hasAppliedCommand: hasAppliedCommand,
+    syncNow: syncNow, checkNickname: checkNickname, sendAdminCommand: sendAdminCommand, markCommandApplied: markCommandApplied, hasAppliedCommand: hasAppliedCommand,
     kstTodayStr: kstTodayStr, kstYesterdayStr: kstYesterdayStr, pushNativePrefs: pushNativePrefs,
     setReminderEnabled: setReminderEnabled, setStreak: setStreak, saveStreakToday: saveStreakToday,
     setFriendCode: setFriendCode, fetchFriends: fetchFriends, cachedFriends: cachedFriends,

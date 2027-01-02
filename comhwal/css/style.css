@@ -1014,7 +1014,7 @@ html[data-bg="sky"] .icon-btn.on { color: #fff; }
 html[data-bg="sky"] .opt.correct .opt-txt::after { color: #1a7a35; }
 html[data-bg="sky"] .opt.wrong .opt-txt::after { color: #b02a2a; }
 
-/* ---------- 🤖 AI가 확인한 2년 연속 최빈출 배너 ---------- */
+/* ---------- 🤖 AI가 확인한 3~4년 연속 최빈출 배너 ---------- */
 .ai-hot-banner {
   display: flex; align-items: center; gap: 7px; margin: 2px 0 10px; padding: 7px 11px; border-radius: 12px;
   background: linear-gradient(135deg, rgba(124, 92, 255, .26), rgba(56, 189, 248, .18));
@@ -1048,8 +1048,16 @@ html[data-bg="sky"] .ai-hot-banner { background: linear-gradient(135deg, rgba(96
 .nick-field input:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--glow); }
 .nick-count { position: absolute; right: 14px; font-size: 12px; font-weight: 800; color: var(--muted); }
 .nick-count.ok { color: var(--good); }
-.nick-err { min-height: 18px; font-size: 12px; font-weight: 800; color: #ff9c9c; margin-bottom: 8px; }
+.nick-err { min-height: 18px; font-size: 12px; font-weight: 800; color: #ff9c9c; margin-bottom: 4px; }
 html[data-bg="sky"] .nick-err { color: #b02a2a; }
+.nick-hint { min-height: 16px; font-size: 12px; font-weight: 800; color: var(--txt-2); margin: -2px 0 8px; word-break: keep-all; }
+.nick-hint.ok { color: var(--good); }
+.nick-hint.bad { color: #ff9c9c; }
+.nick-hint.checking, .nick-hint.info { color: var(--muted); }
+html[data-bg="sky"] .nick-hint.ok { color: #1a7f37; }
+html[data-bg="sky"] .nick-hint.bad { color: #b02a2a; }
+.nick-field input.shake { animation: shakeX .42s ease; }
+.nick-field input[aria-invalid="true"] { border-color: #ff6b6b; box-shadow: 0 0 0 3px rgba(255, 107, 107, .28); }
 .nick-go { font-size: 16px; padding: 14px 18px; }
 .level-modal { max-width: 540px; padding: 18px 16px 16px; border-radius: 26px; position: relative; }
 .level-head { margin-bottom: 10px; }
@@ -1248,3 +1256,28 @@ html[data-bg="sky"] .fr-today.done { color: #1f7a3a; }
   .bg-swatches { grid-template-columns: 1fr; }
   .oc-streak-input { width: 72px; }
 }
+
+/* ---------- ⏱️ 걸린 시간 스톱워치 (v1.0.3) ---------- */
+.sw-badge {
+  display: inline-flex; align-items: center; justify-content: center; gap: 4px;
+  font-variant-numeric: tabular-nums; font-feature-settings: "tnum";
+  font-size: 12.5px; font-weight: 900; letter-spacing: .01em; line-height: 1;
+  padding: 6px 10px; border-radius: 999px; min-width: 68px;
+  background: rgba(255, 255, 255, .08); border: 1px solid var(--line);
+  color: var(--txt); white-space: nowrap;
+}
+html[data-bg="sky"] .sw-badge, html[data-bg="custom-light"] .sw-badge { background: rgba(43, 127, 196, .12); border-color: rgba(43, 127, 196, .35); color: #1c3a66; }
+.sw-summary {
+  margin: 10px auto 4px; padding: 10px 14px; border-radius: 16px; max-width: 460px;
+  background: rgba(255, 255, 255, .06); border: 1px solid var(--line); text-align: center;
+}
+.sw-summary-main { font-size: 14.5px; font-weight: 900; letter-spacing: -.01em; word-break: keep-all; }
+.sw-summary-main b { color: #ffe066; font-variant-numeric: tabular-nums; }
+.sw-sep { opacity: .45; margin: 0 2px; }
+.sw-pace { margin-top: 5px; font-size: 12px; font-weight: 800; line-height: 1.45; word-break: keep-all; }
+.sw-pace.good { color: #8be28b; }
+.sw-pace.warn { color: #ffc078; }
+html[data-bg="sky"] .sw-summary, html[data-bg="custom-light"] .sw-summary { background: rgba(43, 127, 196, .08); border-color: rgba(43, 127, 196, .28); }
+html[data-bg="sky"] .sw-summary-main b, html[data-bg="custom-light"] .sw-summary-main b { color: #a15c00; }
+html[data-bg="sky"] .sw-pace.good, html[data-bg="custom-light"] .sw-pace.good { color: #1a7f37; }
+html[data-bg="sky"] .sw-pace.warn, html[data-bg="custom-light"] .sw-pace.warn { color: #a15c00; }
