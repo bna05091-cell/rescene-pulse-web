@@ -1,5 +1,5 @@
 # -*- coding: utf-8 -*-
-"""설원 사냥 타이쿤 v2.3.0 — 온라인 원격 관전·조정 Blueprint (/frosthunt/)
+"""설원 사냥 타이쿤 v3.0.1 — 온라인 원격 관전·조정 Blueprint (/frosthunt/)
 
 기존 리센느 팟 아카이브(app.py), 1초겜 아케이드(/arcade/)와 완전히 격리된
 Flask Blueprint. 자체 SQLite DB(frosthunt.db)와 자체 테이블(fh_players)만 사용한다.
@@ -25,15 +25,15 @@ import time
 
 from flask import Blueprint, Response, jsonify, request
 
-FROSTHUNT_VERSION = "3.0.0"
-LATEST_APP_VERSION = "3.0.0"
-APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v3.0.0/FrostHunt-v3.0.0.apk"
+FROSTHUNT_VERSION = "3.0.1"
+LATEST_APP_VERSION = "3.0.1"
+APK_URL = "https://github.com/bna05091-cell/frost-hunt-app/releases/download/v3.0.1/FrostHunt-v3.0.1.apk"
 RELEASE_NOTES = (
-    "🌍 통합 오픈월드(v3.0.0) — 챕터/파트 전환이 사라지고 하나로 이어진 세계! 설원 캠프 → 🍌 바나나 시장 → 🪓 통나무 숲 → 🪙 황금 강을 직접 걸어서 이동\n"
-    "🚪 지구 입구 대문은 순차 해금 패드로 열립니다 — 바나나 시장 입구 ₩1,500 · 통나무 숲 입구 ₩4,000 · 황금 강 입구 ₩8,000\n"
-    "🪙 NEW 황금 강 — 얕은 강에서 사금 채취 → 🫧 세척대에서 순금 알갱이 → 🔥 용광로에서 황금 주괴(2→1) → 🪙 황금 판매대에서 주괴당 ₩420 · $ 지폐 더미 자석 흡수 · 사금꾼 고용 NPC\n"
-    "🎒 등짐 통합 — 고기 슬랩과 가방 아이템(바나나·옥수수·통나무·사금·주괴…)이 한 스택에 쌓이고, 운반량은 가장 높은 단계(8→20)를 따릅니다\n"
-    "♻️ v2.4.1 기능 모두 유지 — 품질(중/고/울트라) · 줌 54~167% · 360° 회전 · 드르륵! 판매대 · 현금 더미 · 매장/그릴/매대 확장 · 사냥꾼 고용 · 관리자/원격(미니맵 통합) · v2.x 세이브 자동 이사"
+    "⚡ 실기기 60fps 최적화 패치(v3.0.1) — 게임플레이·비주얼·4개 지구·관리자·세이브는 그대로!\n"
+    "🖥 화면 밖 지구는 통째로 숨기고, 소나무 90그루를 청크로 나눠 그리는 만큼만 렌더링 (삼각형 63~80% 감소)\n"
+    "😴 화면 밖 지구 시뮬레이션은 5.5Hz로 스로틀 — 경제·타이머는 그대로 진행\n"
+    "🎨 그림자 맵 중 512 / 고 1024 / 울트라 2048 · DPR 상한 1.25 / 1.75 / 2.0\n"
+    "🛡 버벅이면 DPR→그림자→파티클 순으로 자동 하향하는 적응형 FPS 가드 + HUD 우상단 품질 배지"
 )
 GRANT_UPGRADE_KEYS = (
     "weapon", "carry", "grill", "sell", "speed", "hunter", "store", "grill2", "counter2",
